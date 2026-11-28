@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v1.9.5';
+const VERSION = 'v2.0';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -31,7 +31,69 @@ let tracks = [], backup = null, known = {}, local = [], pls = [], favs = [], mas
 let dayPick = '';
 let queue = [], qi = -1, shuffle = false, repeat = 0;
 let view = { k: 'songs' }, period = 'all';
-const audio = new Audio(); audio.preload = 'auto';
+// ================= v2.0 native player: the song is played by Android (ExoPlayer); this object looks like an <audio> element to the rest of the app =================
+const NPM = (() => { try { const C = window.Capacitor; if (C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.MediaControl && localStorage.getItem('collied_native') !== 'off') return C.Plugins.MediaControl; } catch (e) {} return null; })();
+function makeNativeAudio(P){
+  const ls = {}; let id = '', pos = 0, posAt = 0, dur = 0, paused = true, vol = 1, rate = 1, keep = false, ended = false, errv = null, lastLocal = 0;
+  const A = { isNative: true, lv: [0, 0, 0], preload: 'auto', defaultPlaybackRate: 1, lastErr: '' };
+  const fire = n => { (ls[n] || []).slice().forEach(f => { try { f.call(A, { type: n, target: A }); } catch (e) {} }); };
+  const nowS = () => performance.now();
+  const cur = () => paused ? pos : Math.min(dur > 0 ? dur : 1e9, pos + (nowS() - posAt) / 1000 * rate);
+  const setPos = v => { pos = v; posAt = nowS(); };
+  const call = (m, a) => { try { const r = P[m](a || {}); return r && r.catch ? r.catch(e => { A.lastErr = m + ': ' + ((e && e.message) || e); }) : Promise.resolve(); } catch (e) { A.lastErr = m + ': ' + e; return Promise.resolve(); } };
+  const sendRate = () => call('npRate', { speed: rate, pitch: keep ? 1 : rate });
+  const sending = {};
+  const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(blob); });
+  A.ensure = (i, blob) => {   // copy the song next to the native player once (kept, so the next play is instant)
+    if (sending[i]) return sending[i];
+    return sending[i] = (async () => {
+      try { const h = await P.npHas({ id: i, size: blob.size }); if (h && h.has) return; } catch (e) {}
+      if (!blob.size) throw new Error('empty file');
+      const CH = 786432; let off = 0;
+      while (off < blob.size){ const part = blob.slice(off, off + CH), last = off + CH >= blob.size; await P.npPut({ id: i, off, b64: await b64(part), last }); off += CH; }
+    })().finally(() => { delete sending[i]; });
+  };
+  A.loadBlob = async (i, blob) => {
+    setPos(0); dur = 0; ended = false; paused = true; id = i; errv = null;
+    await A.ensure(i, blob); await P.npLoad({ id: i });
+    sendRate(); call('npVol', { v: vol }); fire('loadstart');
+  };
+  A.adopt = s => { id = s.id; dur = (s.dur || 0) / 1000; setPos((s.pos || 0) / 1000); paused = !s.playing; fire(paused ? 'pause' : 'play'); if (!paused) fire('playing'); fire('timeupdate'); };
+  Object.defineProperties(A, {
+    src: { get: () => id ? 'native:' + id : '', set: v => { if (!v) id = ''; } },
+    currentTime: { get: cur, set: v => { setPos(Math.max(0, +v || 0)); call('npSeek', { ms: Math.round(pos * 1000) }); setTimeout(() => fire('seeked'), 0); } },
+    duration: { get: () => dur > 0 ? dur : NaN },
+    paused: { get: () => paused },
+    ended: { get: () => ended },
+    error: { get: () => errv },
+    volume: { get: () => vol, set: v => { vol = Math.max(0, Math.min(1, +v || 0)); call('npVol', { v: vol }); } },
+    playbackRate: { get: () => rate, set: v => { rate = +v || 1; sendRate(); setTimeout(() => fire('ratechange'), 0); } },
+    preservesPitch: { get: () => keep, set: v => { keep = !!v; sendRate(); } },
+    webkitPreservesPitch: { get: () => keep, set: v => { keep = !!v; } },
+    mozPreservesPitch: { get: () => keep, set: v => { keep = !!v; } }
+  });
+  A.play = () => { lastLocal = nowS(); if (paused){ paused = false; ended = false; setPos(pos); fire('play'); } call('npPlay'); fire('playing'); return Promise.resolve(); };
+  A.pause = () => { lastLocal = nowS(); if (!paused){ setPos(cur()); paused = true; fire('pause'); } call('npPause'); };
+  A.load = () => {}; A.removeAttribute = n => { if (n === 'src') id = ''; };
+  A.addEventListener = (n, f) => { (ls[n] = ls[n] || []).push(f); };
+  A.removeEventListener = (n, f) => { ls[n] = (ls[n] || []).filter(x => x !== f); };
+  const sync = e => {
+    if (e.dur) dur = e.dur / 1000;
+    if (nowS() - lastLocal > 350 && !!e.playing === paused){ paused = !e.playing; if (!paused) ended = false; setPos((e.pos || 0) / 1000); fire(paused ? 'pause' : 'play'); if (!paused) fire('playing'); }
+  };
+  P.addListener('np', e => {
+    switch (e && e.ev){
+      case 'time': if (!paused || e.playing) setPos((e.pos || 0) / 1000); sync(e); fire('timeupdate'); break;
+      case 'state': sync(e); break;
+      case 'ready': dur = (e.dur || 0) / 1000; fire('durationchange'); fire('loadedmetadata'); break;
+      case 'ended': setPos(dur); if (!paused){ paused = true; fire('pause'); } ended = true; fire('ended'); break;
+      case 'error': errv = { code: 4, message: e.msg || '' }; A.lastErr = 'player: ' + (e.msg || ''); fire('error'); break;
+      case 'lv': A.lv = [e.b || 0, e.m || 0, e.t || 0]; break;
+    }
+  });
+  return A;
+}
+const audio = NPM ? makeNativeAudio(NPM) : new Audio(); audio.preload = 'auto';
 let curUrl = null, sess = null, pendingSeek = 0;
 let prefs = { speed: 1, auto: true }, auto = { scan: {}, art: {} }, rates = {}, starts = {}, loops = {}, ab = null;
 const rateOf = t => (t && rates[t.id]) || 1;
@@ -266,12 +328,13 @@ async function playIndex(i, seek){
   await endSess(); if (!audio.paused && fadeOn && !document.hidden) await ramp(0, 150); qi = i; const t = queue[i]; ab = loops[t.id] ? { a: loops[t.id].a, b: loops[t.id].b } : null; abPaint();
   prefs.speed = rateOf(t); applySpeed();   // this song's saved speed & pitch, or 1x if never set
   const full = await trGet(t.id); if (!full){ toast('File missing'); return; }
-  if (curUrl) URL.revokeObjectURL(curUrl);
-  curUrl = URL.createObjectURL(full.blob); audio.src = curUrl;
+  if (audio.isNative){ try { await audio.loadBlob(t.id, full.blob); } catch (e) { toast('Could not load this song'); return; } }
+  else { if (curUrl) URL.revokeObjectURL(curUrl); curUrl = URL.createObjectURL(full.blob); audio.src = curUrl; }
   if (seek) audio.currentTime = seek; else if (starts[t.id] > 0) audio.currentTime = starts[t.id];
   startSess(t);
   try { await audio.play(); } catch (e) { toast('Tap play to start'); }
   paintNow(); setSession(t); markCur(); loadLyrics(false);
+  if (audio.isNative && !shuffle && queue.length > 1){ const nt = queue[(qi + 1) % queue.length]; if (nt && nt.id !== t.id) trGet(nt.id).then(f => { if (f) audio.ensure(nt.id, f.blob).catch(() => {}); }).catch(() => {}); }   // copy the next song ahead so it starts at once
 }
 function playList(list, i){ queue = list.slice(); playIndex(i); }
 function next(auto){
@@ -315,7 +378,7 @@ $('#mini').onclick = () => openFull();
 function closeFull(){ const f = $('#full'); if (f.hidden) return;
   if (f.dataset.drop){ delete f.dataset.drop; setTimeout(() => { f.hidden = true; f.classList.remove('closing', 'dragging'); f.style.transition = ''; f.style.transform = ''; f.style.opacity = ''; }, 240); return; }   // released after a drag: keep sliding from where the finger left it
   if (noAnim()){ f.hidden = true; f.style.transform = ''; f.style.opacity = ''; return; } f.classList.remove('dragging'); f.classList.add('closing'); f.style.transform = ''; f.style.opacity = ''; setTimeout(() => { f.hidden = true; f.classList.remove('closing'); }, 280); }
-function openFull(){ const f = $('#full'); if (!f.hidden && !f.classList.contains('closing')) return; f.classList.remove('closing', 'dragging'); f.style.transform = ''; f.style.opacity = ''; f.hidden = false; pushUI(closeFull); }
+function openFull(){ const f = $('#full'); if (!f.hidden && !f.classList.contains('closing')) return; f.classList.remove('closing', 'dragging'); f.style.transform = ''; f.style.opacity = ''; f.hidden = false; f.classList.add('moving'); setTimeout(() => f.classList.remove('moving'), 520); pushUI(closeFull); }
 $('#f-close').onclick = () => popUI();
 $('#f-play').onclick = toggle; $('#f-next').onclick = () => next(false); $('#f-prev').onclick = prev;
 $('#f-shuf').onclick = e => { shuffle = !shuffle; e.currentTarget.classList.toggle('on', shuffle); toast(shuffle ? 'Shuffle on' : 'Shuffle off'); };
@@ -452,6 +515,7 @@ function balApply(){
 }
 audio.addEventListener('playing', () => { if (bal.g && bal.g.ac.state === 'suspended') bal.g.ac.resume().catch(() => {}); });
 function balanceSheet(){
+  if (audio.isNative){ sheet(box => { box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'Vocals and music' })); box.appendChild(Object.assign(document.createElement('p'), { className: 'note', textContent: 'This works only with the web player. The native player does not split voice and music yet. Turn off Native player in Settings and restart the app to use it.' })); }); return; }
   sheet(box => {
     box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'Vocals and music' }));
     const card = document.createElement('div'); card.className = 'tcard';
@@ -991,7 +1055,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
     backup = (await kvGet('backup')) || null; master = (await kvGet('master')) || null; if (!master && backup) await absorb(backup); local = (await kvGet('local')) || []; pls = (await kvGet('pls')) || []; favs = (await kvGet('favs')) || [];
     prefs = Object.assign(prefs, (await kvGet('prefs')) || {}); auto = Object.assign({ scan: {}, art: {} }, (await kvGet('auto')) || {}); rates = (await kvGet('rates')) || {}; loops = (await kvGet('loops')) || {}; starts = (await kvGet('starts')) || {};
     buildKnown(); tracks = (await trAll()).map(t => { delete t.blob; return t; });
-    const last = await kvGet('last'); if (last){ const t = tracks.find(x => x.id === last.id); if (t){ queue = tracks.slice().sort(byTitle); qi = queue.indexOf(t); pendingSeek = last.pos || 0; paintNow(); } }
+    const last = await kvGet('last'); if (last){ const t = tracks.find(x => x.id === last.id); if (t){ queue = tracks.slice().sort(byTitle); qi = queue.indexOf(t); pendingSeek = last.pos || 0; paintNow(); if (audio.isNative) NPM.npStatus().then(st => { if (st && st.id === t.id && st.dur) audio.adopt(st); }).catch(() => {}); } }
   } catch (e) { toast('Storage unavailable'); }
   $('#autosw').checked = !!prefs.auto; prefs.speed = rateOf(queue[qi]); applySpeed(); paintInstall(); renderList(); info();
   if (prefs.auto) setTimeout(() => autoFill(false), 2500);
@@ -1116,9 +1180,10 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   const applyCfg = () => { gs.forEach(x => x.style.setProperty('--gb', (cfg.br / 100).toFixed(2))); $('#g-brv').textContent = cfg.br + '%'; $('#g-hv').textContent = cfg.h + '%'; $('#g-br').value = cfg.br; $('#g-h').value = cfg.h; document.querySelectorAll('#g-sp button').forEach(b => b.classList.toggle('on', b.dataset.v === cfg.sp)); };
   const lyrE = $('#lyr');
   sw.checked = on;
-  let mes = null;
+  let mes = null, askedRec = false;
   const hook = () => {
     try {
+      if (audio.isNative){ if (on || lyrOn) NPM.npLevels({ on: true }).then(r => { if (r && !r.granted && !askedRec){ askedRec = true; toast('Allow the microphone permission in Settings so the glow can follow the music (nothing is recorded)'); } }).catch(() => {}); return; }
       if (!(on || lyrOn) || mes) return;
       if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
       if (ac.state === 'suspended') ac.resume().catch(() => {});
@@ -1137,11 +1202,10 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   const avg = (a, b) => { let s = 0; for (let i = a; i < b; i++) s += fb[i]; return s / (b - a) / 255; };
   function loop(){
     raf = 0;
-    if (audio.paused || document.hidden || !(on || lyrOn) || !an){ stop(); return; }
+    if (audio.paused || document.hidden || !(on || lyrOn) || (!an && !audio.isNative)){ stop(); return; }
     raf = requestAnimationFrame(loop);
     if ((flip ^= 1)) return;              // ~30 fps is enough and keeps the phone cool
-    an.getByteFrequencyData(fb);
-    const t = [avg(1, 7) * 1.5, avg(7, 28) * 1.9, avg(28, 90) * 3.4];
+    let t; if (audio.isNative){ const L = audio.lv; t = [L[0] * 1.25, L[1] * 1.35, L[2] * 1.9]; } else { an.getByteFrequencyData(fb); t = [avg(1, 7) * 1.5, avg(7, 28) * 1.9, avg(28, 90) * 3.4]; }
     const [at, rl] = SPD[cfg.sp] || SPD.normal; let sum = 0;
     for (let i = 0; i < 3; i++){ const v = Math.min(1, t[i]); lv[i] += (v - lv[i]) * (v > lv[i] ? at : rl); sum += lv[i]; const tf = 'scaleY(' + (lv[i] * cfg.h / 100).toFixed(3) + ')'; if (on){ gs[0].children[i].style.transform = tf; gs[1].children[i].style.transform = tf; if (lyrOn) gs[2].children[i].style.transform = tf; } }
     { const lo = !$('#lpage').hidden, fo = !$('#full').hidden && !lo; gs[0].classList.toggle('on', on && !fo && !lo); gs[1].classList.toggle('on', on && fo); gs[2].classList.toggle('on', on && lyrOn && lo); }
@@ -1285,6 +1349,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
       L.push('Updates received: ' + s.updates + ' | service running: ' + (s.serviceUp ? 'yes' : 'NO') + ' | refreshes: ' + s.refreshes);
       L.push('Notification posted: ' + (s.posted === undefined ? '-' : (s.posted ? 'yes' : 'NO')) + ' | cover in it: ' + (s.hasArt ? 'yes' : 'no'));
       L.push('Headset keys received: ' + s.keys + ' | sent to the app: ' + s.emitted);
+      L.push('Player: ' + (audio.isNative ? 'native (ExoPlayer)' : 'web audio') + (audio.lastErr ? ' | ' + audio.lastErr : ''));
       L.push('Last button from notification: ' + (s.lastAct || 'none') + ' | handled by the app: ' + m.last());
       if (s.lastError) L.push('Native error: ' + s.lastError);
     } catch (e) { L.push('Plugin call failed: ' + String((e && e.message) || e)); }
@@ -1306,4 +1371,15 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
     });
   }, { capture: true, passive: true });
   document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => { hid = false; last = 0; hd.classList.remove('away'); }));
+})();
+
+// ================= v2.0 settings: native player switch, quick settings tile, glow permission =================
+(function(){
+  const sw = $('#nativesw'); let on = true; try { on = localStorage.getItem('collied_native') !== 'off'; } catch (e) {} sw.checked = on;
+  sw.onchange = () => { try { localStorage.setItem('collied_native', sw.checked ? 'on' : 'off'); } catch (e) {} toast('Close the app and open it again to apply'); };
+  const tb = $('#tilebtn'), rb = $('#recbtn'), nat = !!NPM;
+  $('#natnote').textContent = nat ? 'Native player is on. Music is played by Android itself, so the notification keeps working while the page sleeps.' : 'Native player is off here (web version or switched off).';
+  tb.hidden = !nat; rb.hidden = !nat;
+  tb.onclick = () => { NPM.addTile().then(r => { const c = r && r.result; toast(c === 2 ? 'Tile added to quick settings' : c === 1 ? 'Tile is already there' : c === -1 ? 'Open the quick settings editor and drag Collied in' : 'Not added'); }).catch(() => toast('Open the quick settings editor and drag Collied in')); };
+  rb.onclick = () => { NPM.npAskLevels().then(() => toast('Choose Allow so the glow can follow the music')).catch(() => {}); };
 })();

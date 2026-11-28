@@ -37,7 +37,10 @@ Collied is built for one person's daily use. It is not a commercial product.
 - Pure black background, liquid glass surfaces, accent colour and font options, animations that can be switched off.
 
 **Android app (APK)**
+- Native player (Android ExoPlayer): the song is played by Android itself, so playback and the notification keep working while the app page sleeps. Can be switched off in Settings.
 - System media notification with cover, seek bar, previous, play or pause, next, shuffle and repeat. Works on the lock screen too.
+- Quick settings tile (play or pause from the notification panel) and optional auto play when headphones connect.
+- Find free music online (Internet Archive, Jamendo) with listen and download.
 - Headphone and Bluetooth buttons: play or pause, next, previous.
 - "Check for updates" in the Backup tab reads your GitHub Releases and gives the APK download link.
 

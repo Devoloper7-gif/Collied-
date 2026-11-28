@@ -27,3 +27,6 @@ Each new release needs a higher tag (v1.6.2, v1.7 ...). The app version is stamp
 ## 5. Updates
 Install the APK once. Later APKs install over it and keep songs/stats, because the package name (com.collied.player), the keystore and the origin (https://localhost) never change. Do not edit appId or androidScheme in capacitor.config.json.
 In the app: Backup tab > Updates > Change repo (yourname/yourrepo) > Check for updates.
+
+## v1.7 note
+build.yml now contains the native Android media code inside it (notification, lock screen, headset buttons). Only build.yml, plus the web files, need replacing. package.json and capacitor.config.json did not change.
