@@ -65,6 +65,7 @@ jobs:
           import android.os.Handler;
           import android.os.Looper;
           import android.util.Base64;
+          import java.io.File;
 
           import androidx.core.content.ContextCompat;
 
@@ -110,6 +111,136 @@ jobs:
               }
 
               /** Sends the app to the background (music keeps playing) */
+              // ---------------- native player bridge ----------------
+              static void emitNp(JSObject o) {
+                  MediaControlPlugin p = inst;
+                  if (p != null) p.notifyListeners("np", o);
+              }
+
+              private static File songDir(Context c) { File d = new File(c.getCacheDir(), "songs"); if (!d.exists()) d.mkdirs(); return d; }
+              private static String safe(String id) { return id == null ? "x" : id.replaceAll("[^A-Za-z0-9_-]", "_"); }
+
+              /** Is this song already copied next to the player (same size)? */
+              @PluginMethod
+              public void npHas(PluginCall call) {
+                  File f = new File(songDir(getContext()), safe(call.getString("id")));
+                  Double sz = call.getDouble("size", 0.0);
+                  JSObject o = new JSObject();
+                  o.put("has", f.exists() && sz != null && f.length() == sz.longValue());
+                  call.resolve(o);
+              }
+
+              /** Receives a song piece by piece (base64) and saves it for the native player */
+              @PluginMethod
+              public void npPut(PluginCall call) {
+                  try {
+                      File dir = songDir(getContext());
+                      String nm = safe(call.getString("id"));
+                      File part = new File(dir, nm + ".part");
+                      Double off = call.getDouble("off", 0.0);
+                      byte[] data = Base64.decode(call.getString("b64", ""), Base64.DEFAULT);
+                      java.io.RandomAccessFile raf = new java.io.RandomAccessFile(part, "rw");
+                      if (off != null && off.longValue() == 0) raf.setLength(0);
+                      raf.seek(off == null ? 0 : off.longValue());
+                      raf.write(data);
+                      raf.close();
+                      if (Boolean.TRUE.equals(call.getBoolean("last", false))) {
+                          File fin = new File(dir, nm);
+                          if (fin.exists()) fin.delete();
+                          part.renameTo(fin);
+                          fin.setLastModified(System.currentTimeMillis());
+                          prune(dir, nm);
+                      }
+                      call.resolve();
+                  } catch (Exception e) {
+                      call.reject("put: " + e);
+                  }
+              }
+
+              /** Keeps the copied songs under about 1.5 GB (oldest go first, the current one never) */
+              private static void prune(File dir, String keep) {
+                  try {
+                      File[] fs = dir.listFiles();
+                      if (fs == null) return;
+                      long total = 0;
+                      for (File f : fs) total += f.length();
+                      java.util.Arrays.sort(fs, new java.util.Comparator<File>() { @Override public int compare(File a, File b) { return Long.compare(a.lastModified(), b.lastModified()); } });
+                      for (File f : fs) {
+                          if (total <= 1500L * 1024 * 1024) break;
+                          if (f.getName().equals(keep) || f.getName().endsWith(".part")) continue;
+                          total -= f.length();
+                          f.delete();
+                      }
+                  } catch (Exception ignored) { }
+              }
+
+              @PluginMethod
+              public void npLoad(PluginCall call) {
+                  File f = new File(songDir(getContext()), safe(call.getString("id")));
+                  if (!f.exists()) { call.reject("missing"); return; }
+                  f.setLastModified(System.currentTimeMillis());
+                  NativePlayer.get(getContext()).load(call.getString("id"), f);
+                  call.resolve();
+              }
+
+              @PluginMethod public void npPlay(PluginCall call) { NativePlayer.get(getContext()).play(); call.resolve(); }
+              @PluginMethod public void npPause(PluginCall call) { NativePlayer.get(getContext()).pause(); call.resolve(); }
+
+              @PluginMethod
+              public void npSeek(PluginCall call) {
+                  Double ms = call.getDouble("ms", 0.0);
+                  NativePlayer.get(getContext()).seek(ms == null ? 0 : ms.longValue());
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void npRate(PluginCall call) {
+                  Double sp = call.getDouble("speed", 1.0), pt = call.getDouble("pitch", 1.0);
+                  NativePlayer.get(getContext()).rate(sp == null ? 1f : sp.floatValue(), pt == null ? 1f : pt.floatValue());
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void npVol(PluginCall call) {
+                  Double v = call.getDouble("v", 1.0);
+                  NativePlayer.get(getContext()).volume(v == null ? 1f : v.floatValue());
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void npStatus(PluginCall call) { call.resolve(NativePlayer.get(getContext()).status()); }
+
+              @PluginMethod
+              public void npLevels(PluginCall call) {
+                  boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+                  NativePlayer.get(getContext()).setLevels(on);
+                  JSObject o = new JSObject();
+                  o.put("granted", ContextCompat.checkSelfPermission(getContext(), Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED);
+                  call.resolve(o);
+              }
+
+              /** Asks for the microphone permission, which Android requires to read the music level for the glow (nothing is recorded) */
+              @PluginMethod
+              public void npAskLevels(PluginCall call) {
+                  try { androidx.core.app.ActivityCompat.requestPermissions(getActivity(), new String[] { Manifest.permission.RECORD_AUDIO }, 7731); } catch (Exception e) { MediaService.lastError = "rec: " + e; }
+                  call.resolve();
+              }
+
+              /** Android 13+: shows the system "add tile" question */
+              @PluginMethod
+              public void addTile(final PluginCall call) {
+                  try {
+                      if (Build.VERSION.SDK_INT >= 33) {
+                          android.app.StatusBarManager sb = getContext().getSystemService(android.app.StatusBarManager.class);
+                          sb.requestAddTileService(new android.content.ComponentName(getContext(), CollTile.class), "Collied",
+                              android.graphics.drawable.Icon.createWithResource(getContext(), R.drawable.ic_c_play),
+                              getContext().getMainExecutor(), new java.util.function.Consumer<Integer>() { @Override public void accept(Integer r) { JSObject o = new JSObject(); o.put("result", r); call.resolve(o); } });
+                      } else {
+                          JSObject o = new JSObject(); o.put("result", -1); call.resolve(o);   // older Android: add it by hand from the panel editor
+                      }
+                  } catch (Exception e) { call.reject("tile: " + e); }
+              }
+
               /** Setting: start playing when headphones connect (also remembered natively for when the app screen is closed) */
               @PluginMethod
               public void hp(PluginCall call) {
@@ -294,6 +425,27 @@ jobs:
 
               static MediaService instance;
               static boolean pendingPlay = false, hpAuto = false;
+
+              /** One door for play / pause / seek: the native player answers first (works even when the page is asleep), otherwise the page is told */
+              static void act(String name, long arg) {
+                  if (name.equals("play") || name.equals("pause") || name.equals("toggle") || name.equals("seek")) {
+                      if (NativePlayer.handle(name, arg)) return;
+                  }
+                  if (name.equals("toggle")) name = playing ? "pause" : "play";
+                  if (name.equals("seek")) MediaControlPlugin.emit("seek", arg / 1000.0); else MediaControlPlugin.emit(name);
+              }
+
+              /** The native player reports its state here */
+              static void nativeState(boolean pl, long pos, long dur) {
+                  playing = pl; posMs = pos; if (dur > 0) durMs = dur;
+                  MediaService s = instance;
+                  if (s != null) { final MediaService sv = s; new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { @Override public void run() { sv.refresh(); } }); }
+              }
+
+              static void ensure(Context c) {
+                  if (instance != null) return;
+                  try { Intent i = new Intent(c, MediaService.class); i.setAction("collied.update"); ContextCompat.startForegroundService(c, i); } catch (Exception e) { lastError = "ensure: " + e; }
+              }
               private android.media.AudioDeviceCallback hpCb;
               private boolean hpArmed = false;
               private static boolean isHp(int t) { return t == 3 || t == 4 || t == 8 || t == 22 || t == 26; }   // wired, wired headphones, bluetooth A2DP, USB headset, BLE headset
@@ -335,7 +487,7 @@ jobs:
               private final BroadcastReceiver noisy = new BroadcastReceiver() {
                   @Override
                   public void onReceive(Context c, Intent i) {
-                      if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(i.getAction())) MediaControlPlugin.emit("pause");
+                      if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(i.getAction())) act("pause", -1);
                   }
               };
 
@@ -351,7 +503,7 @@ jobs:
                               @Override public void onAudioDevicesAdded(android.media.AudioDeviceInfo[] added) {
                                   if (!hpArmed || !hpAuto || playing) return;
                                   for (android.media.AudioDeviceInfo d : added) {
-                                      if (d.isSink() && isHp(d.getType())) { MediaControlPlugin.emit("play"); return; }
+                                      if (d.isSink() && isHp(d.getType())) { act("play", -1); return; }
                                   }
                               }
                           };
@@ -379,12 +531,12 @@ jobs:
                           keys++;   // counted so the in-app check can show that headset keys arrive
                           return super.onMediaButtonEvent(mediaButtonEvent);
                       }
-                      @Override public void onPlay() { MediaControlPlugin.emit("play"); }
-                      @Override public void onPause() { MediaControlPlugin.emit("pause"); }
+                      @Override public void onPlay() { act("play", -1); }
+                      @Override public void onPause() { act("pause", -1); }
                       @Override public void onSkipToNext() { MediaControlPlugin.emit("next"); }
                       @Override public void onSkipToPrevious() { MediaControlPlugin.emit("prev"); }
-                      @Override public void onStop() { MediaControlPlugin.emit("pause"); }
-                      @Override public void onSeekTo(long pos) { MediaControlPlugin.emit("seek", pos / 1000.0); }
+                      @Override public void onStop() { act("pause", -1); }
+                      @Override public void onSeekTo(long pos) { act("seek", pos); }
                       @Override public void onCustomAction(String action, android.os.Bundle extras) {
                           if ("shuffle".equals(action)) { shuffle = !shuffle; refresh(); MediaControlPlugin.emit("shuffle"); }
                           else if ("repeat".equals(action)) { repeat = (repeat + 1) % 3; refresh(); MediaControlPlugin.emit("repeat"); }
@@ -403,7 +555,7 @@ jobs:
                       return START_NOT_STICKY;
                   }
                   if (a != null) {
-                      if (a.equals("collied.toggle")) MediaControlPlugin.emit(playing ? "pause" : "play");
+                      if (a.equals("collied.toggle")) act("toggle", -1);
                       else if (a.equals("collied.next")) MediaControlPlugin.emit("next");
                       else if (a.equals("collied.prev")) MediaControlPlugin.emit("prev");
                       else if (a.equals("collied.shuffle")) { shuffle = !shuffle; refresh(); MediaControlPlugin.emit("shuffle"); }
@@ -417,6 +569,7 @@ jobs:
                   if (session == null) return;
                   refreshes++;
                   wake(playing);
+                  CollTile.poke(this);
                   MediaMetadataCompat.Builder mb = new MediaMetadataCompat.Builder()
                       .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
                       .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, artist)
@@ -519,6 +672,256 @@ jobs:
               }
           }
           NATIVEEOF
+          cat > native/NativePlayer.java <<'NATIVEEOF'
+          package com.collied.player;
+
+          import android.Manifest;
+          import android.content.Context;
+          import android.content.pm.PackageManager;
+          import android.media.audiofx.Visualizer;
+          import android.net.Uri;
+          import android.os.Handler;
+          import android.os.Looper;
+
+          import androidx.core.content.ContextCompat;
+          import androidx.media3.common.AudioAttributes;
+          import androidx.media3.common.C;
+          import androidx.media3.common.MediaItem;
+          import androidx.media3.common.PlaybackException;
+          import androidx.media3.common.PlaybackParameters;
+          import androidx.media3.common.Player;
+          import androidx.media3.common.util.UnstableApi;
+          import androidx.media3.exoplayer.ExoPlayer;
+
+          import com.getcapacitor.JSObject;
+
+          import java.io.File;
+
+          /** The real audio player (ExoPlayer). It lives in the app process next to the foreground service, so music does not depend on the web page staying awake. */
+          @androidx.annotation.OptIn(markerClass = UnstableApi.class)
+          final class NativePlayer {
+              private static NativePlayer inst;
+              static NativePlayer get(Context c) { if (inst == null) inst = new NativePlayer(c.getApplicationContext()); return inst; }
+              static NativePlayer peek() { return inst; }
+              static String lastErr = "";
+
+              private final Context ctx;
+              private final Handler h = new Handler(Looper.getMainLooper());
+              private ExoPlayer p;
+              private Visualizer viz;
+              private boolean levelsOn = false, ticking = false;
+              String id = "";
+              boolean pwr = false;
+
+              private NativePlayer(Context c) { ctx = c; }
+
+              private void run(Runnable r) { if (Looper.myLooper() == Looper.getMainLooper()) r.run(); else h.post(r); }
+
+              private final Runnable tick = new Runnable() {
+                  @Override public void run() {
+                      if (!ticking || p == null) return;
+                      long pos = p.getCurrentPosition(), dur = dur();
+                      MediaService.posMs = pos;
+                      JSObject o = new JSObject();
+                      o.put("ev", "time"); o.put("pos", (double) pos); o.put("dur", (double) dur); o.put("playing", pwr);
+                      MediaControlPlugin.emitNp(o);
+                      h.postDelayed(this, 250);
+                  }
+              };
+
+              private void startTick() { if (ticking) return; ticking = true; h.postDelayed(tick, 250); }
+              private void stopTick() { ticking = false; h.removeCallbacks(tick); }
+
+              private long dur() {
+                  if (p == null) return 0;
+                  long d = p.getDuration();
+                  return d == C.TIME_UNSET || d < 0 ? 0 : d;
+              }
+
+              private void pushState() {
+                  long pos = p == null ? 0 : p.getCurrentPosition();
+                  MediaService.nativeState(pwr, pos, dur());
+                  JSObject o = new JSObject();
+                  o.put("ev", "state"); o.put("playing", pwr); o.put("pos", (double) pos); o.put("dur", (double) dur());
+                  MediaControlPlugin.emitNp(o);
+              }
+
+              private ExoPlayer player() {
+                  if (p != null) return p;
+                  ExoPlayer x = new ExoPlayer.Builder(ctx).build();
+                  x.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true);
+                  x.setHandleAudioBecomingNoisy(true);
+                  x.setWakeMode(C.WAKE_MODE_LOCAL);
+                  x.addListener(new Player.Listener() {
+                      @Override public void onPlaybackStateChanged(int s) {
+                          if (s == Player.STATE_READY) {
+                              JSObject o = new JSObject(); o.put("ev", "ready"); o.put("dur", (double) dur());
+                              MediaService.durMs = dur();
+                              MediaControlPlugin.emitNp(o);
+                          } else if (s == Player.STATE_ENDED) {
+                              stopTick();
+                              JSObject o = new JSObject(); o.put("ev", "ended"); o.put("dur", (double) dur());
+                              MediaControlPlugin.emitNp(o);
+                              if (p != null) p.setPlayWhenReady(false);
+                          }
+                      }
+                      @Override public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) { pwr = playWhenReady; pushState(); }
+                      @Override public void onIsPlayingChanged(boolean isPlaying) { if (isPlaying) startTick(); else stopTick(); }
+                      @Override public void onPlayerError(PlaybackException e) {
+                          lastErr = String.valueOf(e.getErrorCodeName());
+                          JSObject o = new JSObject(); o.put("ev", "error"); o.put("msg", lastErr);
+                          MediaControlPlugin.emitNp(o);
+                      }
+                      @Override public void onAudioSessionIdChanged(int sid) { if (levelsOn) { levels(false); levels(true); } }
+                  });
+                  p = x;
+                  return x;
+              }
+
+              /** True when this player has a song loaded (then the notification and quick tile control it directly) */
+              static boolean active() { NativePlayer n = inst; return n != null && n.p != null && !n.id.isEmpty(); }
+
+              /** Plays/pauses/seeks right here, without waiting for the web page. Returns false if there is no native song. */
+              static boolean handle(String a, long arg) {
+                  final NativePlayer n = inst;
+                  if (n == null || n.p == null || n.id.isEmpty()) return false;
+                  if (a.equals("play")) n.play();
+                  else if (a.equals("pause")) n.pause();
+                  else if (a.equals("toggle")) n.toggle();
+                  else if (a.equals("seek")) n.seek(arg);
+                  else return false;
+                  return true;
+              }
+
+              void load(final String songId, final File f) {
+                  run(new Runnable() { @Override public void run() {
+                      ExoPlayer x = player();
+                      id = songId; pwr = false;
+                      x.setPlayWhenReady(false);
+                      x.setMediaItem(MediaItem.fromUri(Uri.fromFile(f)));
+                      x.prepare();
+                  } });
+              }
+
+              void play() {
+                  run(new Runnable() { @Override public void run() {
+                      ExoPlayer x = player();
+                      if (x.getPlaybackState() == Player.STATE_ENDED) x.seekTo(0);
+                      x.setPlayWhenReady(true);
+                      MediaService.ensure(ctx);
+                  } });
+              }
+
+              void pause() { run(new Runnable() { @Override public void run() { if (p != null) p.setPlayWhenReady(false); } }); }
+
+              void toggle() { run(new Runnable() { @Override public void run() { if (p == null) return; if (p.getPlayWhenReady()) pause(); else play(); } }); }
+
+              void seek(final long ms) { run(new Runnable() { @Override public void run() { if (p != null) { p.seekTo(Math.max(0, ms)); MediaService.posMs = Math.max(0, ms); } } }); }
+
+              void rate(final float speed, final float pitch) { run(new Runnable() { @Override public void run() { if (p != null) p.setPlaybackParameters(new PlaybackParameters(speed, pitch)); } }); }
+
+              void volume(final float v) { run(new Runnable() { @Override public void run() { if (p != null) p.setVolume(Math.max(0f, Math.min(1f, v))); } }); }
+
+              JSObject status() {
+                  JSObject o = new JSObject();
+                  o.put("id", id); o.put("playing", pwr);
+                  o.put("pos", (double) (p == null ? 0 : p.getCurrentPosition())); o.put("dur", (double) dur());
+                  o.put("err", lastErr); o.put("viz", viz != null);
+                  return o;
+              }
+
+              /** Level bars for the glow. Android only allows this with the microphone permission (nothing is recorded). */
+              void setLevels(final boolean on) { run(new Runnable() { @Override public void run() { levelsOn = on; levels(on); } }); }
+
+              private void levels(boolean on) {
+                  if (!on) {
+                      if (viz != null) { try { viz.setEnabled(false); viz.release(); } catch (Exception ignored) { } viz = null; }
+                      return;
+                  }
+                  if (viz != null || p == null) return;
+                  if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return;
+                  try {
+                      Visualizer v = new Visualizer(p.getAudioSessionId());
+                      int[] r = Visualizer.getCaptureSizeRange();
+                      v.setCaptureSize(Math.min(r[1], 512));
+                      v.setDataCaptureListener(new Visualizer.OnDataCaptureListener() {
+                          @Override public void onWaveFormDataCapture(Visualizer vis, byte[] w, int rate) { }
+                          @Override public void onFftDataCapture(Visualizer vis, byte[] fft, int rate) {
+                              int bins = fft.length / 2;
+                              double b = band(fft, 2, 14), m = band(fft, 14, 56), t = band(fft, 56, Math.min(bins, 180));
+                              JSObject o = new JSObject();
+                              o.put("ev", "lv"); o.put("b", b); o.put("m", m); o.put("t", t);
+                              MediaControlPlugin.emitNp(o);
+                          }
+                      }, Visualizer.getMaxCaptureRate(), false, true);
+                      v.setEnabled(true);
+                      viz = v;
+                  } catch (Exception e) { viz = null; lastErr = "viz: " + e; }
+              }
+
+              private static double band(byte[] f, int a, int b) {
+                  double s = 0; int n = 0;
+                  for (int k = a; k < b && 2 * k + 1 < f.length; k++) {
+                      double re = f[2 * k], im = f[2 * k + 1];
+                      double mag = Math.sqrt(re * re + im * im);
+                      s += Math.min(1.0, (20 * Math.log10(mag + 1.0)) / 40.0);
+                      n++;
+                  }
+                  return n == 0 ? 0 : s / n;
+              }
+          }
+          NATIVEEOF
+          cat > native/CollTile.java <<'NATIVEEOF'
+          package com.collied.player;
+
+          import android.app.PendingIntent;
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.graphics.drawable.Icon;
+          import android.os.Build;
+          import android.service.quicksettings.Tile;
+          import android.service.quicksettings.TileService;
+
+          /** Quick settings tile: play / pause from the notification panel */
+          public class CollTile extends TileService {
+
+              static void poke(Context c) {
+                  try { TileService.requestListeningState(c, new ComponentName(c, CollTile.class)); } catch (Exception ignored) { }
+              }
+
+              @Override public void onStartListening() { paint(); }
+
+              private void paint() {
+                  Tile t = getQsTile();
+                  if (t == null) return;
+                  boolean on = MediaService.playing;
+                  t.setState(on ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
+                  t.setLabel("Collied");
+                  if (Build.VERSION.SDK_INT >= 29) {
+                      String s = MediaService.title == null || MediaService.title.isEmpty() ? "Tap to play" : MediaService.title + " · " + (on ? "Playing" : "Paused");
+                      t.setSubtitle(s);
+                  }
+                  t.setIcon(Icon.createWithResource(this, on ? R.drawable.ic_c_pause : R.drawable.ic_c_play));
+                  t.updateTile();
+              }
+
+              @Override public void onClick() {
+                  if (NativePlayer.handle("toggle", 0)) { paint(); return; }
+                  if (MediaControlPlugin.inst != null) { MediaControlPlugin.emit(MediaService.playing ? "pause" : "play"); paint(); return; }
+                  MediaService.pendingPlay = true;   // the app is closed: open it and let it start the song
+                  Intent i = new Intent(this, MainActivity.class);
+                  i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                  try {
+                      if (Build.VERSION.SDK_INT >= 34) {
+                          startActivityAndCollapse(PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+                      } else {
+                          startActivityAndCollapse(i);
+                      }
+                  } catch (Exception e) { MediaService.lastError = "tile: " + e; }
+              }
+          }
+          NATIVEEOF
           cat > native/res/drawable/ic_c_next.xml <<'NATIVEEOF'
           <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#FFFFFFFF" android:pathData="M6,18l8.5,-6L6,6v12zM16,6v12h2V6h-2z"/></vector>
           NATIVEEOF
@@ -597,7 +1000,7 @@ jobs:
           import glob
           pkg = 'android/app/src/main/java/com/collied/player'
           os.makedirs(pkg, exist_ok=True)
-          for f in ('MediaControlPlugin.java', 'MediaService.java'):
+          for f in ('MediaControlPlugin.java', 'MediaService.java', 'NativePlayer.java', 'CollTile.java'):
               shutil.copy('native/' + f, pkg + '/' + f)
           dr = res + '/drawable'; os.makedirs(dr, exist_ok=True)
           for f in os.listdir('native/res/drawable'):
@@ -606,14 +1009,16 @@ jobs:
           perms = ('<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n'
                    '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />\n'
                    '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
-                   '    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    ')
+                   '    <uses-permission android:name="android.permission.WAKE_LOCK" />\n'
+                   '    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    ')
           svc = '<service android:name=".MediaService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    '
+          svc += '<service android:name=".CollTile" android:exported="true" android:label="Collied" android:icon="@drawable/ic_c_play" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter></service>\n    '
           svc += '<receiver android:name="androidx.media.session.MediaButtonReceiver" android:exported="true"><intent-filter><action android:name="android.intent.action.MEDIA_BUTTON" /></intent-filter></receiver>\n    '
           if '<application' not in m or '</application>' not in m: print('manifest unexpected'); sys.exit(1)
           m = m.replace('<application', perms + '<application', 1).replace('</application>', svc + '</application>', 1)
           open(mp, 'w').write(m)
           p = 'android/app/build.gradle'; s = open(p).read()
-          s, n = re.subn(r'dependencies \{', lambda x: 'dependencies {\n    implementation "androidx.media:media:1.7.0"', s, count=1)
+          s, n = re.subn(r'dependencies \{', lambda x: 'dependencies {\n    implementation "androidx.media:media:1.7.0"\n    implementation "androidx.media3:media3-exoplayer:1.5.1"\n    implementation "androidx.media3:media3-common:1.5.1"', s, count=1)
           if not n: print('no dependencies block'); sys.exit(1)
           open(p, 'w').write(s)
           mp = glob.glob('android/app/src/main/java/**/MainActivity.java', recursive=True)[0]; s = open(mp).read()
