@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v2.1';
+const VERSION = 'v2.2';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -1446,4 +1446,21 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
     opt(box, 'Sound effects (Dolby / equalizer)', async () => { const r = await NPM.effects().catch(() => null); if (!r || !r.ok){ const r2 = await NPM.soundSettings().catch(() => null); toast(r2 && r2.ok ? 'No effects panel for apps. Opened phone Sound settings' : 'Could not open sound settings'); } }, true, { icon: 'wave' });
     box.appendChild(Object.assign(document.createElement('div'), { className: 'note', textContent: 'Dolby / Sound effects: Collied announces its music to the phone, so your phone\'s equalizer or Dolby can apply to it. If the button opens nothing, open Settings > Sound & vibration > Dolby Atmos (or Sound effects), turn it on there, and make sure the Music mode is selected. Some phones only apply effects to headphones.' }));
   });
+})();
+
+// ---- keep the screen on while the big lyrics page is open
+(function(){
+  const pg = $('#lpage'); let lock = null;
+  const want = () => !pg.hidden;
+  async function apply(){
+    const on = want();
+    if (NPM && NPM.keepAwake){ try { NPM.keepAwake({ on }); } catch (e) {} }
+    try {
+      if (on && !lock && navigator.wakeLock && document.visibilityState === 'visible'){ lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); }
+      else if (!on && lock){ const l = lock; lock = null; await l.release(); }
+    } catch (e) { lock = null; }
+  }
+  new MutationObserver(apply).observe(pg, { attributes: true, attributeFilter: ['hidden'] });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && want()) apply(); });
+  window.__awake = { get on(){ return want(); }, apply };
 })();
