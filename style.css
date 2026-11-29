@@ -93,7 +93,7 @@ html.noanim *,html.noanim *::before,html.noanim *::after{animation:none!importan
 #mini button{display:flex;align-items:center;justify-content:center}#mini button .i{width:20px;height:20px}
 .f-ctl button{display:flex;align-items:center;justify-content:center}.f-ctl button .i{width:24px;height:24px}.f-ctl .big .i{width:30px;height:30px}
 .chip{display:flex;align-items:center;gap:6px;background:var(--s2);border:0;border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:600;color:var(--ac)}.chip .i{width:15px;height:15px}
-.f-ext{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;width:100%;margin-top:8px}
+.f-ext{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%;margin-top:8px}
 .f-ext button{background:var(--s2);border:0;border-radius:14px;padding:9px 2px 7px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:600;color:var(--mu);transition:transform .15s,background .2s,color .2s}
 .f-ext button .i{width:20px;height:20px;color:var(--tx)}
 .f-ext button:active{transform:scale(.93)}
@@ -308,3 +308,8 @@ html.noanim #lpage.black #lyr p{animation:none}
 .obtn .i{width:20px;height:20px}.obtn:disabled{opacity:.5}
 .osub{padding-left:10px;border-left:2px solid rgba(255,255,255,.1);margin-left:4px}.osub .orow{padding:6px 0}
 .orow .ot{cursor:pointer}
+
+.f-ext button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
+.vrow{display:flex;align-items:center;gap:12px;margin:10px 0}.vrow input[type=range]{flex:1}
+.top.tap,.kpi[data-kpi],.bars i[data-bh],.bars i[data-bd]{cursor:pointer}.top.tap:active{opacity:.6}
+.bars i{min-width:3px}

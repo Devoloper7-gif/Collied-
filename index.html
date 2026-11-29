@@ -26,7 +26,7 @@
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
 <symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 8h8"/><path d="M8 12h5"/></symbol>
 <symbol id="i-queue" viewBox="0 0 24 24"><path d="M21 15V6"/><path d="M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M12 12H3"/><path d="M16 6H3"/><path d="M12 18H3"/></symbol>
-<symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
 <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
 <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
@@ -56,18 +56,14 @@
       <label class="sw"><span>Find missing covers &amp; lyrics when the app opens</span><input type="checkbox" id="autosw"></label>
       <button class="btn pri" id="getall">Find covers &amp; lyrics now</button><label class="btn" for="lrcfiles">Import .lrc files</label><input id="lrcfiles" type="file" accept=".lrc,.txt,text/plain,application/octet-stream" multiple hidden><div id="lyrinfo" class="note"></div></div>
     <div class="card"><h3>Install app</h3><p class="note" id="instinfo"></p><button class="btn pri" id="instbtn" hidden><svg class="i"><use href="#i-download"/></svg>Install app</button></div>
-    <div class="card gset"><h3>Beat glow</h3>
-      <label class="sw"><span>Show the glow at the bottom</span><input type="checkbox" id="glowsw"></label>
-      <label class="sw"><span>Lyrics glow that follows the music</span><input type="checkbox" id="lyrglowsw"></label>
+    <div class="card gset"><h3>Lyrics &amp; sound</h3>
+      <label class="sw"><span>Lyrics glow with the music (off if you do not want it)</span><input type="checkbox" id="lyrglowsw"></label>
       <label class="sw"><span>Cover picture behind the lyrics page (off = pure black, full screen)</span><input type="checkbox" id="lpbgsw"></label>
       <label class="sw"><span>Play automatically when headphones connect (Android app)</span><input type="checkbox" id="hpsw"></label>
       <label class="sw"><span>Native player (Android app, recommended)</span><input type="checkbox" id="nativesw"></label>
       <p class="note" id="natnote"></p>
       <button class="btn" id="tilebtn" hidden>Add Collied to quick settings</button>
-      <button class="btn" id="recbtn" hidden style="margin-top:8px">Allow glow (microphone permission)</button>
-      <div class="gl">Speed</div><div class="pre" id="g-sp"><button data-v="slow">Slow</button><button data-v="normal">Normal</button><button data-v="fast">Fast</button></div>
-      <div class="gl">Brightness <b id="g-brv"></b></div><input type="range" id="g-br" min="15" max="100" step="5">
-      <div class="gl">Height <b id="g-hv"></b></div><input type="range" id="g-h" min="25" max="100" step="5"></div>
+      <button class="btn" id="recbtn" hidden style="margin-top:8px">Allow glow (microphone permission)</button></div>
     <div class="card gset"><h3>Look</h3>
       <div class="gl">Accent colour</div><div class="pre" id="t-ac"></div>
       <div class="gl">Font</div><div class="pre" id="t-font"></div>
@@ -92,19 +88,18 @@
   <input id="f-seek" type="range" min="0" max="1000" value="0"><div class="f-times"><span id="f-cur">0:00</span><span id="f-dur">0:00</span></div>
   <div class="f-ctl"><button id="f-shuf" aria-label="Shuffle"><svg class="i"><use href="#i-shuffle"/></svg></button><button id="f-prev" aria-label="Previous"><svg class="i"><use href="#i-prev"/></svg></button><button id="f-play" class="big" aria-label="Play or pause"><svg class="i"><use href="#i-play"/></svg></button><button id="f-next" aria-label="Next"><svg class="i"><use href="#i-next"/></svg></button><button id="f-rep" aria-label="Repeat"><svg class="i"><use href="#i-repeat"/></svg></button></div>
   <div class="f-ext">
-    <button id="f-lyr" aria-label="Lyrics"><svg class="i"><use href="#i-lyrics"/></svg><span>Lyrics</span></button>
-    <button id="f-q" aria-label="Queue"><svg class="i"><use href="#i-queue"/></svg><span>Queue</span></button>
     <button id="f-tune" aria-label="Speed and pitch"><svg class="i"><use href="#i-gauge"/></svg><span>Speed</span></button>
-    <button id="f-sleepbtn" aria-label="Sleep timer"><svg class="i"><use href="#i-moon"/></svg><span>Sleep</span></button>
-    <button id="f-fav" aria-label="Favourite"><svg class="i"><use href="#i-heart"/></svg><span>Like</span></button>
+    <button id="f-lyr" aria-label="Lyrics"><svg class="i"><use href="#i-lyrics"/></svg><span>Lyrics</span></button>
+    <button id="f-dev" aria-label="Output device and volume"><svg class="i"><use href="#i-speaker"/></svg><span id="f-devn">System Audio</span></button>
     <button id="f-more" aria-label="More"><svg class="i"><use href="#i-more"/></svg><span>More</span></button>
+    <div hidden><button id="f-q"></button><button id="f-sleepbtn"></button><button id="f-fav"></button></div>
   </div>
 </div>
 
 <div id="lpage" hidden><div class="lp-bg" id="lp-bg"></div><div class="lp-top"><button id="lp-back" aria-label="Back"><svg class="i"><use href="#i-left"/></svg></button><div class="lp-ti"><b id="lp-t"></b><span id="lp-a"></span></div></div><div class="lp-body"></div></div>
 <div id="sheet" hidden><div class="sh-bg"></div><div class="sh-box"></div></div>
 <nav id="nav"><button data-t="tab-lib" class="on">Library</button><button data-t="tab-stats">Stats</button></nav>
-<div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
+
 <div id="toast"></div>
 <script src="meta.js"></script><script src="app.js"></script>
 </body></html>

@@ -13,11 +13,14 @@ Collied is built for one person's daily use. It is not a commercial product.
 
 **Player**
 - Mini bar and full player. Swipe the full player down to shrink it, swipe the mini bar up to open it.
-- Cover gestures: one tap opens lyrics, double tap plays or pauses, swipe left or right for next or previous.
-- Queue, shuffle, repeat (off, all, one), speed and pitch, sleep timer.
+- Cover gestures: double tap plays or pauses, swipe left or right for next or previous. A single tap on the cover does nothing.
+- Bottom row: Speed, Lyrics, Device, More. Queue, Sleep timer and Like are inside More.
+- Lyrics button shows the lyrics over the cover. Tap a lyric line to open the full black lyrics page; back returns to the player.
+- Device shows the connected Bluetooth or wired output (or System Audio) with a volume slider, a button to switch output, and a Sound effects button that opens the phone's Dolby or equalizer when it has one (APK only).
+- Shuffle, repeat (off, all, one), speed and pitch, sleep timer.
 - Loop a part of a song (A-B), and a start point per song to skip intros.
 - Soft fade on play, pause and song change.
-- Beat glow at the bottom of the screen that moves with the music. Speed, brightness and height are adjustable.
+- Optional lyrics glow: the lyrics pulse with the music. Switch it on or off in Settings.
 
 **Covers and lyrics**
 - Looks on the phone first: the tag inside the file, the same album, saved lyrics and `.lrc` files next to the song.
@@ -26,6 +29,7 @@ Collied is built for one person's daily use. It is not a commercial product.
 
 **Stats**
 - All time, 30 days, 7 days and a Day view (listening time, plays, first and last play, plays by hour, and the list of plays for that day).
+- Tap anything in Stats for a deeper layer: songs, artists, hours, days and the number cards. Each layer links to the next, so the more you tap the more it shows about your taste (favourite time of day, skips, variety, streaks).
 - A play counts when you listen to at least 30 seconds or half of the song, whichever is shorter.
 
 **Rhythm stats**
@@ -37,7 +41,7 @@ Collied is built for one person's daily use. It is not a commercial product.
 - Pure black background, liquid glass surfaces, accent colour and font options, animations that can be switched off.
 
 **Android app (APK)**
-- Native player (Android ExoPlayer): the song is played by Android itself, so playback and the notification keep working while the app page sleeps. Can be switched off in Settings.
+- Native player (Android ExoPlayer): the song is played by Android itself, so playback and the notification keep working while the app page sleeps. The next songs are handed to the native player, so when a song ends Android starts the next one by itself (shuffle, repeat and sleep-after-song are respected). The service restarts itself if Android stops it and holds a CPU wake lock while playing. Can be switched off in Settings.
 - System media notification with cover, seek bar, previous, play or pause, next, shuffle and repeat. Works on the lock screen too.
 - Quick settings tile (play or pause from the notification panel) and optional auto play when headphones connect.
 - Find free music online (Internet Archive, Jamendo) with listen and download.
@@ -96,6 +100,8 @@ In the app, open Backup, Updates, tap Change repo and enter `yourname/yourrepo`,
 - On Android 13 and newer, allow notifications for the media card to show.
 - For music to keep playing with the screen off, set battery use for Collied to Unrestricted.
 - Restoring a Collied export back into Rhythm has not been verified.
+- Plays of songs that Android advanced while the page was asleep are not counted in Stats.
+- Dolby / sound effects depend on the phone maker; if no panel opens, use the phone's Sound settings.
 - Phone makers' battery rules can still stop background playback on some devices.
 
 ## Privacy

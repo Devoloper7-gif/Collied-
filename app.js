@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v2.0';
+const VERSION = 'v2.1';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -86,6 +86,8 @@ function makeNativeAudio(P){
       case 'time': if (!paused || e.playing) setPos((e.pos || 0) / 1000); sync(e); fire('timeupdate'); break;
       case 'state': sync(e); break;
       case 'ready': dur = (e.dur || 0) / 1000; fire('durationchange'); fire('loadedmetadata'); break;
+      case 'advance': id = e.id; setPos(0); dur = 0; paused = false; ended = false; A.advId = e.id; fire('advance'); fire('play'); fire('playing'); break;
+      case 'loop': setPos(0); ended = false; fire('loop'); break;
       case 'ended': setPos(dur); if (!paused){ paused = true; fire('pause'); } ended = true; fire('ended'); break;
       case 'error': errv = { code: 4, message: e.msg || '' }; A.lastErr = 'player: ' + (e.msg || ''); fire('error'); break;
       case 'lv': A.lv = [e.b || 0, e.m || 0, e.t || 0]; break;
@@ -234,21 +236,22 @@ function renderStats(){
   if (period === 'day'){ renderDay(); return; }
   const S = compute(period), el = $('#stats');
   if (!S.plays){ el.innerHTML = '<div class="empty">No plays in this period.<br>Import a Rhythm backup in <b>Backup</b>, or just play something.</div>'; return; }
-  const rows = (obj, nameFn, n) => Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, n).map((e, i) => { const nm = nameFn(e[0]); return '<div class="top" style="--i:' + i + '"><span class="n">' + (i + 1) + '</span><div class="rt"><b>' + nm[0] + '</b>' + (nm[1] ? '<span>' + nm[1] + '</span>' : '') + '</div><div class="rc"><b>' + e[1] + '</b> plays</div></div>'; }).join('');
+  const rows = (obj, nameFn, n, kind) => Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, n).map((e, i) => { const nm = nameFn(e[0]); return '<div class="top tap" data-k="' + kind + '" data-v="' + h(e[0]) + '" style="--i:' + i + '"><span class="n">' + (i + 1) + '</span><div class="rt"><b>' + nm[0] + '</b>' + (nm[1] ? '<span>' + nm[1] + '</span>' : '') + '</div><div class="rc"><b>' + e[1] + '</b> plays</div></div>'; }).join('');
   const bars = []; const dd = new Date(); dd.setDate(dd.getDate() - 29); let mx = 1;
   for (let i = 0; i < 30; i++){ const v = S.daily[dayKey(dd)] || 0; bars.push(v); mx = Math.max(mx, v); dd.setDate(dd.getDate() + 1); }
   const hrs = new Array(24).fill(0); S.hist.forEach(e => { if (period === 'all' || (e.endTimestamp || 0) >= Date.now() - (+period) * 864e5) hrs[new Date(e.startTimestamp).getHours()]++; });
   const hmx = Math.max(1, ...hrs), peak = hrs.indexOf(Math.max(...hrs));
   const cPct = S.plays && period === 'all' ? Math.round(S.extra.length / S.plays * 100) : 0;
   el.innerHTML =
-    '<div class="grid"><div class="kpi"><b data-n="' + S.plays + '" data-d="0" data-s="">0</b><span>Plays</span></div><div class="kpi"><b data-n="' + (S.time / 3.6e6) + '" data-d="1" data-s=" h">0</b><span>Listening time</span></div>' +
-    '<div class="kpi"><b>' + Object.keys(S.counts).length + '</b><span>Different songs</span></div><div class="kpi"><b>' + streak(S.daily) + ' d</b><span>Streak (all time) · ' + Object.keys(S.daily).length + ' active days</span></div></div>' +
-    '<div class="card"><h3>Last 30 days</h3><div class="bars">' + bars.map((v, i) => '<i class="' + (v ? '' : 'z') + '" style="--i:' + i + ';height:' + Math.max(3, Math.round(v / mx * 100)) + '%"></i>').join('') + '</div><div class="axis"><span>30 days ago</span><span>peak ' + mx + '/day</span><span>today</span></div></div>' +
-    '<div class="card"><h3>Time of day</h3><div class="bars hr">' + hrs.map((v, i) => '<i class="' + (v ? '' : 'z') + '" style="--i:' + i + ';height:' + Math.max(3, Math.round(v / hmx * 100)) + '%"></i>').join('') + '</div><div class="axis"><span>12 am</span><span>' + (S.hist.length ? 'you listen most around ' + (peak % 12 || 12) + (peak < 12 ? ' am' : ' pm') : '') + '</span><span>11 pm</span></div></div>' +
+    '<div class="grid"><div class="kpi" data-kpi="plays"><b data-n="' + S.plays + '" data-d="0" data-s="">0</b><span>Plays</span></div><div class="kpi" data-kpi="time"><b data-n="' + (S.time / 3.6e6) + '" data-d="1" data-s=" h">0</b><span>Listening time</span></div>' +
+    '<div class="kpi" data-kpi="variety"><b>' + Object.keys(S.counts).length + '</b><span>Different songs</span></div><div class="kpi" data-kpi="streak"><b>' + streak(S.daily) + ' d</b><span>Streak (all time) · ' + Object.keys(S.daily).length + ' active days</span></div></div>' +
+    '<div class="card"><h3>Last 30 days</h3><div class="bars">' + bars.map((v, i) => '<i data-bd="' + i + '" class="' + (v ? '' : 'z') + '" style="--i:' + i + ';height:' + Math.max(3, Math.round(v / mx * 100)) + '%"></i>').join('') + '</div><div class="axis"><span>30 days ago</span><span>peak ' + mx + '/day</span><span>today</span></div></div>' +
+    '<div class="card"><h3>Time of day</h3><div class="bars hr">' + hrs.map((v, i) => '<i data-bh="' + i + '" class="' + (v ? '' : 'z') + '" style="--i:' + i + ';height:' + Math.max(3, Math.round(v / hmx * 100)) + '%"></i>').join('') + '</div><div class="axis"><span>12 am</span><span>' + (S.hist.length ? 'you listen most around ' + (peak % 12 || 12) + (peak < 12 ? ' am' : ' pm') : '') + '</span><span>11 pm</span></div></div>' +
     (period === 'all' ? '<div class="card"><h3>Where the plays came from</h3><div class="split"><i style="width:' + (100 - cPct) + '%;background:#7c5cff"></i><i style="width:' + cPct + '%;background:var(--ac)"></i></div><div class="note">Rhythm ' + S.basePlays.toLocaleString() + ' · Collied ' + S.extra.length.toLocaleString() + '</div></div>' : '') +
-    '<div class="card"><h3>Top songs</h3>' + rows(S.counts, id => { const n = S.names[id] || {}; return [h(n.title || ('Song ' + id)), h(n.artist || '')]; }, 10) + '</div>' +
-    '<div class="card"><h3>Top artists</h3>' + rows(S.arts, a => [h(a), ''], 10) + '</div>';
+    '<div class="card"><h3>Top songs</h3>' + rows(S.counts, id => { const n = S.names[id] || {}; return [h(n.title || ('Song ' + id)), h(n.artist || '')]; }, 10, 'song') + '</div>' +
+    '<div class="card"><h3>Top artists</h3>' + rows(S.arts, a => [h(a), ''], 10, 'artist') + '</div>';
   el.querySelectorAll('b[data-n]').forEach(b => tween(b, +b.dataset.n, +b.dataset.d, b.dataset.s));
+  wireStats(S, el);
 }
 
 const lisMs = e => e.listenedMs || Math.min(Math.max(0, (e.endTimestamp || 0) - (e.startTimestamp || 0)), e.durationMs || 9e9);
@@ -271,12 +274,86 @@ function renderDay(){
     '<div class="grid"><div class="kpi"><b>' + (tot ? hm(tot) : '0 min') + '</b><span>Listening time</span></div><div class="kpi"><b>' + ents.length + '</b><span>Plays</span></div>' +
     '<div class="kpi"><b>' + uniq + '</b><span>Different songs</span></div><div class="kpi"><b>' + (ents.length ? clock(ents[0].startTimestamp) : '-') + '</b><span>' + (ents.length ? 'First play · last ' + clock(ents[ents.length - 1].startTimestamp) : 'First play') + '</span></div></div>' +
     (ents.length ? '<div class="card"><h3>Through the day</h3><div class="bars hr">' + hrs.map((v, i) => '<i class="' + (v ? '' : 'z') + '" style="--i:' + i + ';height:' + Math.max(3, Math.round(v / hmx * 100)) + '%"></i>').join('') + '</div><div class="axis"><span>12 am</span><span>12 pm</span><span>11 pm</span></div></div>' +
-      '<div class="card"><h3>What you played</h3>' + ents.slice().reverse().slice(0, 300).map((e, i) => { const n = S.names[e.songId] || {}; return '<div class="top dayrow" style="--i:' + Math.min(i, 12) + '"><span class="tm">' + clock(e.startTimestamp) + '</span><div class="rt"><b>' + h(n.title || e.songTitle || ('Song ' + e.songId)) + '</b><span>' + h(n.artist || e.artistName || '') + (e.src === 'collied' ? ' · Collied' : '') + '</span></div><div class="rc">' + fmt(lisMs(e) / 1000) + '</div></div>'; }).join('') + '</div>'
+      '<div class="card"><h3>What you played</h3>' + ents.slice().reverse().slice(0, 300).map((e, i) => { const n = S.names[e.songId] || {}; return '<div class="top dayrow tap" data-k="song" data-v="' + h(String(e.songId)) + '" style="--i:' + Math.min(i, 12) + '"><span class="tm">' + clock(e.startTimestamp) + '</span><div class="rt"><b>' + h(n.title || e.songTitle || ('Song ' + e.songId)) + '</b><span>' + h(n.artist || e.artistName || '') + (e.src === 'collied' ? ' · Collied' : '') + '</span></div><div class="rc">' + fmt(lisMs(e) / 1000) + '</div></div>'; }).join('') + '</div>'
       : '<div class="empty">Nothing was played on this day.</div>');
   $('#dprev').onclick = () => shiftDay(-1); $('#dnext').onclick = () => shiftDay(1);
   $('#dinput').onchange = e => { if (e.target.value){ dayPick = e.target.value; renderStats(); } };
   el.querySelectorAll('#dstrip button').forEach(b => b.onclick = () => { dayPick = b.dataset.d; renderStats(); });
   const act = $('#dstrip .on'); if (act) $('#dstrip').scrollLeft = act.offsetLeft - 120;
+  wireStats(S, el);
+}
+
+// ---- stats drill-down: tap anything, get a deeper layer; every layer links to the next
+const DOWS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const hr12 = x => (x % 12 || 12) + (x < 12 ? ' am' : ' pm');
+const partOf = x => x < 5 ? 'late night' : x < 12 ? 'morning' : x < 17 ? 'afternoon' : x < 21 ? 'evening' : 'night';
+const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '0%';
+function tally(list, f){ const o = {}; list.forEach(e => { const k = f(e); o[k] = (o[k] || 0) + 1; }); return o; }
+const topOf = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n);
+function insSheet(title, sub, facts, links, foot){
+  sheet(box => {
+    box.appendChild(Object.assign(document.createElement('h3'), { textContent: title }));
+    if (sub) box.appendChild(Object.assign(document.createElement('div'), { className: 'note', textContent: sub }));
+    const card = document.createElement('div'); card.className = 'tcard';
+    card.innerHTML = facts.map(f => '<div class="trow"><span class="tl">' + h(f[0]) + '</span><b class="tv">' + h(String(f[1])) + '</b></div>').join(''); box.appendChild(card);
+    (links || []).forEach(l => opt(box, l[0], l[1], true, { icon: l[2] || 'search' }));
+    if (foot) box.appendChild(Object.assign(document.createElement('div'), { className: 'note', textContent: foot }));
+  });
+}
+function songIns(id){
+  const S = compute('all'), n = S.names[id] || {}, ev = S.hist.filter(e => String(e.songId) === String(id)), tot = S.plays || 1, c = S.counts[id] || ev.length;
+  const facts = [['Plays', c + ' (' + pct(c, tot) + ' of all)'], ['Artist', n.artist || 'Unknown']];
+  if (ev.length){
+    const t = ev.reduce((a, e) => a + lisMs(e), 0), hs = topOf(tally(ev, e => new Date(e.startTimestamp).getHours()), 1)[0], ds = topOf(tally(ev, e => new Date(e.startTimestamp).getDay()), 1)[0], f = ev.reduce((a, e) => Math.min(a, e.startTimestamp), 9e15), l = ev.reduce((a, e) => Math.max(a, e.startTimestamp), 0);
+    facts.push(['Time spent', hm(t)], ['You usually play it', partOf(+hs[0]) + ' (' + hr12(+hs[0]) + ')'], ['Favourite day', DOWS[+ds[0]]], ['First seen', new Date(f).toLocaleDateString()], ['Last played', new Date(l).toLocaleDateString()]);
+    const sk = ev.filter(e => e.durationMs && lisMs(e) < e.durationMs * 0.5).length; facts.push(['Skipped early', sk + ' of ' + ev.length + ' (' + pct(sk, ev.length) + ')']);
+  }
+  const links = []; const tr = tracks.find(t => t.sid === id || String(t.id) === String(id));
+  if (tr) links.push(['Play this song', () => playList([tr], 0), 'play']);
+  if (n.artist) links.push(['More about ' + n.artist, () => artistIns(n.artist), 'music']);
+  insSheet(n.title || 'Song', n.artist || '', facts, links, ev.length ? '' : 'Only the total is known for this song (from the imported backup). Detail appears as you play it here.');
+}
+function artistIns(name){
+  const S = compute('all'), ev = S.hist.filter(e => e.artistName === name), ap = S.arts[name] || ev.length, tot = S.plays || 1;
+  const sg = {}; Object.keys(S.counts).forEach(id => { if ((S.names[id] || {}).artist === name) sg[id] = S.counts[id]; });
+  const facts = [['Plays', ap + ' (' + pct(ap, tot) + ' of all)'], ['Different songs', Object.keys(sg).length]];
+  const top1 = topOf(sg, 1)[0]; if (top1 && ap) facts.push(['One song carries', pct(top1[1], ap) + ' of their plays']);
+  if (ev.length){ const hs = topOf(tally(ev, e => new Date(e.startTimestamp).getHours()), 1)[0]; facts.push(['Time spent', hm(ev.reduce((a, e) => a + lisMs(e), 0))], ['You hear them mostly', partOf(+hs[0])], ['Days with them', Object.keys(tally(ev, e => dayKey(e.startTimestamp))).length]); }
+  const links = topOf(sg, 6).map(e => [((S.names[e[0]] || {}).title || 'Song') + ' · ' + e[1], () => songIns(e[0]), 'music']);
+  insSheet(name, 'Artist', facts, links);
+}
+function hourIns(x){
+  const S = compute('all'), ev = S.hist.filter(e => new Date(e.startTimestamp).getHours() === x);
+  const facts = [['Plays', ev.length + ' (' + pct(ev.length, S.hist.length) + ' of detailed plays)'], ['Part of day', partOf(x)]];
+  if (ev.length) facts.push(['Time spent', hm(ev.reduce((a, e) => a + lisMs(e), 0))]);
+  const ts = topOf(tally(ev, e => e.songId), 5), ta = topOf(tally(ev, e => e.artistName || 'Unknown'), 1)[0];
+  if (ta) facts.push(['Top artist at this hour', ta[0]]);
+  insSheet(hr12(x), 'Around this hour', facts, ts.map(e => [((S.names[e[0]] || {}).title || 'Song') + ' · ' + e[1], () => songIns(e[0]), 'music']), ev.length ? '' : 'You do not play music at this hour.');
+}
+function dayIns(k){
+  const S = compute('all'), ev = S.hist.filter(e => dayKey(e.startTimestamp) === k), c = S.daily[k] || ev.length;
+  const facts = [['Plays', c]]; if (ev.length){ facts.push(['Time spent', hm(ev.reduce((a, e) => a + lisMs(e), 0))], ['Different songs', new Set(ev.map(e => e.songId)).size]); const ta = topOf(tally(ev, e => e.artistName || 'Unknown'), 1)[0]; if (ta) facts.push(['Top artist', ta[0]]); }
+  const d = new Date(k + 'T12:00:00'); const dows = S.hist.filter(e => new Date(e.startTimestamp).getDay() === d.getDay()); 
+  insSheet(dayLabel(k), DOWS[d.getDay()], facts, [['Open this day', () => { period = 'day'; dayPick = k; document.querySelectorAll('#pchips button').forEach(x => x.classList.toggle('on', x.dataset.p === 'day')); renderStats(); }, 'left']], dows.length ? 'You played ' + dows.length + ' detailed plays on ' + DOWS[d.getDay()] + 's in total.' : '');
+}
+function kpiIns(kind){
+  const S = compute('all'), H = S.hist, tot = S.plays || 1, nSongs = Object.keys(S.counts).length;
+  const arts = topOf(S.arts, 3), top3 = arts.reduce((a, e) => a + e[1], 0), nArt = Object.keys(S.arts).length;
+  const night = H.filter(e => { const x = new Date(e.startTimestamp).getHours(); return x >= 21 || x < 5; }).length, wk = H.filter(e => [0, 6].includes(new Date(e.startTimestamp).getDay())).length;
+  const days = Object.keys(S.daily).length || 1;
+  const one = topOf(S.counts, 1)[0], reps = Object.values(S.counts).filter(v => v >= 10).length, once = Object.values(S.counts).filter(v => v === 1).length;
+  let facts, title, sub, links = [];
+  if (kind === 'plays'){ title = 'Your plays'; facts = [['All-time plays', S.plays], ['Average per active day', (S.plays / days).toFixed(1)], ['Active days', days], ['Top 3 artists', pct(top3, tot) + ' of plays'], ['Night plays (9 pm to 5 am)', H.length ? pct(night, H.length) : 'n/a'], ['Weekend plays', H.length ? pct(wk, H.length) : 'n/a']]; sub = H.length ? (night / H.length > 0.4 ? 'You are a night listener.' : night / H.length < 0.1 ? 'You mostly listen in daylight.' : 'Your listening is spread through the day.') : ''; links = arts.map(e => [e[0] + ' · ' + e[1], () => artistIns(e[0]), 'music']); }
+  else if (kind === 'time'){ title = 'Listening time'; const ms = S.time; facts = [['Total', hm(ms)], ['Average per active day', hm(ms / days)], ['Average play length', hm(ms / tot)]]; sub = ms / tot < 120000 ? 'Short average plays: you skip a lot or sample songs.' : 'You usually let songs run.'; const hs = topOf(tally(H, e => new Date(e.startTimestamp).getHours()), 3); links = hs.map(e => [hr12(+e[0]) + ' · ' + e[1] + ' plays', () => hourIns(+e[0]), 'moon']); }
+  else if (kind === 'variety'){ title = 'Variety'; facts = [['Different songs', nSongs], ['Different artists', nArt], ['Songs played once', once + ' (' + pct(once, nSongs) + ')'], ['Songs played 10+ times', reps], ['Plays per song', (tot / (nSongs || 1)).toFixed(1)]]; sub = reps > nSongs * 0.2 ? 'You keep a tight rotation of favourites.' : once > nSongs * 0.5 ? 'You explore: most songs get played once.' : 'A balanced mix of favourites and new songs.'; if (one) links.push(['Most replayed: ' + ((S.names[one[0]] || {}).title || 'Song') + ' · ' + one[1], () => songIns(one[0]), 'music']); }
+  else { title = 'Streak'; facts = [['Current streak', streak(S.daily) + ' days'], ['Active days', days]]; let best = 0, run = 0; const ks = Object.keys(S.daily).sort(); let prev = null; ks.forEach(k => { const d = new Date(k + 'T12:00:00').getTime(); run = prev && Math.round((d - prev) / 864e5) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = d; }); facts.push(['Longest streak', best + ' days']); const bd = topOf(S.daily, 3); sub = 'Your biggest days:'; links = bd.map(e => [dayLabel(e[0]) + ' · ' + e[1] + ' plays', () => dayIns(e[0]), 'left']); }
+  insSheet(title, sub, facts, links, H.length ? '' : 'Time-based details appear after you play songs in this app.');
+}
+function wireStats(S, el){
+  el.querySelectorAll('.top.tap').forEach(r => r.onclick = () => r.dataset.k === 'artist' ? artistIns(r.dataset.v) : songIns(r.dataset.v));
+  el.querySelectorAll('.kpi[data-kpi]').forEach(k => k.onclick = () => kpiIns(k.dataset.kpi));
+  el.querySelectorAll('i[data-bh]').forEach(b => b.onclick = () => hourIns(+b.dataset.bh));
+  el.querySelectorAll('i[data-bd]').forEach(b => { b.onclick = () => { const d = new Date(); d.setDate(d.getDate() - 29 + (+b.dataset.bd)); dayIns(dayKey(d)); }; });
 }
 
 // ================= recording plays =================
@@ -334,16 +411,39 @@ async function playIndex(i, seek){
   startSess(t);
   try { await audio.play(); } catch (e) { toast('Tap play to start'); }
   paintNow(); setSession(t); markCur(); loadLyrics(false);
-  if (audio.isNative && !shuffle && queue.length > 1){ const nt = queue[(qi + 1) % queue.length]; if (nt && nt.id !== t.id) trGet(nt.id).then(f => { if (f) audio.ensure(nt.id, f.blob).catch(() => {}); }).catch(() => {}); }   // copy the next song ahead so it starts at once
+  plan = []; syncNativeQueue();
+  if (false){ const nt = queue[(qi + 1) % queue.length]; if (nt && nt.id !== t.id) trGet(nt.id).then(f => { if (f) audio.ensure(nt.id, f.blob).catch(() => {}); }).catch(() => {}); }   // copy the next song ahead so it starts at once
 }
 function playList(list, i){ queue = list.slice(); playIndex(i); }
+// upcoming songs: decided here, handed to the native player, so Android can move on by itself when the page sleeps
+let plan = [];
+function buildPlan(){
+  const L = queue.length; plan = plan.filter(i => i < L && i !== qi); const want = 3;
+  if (shuffle && L > 1){ while (plan.length < want){ let r, g = 0; do { r = Math.floor(Math.random() * L); g++; } while ((r === qi || r === plan[plan.length - 1]) && g < 30); plan.push(r); } plan.length = want; }
+  else { plan = []; for (let k = 1; k <= want; k++){ let n = qi + k; if (n >= L){ if (repeat === 1 && L > 0) n = n % L; else break; } if (n === qi && L === 1) break; plan.push(n); } }
+}
+let nqT = 0;
+function syncNativeQueue(){
+  if (!audio.isNative) return; clearTimeout(nqT);
+  nqT = setTimeout(async () => {
+    buildPlan(); const items = [];
+    if (!sleep.end && queue[qi]) for (const i of plan){ const t = queue[i]; if (!t) continue; const f = await trGet(t.id).catch(() => null); if (!f) continue; try { await audio.ensure(t.id, f.blob); } catch (e) { continue; } items.push({ id: t.id, title: t.title, artist: t.artist, album: t.album || 'Collied', art: t.art || '', speed: rateOf(t), start: Math.round((starts[t.id] || 0) * 1000) }); }
+    try { NPM.npQueue({ items, repeat }); } catch (e) {}
+  }, 120);
+}
 function next(auto){
   if (!queue.length) return;
   if (auto && repeat === 2){ playIndex(qi); return; }
-  let n = shuffle && queue.length > 1 ? (() => { let r; do { r = Math.floor(Math.random() * queue.length); } while (r === qi); return r; })() : qi + 1;
-  if (n >= queue.length){ if (repeat === 1 || !auto) n = 0; else { audio.pause(); return; } }
-  playIndex(n);
+  buildPlan(); let n = plan.length ? plan[0] : (auto ? -1 : 0);
+  if (n < 0){ audio.pause(); return; }
+  plan.shift(); playIndex(n);
 }
+audio.addEventListener('advance', async () => {   // the native player started the next song on its own
+  const id = audio.advId; let idx = plan.find(i => queue[i] && queue[i].id === id); if (idx == null) idx = queue.findIndex(t => t.id === id); if (idx < 0) return;
+  await endSess(); plan = plan.filter(i => i !== idx); qi = idx; const t = queue[qi]; ab = loops[t.id] ? { a: loops[t.id].a, b: loops[t.id].b } : null; abPaint();
+  prefs.speed = rateOf(t); startSess(t); paintNow(); setSession(t); markCur(); loadLyrics(false); syncPlay(); syncNativeQueue();
+});
+audio.addEventListener('loop', () => { endSess().then(() => { if (queue[qi]) startSess(queue[qi]); }); });
 function prev(){ if (audio.currentTime > 4){ audio.currentTime = 0; return; } playIndex(qi > 0 ? qi - 1 : queue.length - 1); }
 function toggle(){
   if (!audio.src){ if (qi >= 0) playIndex(qi, pendingSeek); else if (tracks.length){ playList(tracks.slice().sort(byTitle), 0); } return; }
@@ -381,8 +481,8 @@ function closeFull(){ const f = $('#full'); if (f.hidden) return;
 function openFull(){ const f = $('#full'); if (!f.hidden && !f.classList.contains('closing')) return; f.classList.remove('closing', 'dragging'); f.style.transform = ''; f.style.opacity = ''; f.hidden = false; f.classList.add('moving'); setTimeout(() => f.classList.remove('moving'), 520); pushUI(closeFull); }
 $('#f-close').onclick = () => popUI();
 $('#f-play').onclick = toggle; $('#f-next').onclick = () => next(false); $('#f-prev').onclick = prev;
-$('#f-shuf').onclick = e => { shuffle = !shuffle; e.currentTarget.classList.toggle('on', shuffle); toast(shuffle ? 'Shuffle on' : 'Shuffle off'); };
-$('#f-rep').onclick = e => { repeat = (repeat + 1) % 3; e.currentTarget.classList.toggle('on', repeat > 0); e.currentTarget.innerHTML = IC(repeat === 2 ? 'repeat1' : 'repeat'); toast(['Repeat off', 'Repeat all', 'Repeat one'][repeat]); };
+$('#f-shuf').onclick = e => { shuffle = !shuffle; plan = []; syncNativeQueue(); e.currentTarget.classList.toggle('on', shuffle); toast(shuffle ? 'Shuffle on' : 'Shuffle off'); };
+$('#f-rep').onclick = e => { repeat = (repeat + 1) % 3; syncNativeQueue(); e.currentTarget.classList.toggle('on', repeat > 0); e.currentTarget.innerHTML = IC(repeat === 2 ? 'repeat1' : 'repeat'); toast(['Repeat off', 'Repeat all', 'Repeat one'][repeat]); };
 let seeking = false;
 $('#f-seek').addEventListener('input', e => { seeking = true; if (audio.duration) $('#f-cur').textContent = fmt(audio.duration * e.target.value / 1000); });
 $('#f-seek').addEventListener('change', e => { if (audio.duration) audio.currentTime = audio.duration * e.target.value / 1000; seeking = false; });
@@ -412,10 +512,10 @@ function sleepPaint(){
   $('#f-sleepbtn').classList.toggle('on', !!l);
   const st = $('#sl-status'); if (st) st.textContent = l || 'Off';
 }
-function sleepOff(){ clearTimeout(sleep.t); clearInterval(sleep.tick); sleep.t = sleep.tick = null; sleep.end = false; sleep.until = 0; sleepPaint(); }
+function sleepOff(){ clearTimeout(sleep.t); clearInterval(sleep.tick); sleep.t = sleep.tick = null; sleep.end = false; sleep.until = 0; sleepPaint(); syncNativeQueue(); }
 function sleepSet(min){
   sleepOff(); if (!min) return;
-  if (min === 'end'){ sleep.end = true; sleepPaint(); return; }
+  if (min === 'end'){ sleep.end = true; sleepPaint(); syncNativeQueue(); return; }
   sleep.until = Date.now() + min * 60000;
   sleep.t = setTimeout(() => { audio.pause(); sleepOff(); toast('Sleep timer: paused'); }, min * 60000);
   sleep.tick = setInterval(sleepPaint, 1000); sleepPaint();
@@ -482,53 +582,16 @@ $('#f-tune').onclick = tuneSheet; $('#f-sleepbtn').onclick = sleepSheet; $('#f-s
 $('#f-more').onclick = () => sheet(box => {
   const t = queue[qi]; box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'More' }));
   if (!t){ box.appendChild(Object.assign(document.createElement('div'), { className: 'note', textContent: 'Play a song first.' })); return; }
+  opt(box, 'Queue', () => queueSheet(), true, { icon: 'queue' });
+  opt(box, 'Sleep timer', () => sleepSheet(), true, { icon: 'moon' });
+  opt(box, isFav(t) ? 'Remove from liked' : 'Like this song', () => toggleFav(t), true, { icon: 'heart' });
   opt(box, 'Set cover from a photo…', () => pickCover(t), true, { icon: 'image' });
   opt(box, 'Find cover online', () => onlineCover(t, true), true, { icon: 'search' });
   opt(box, 'Search lyrics manually…', () => lyricSearch(t), true, { icon: 'lyrics' });
-  opt(box, 'Vocals and music volume…', () => setTimeout(balanceSheet, 260), true, { icon: 'wave' });
   opt(box, 'Loop a part (A-B)…', () => setTimeout(loopSheet, 260), true, { icon: 'repeat' });
   const sp = starts[t.id];
   opt(box, sp > 0 ? 'Start point: ' + fmt(sp) + ' (tap to clear)' : 'Start this song from here (' + fmt(audio.currentTime) + ')', async () => { if (sp > 0){ delete starts[t.id]; toast('Start point cleared'); } else { starts[t.id] = Math.round(audio.currentTime * 10) / 10; toast('Will start at ' + fmt(starts[t.id])); } await kvSet('starts', starts).catch(() => {}); }, true, { icon: 'play' });
 });
-// ---- v1.9 vocals / music balance: splits the song into the centre (voice) and the rest (instruments, bass) and mixes them again ----
-const bal = { v: 100, m: 100, g: null };
-try { Object.assign(bal, JSON.parse(localStorage.getItem('collied_bal') || '{}')); bal.g = null; } catch (e) {}
-function balGraph(){
-  if (bal.g) return bal.g;
-  const G = window.__glow; const ac = G.ctx(); if (ac.state === 'suspended') ac.resume().catch(() => {});
-  const mes = ac.createMediaElementSource(audio), sp = ac.createChannelSplitter(2), mg = ac.createChannelMerger(2);
-  const half = () => { const x = ac.createGain(); x.gain.value = 0.5; return x; }, gain = v => { const x = ac.createGain(); x.gain.value = v; return x; };
-  const mid = half(), side = half(), neg = gain(-1), lo = ac.createBiquadFilter(), hi = ac.createBiquadFilter();
-  lo.type = 'lowpass'; lo.frequency.value = 170; hi.type = 'highpass'; hi.frequency.value = 170;
-  const sM = gain(1), lM = gain(1), vG = gain(1), sInv = gain(-1);
-  mes.connect(sp); sp.connect(mid, 0); sp.connect(mid, 1); sp.connect(side, 0); sp.connect(neg, 1); neg.connect(side);
-  mid.connect(lo); mid.connect(hi); side.connect(sM); lo.connect(lM); hi.connect(vG); sM.connect(sInv);
-  sM.connect(mg, 0, 0); sInv.connect(mg, 0, 1); lM.connect(mg, 0, 0); lM.connect(mg, 0, 1); vG.connect(mg, 0, 0); vG.connect(mg, 0, 1);
-  mg.connect(ac.destination); G.tap(mg);
-  return bal.g = { ac, sM, lM, vG };
-}
-function balApply(){
-  const bypass = bal.v === 100 && bal.m === 100 && !bal.g; if (bypass) return;
-  const g = balGraph(); const m = bal.m / 100, v = bal.v / 100, t = g.ac.currentTime;
-  [g.sM, g.lM].forEach(x => x.gain.setTargetAtTime(m, t, 0.02)); g.vG.gain.setTargetAtTime(v, t, 0.02);
-  if (g.ac.state === 'suspended') g.ac.resume().catch(() => {});
-}
-audio.addEventListener('playing', () => { if (bal.g && bal.g.ac.state === 'suspended') bal.g.ac.resume().catch(() => {}); });
-function balanceSheet(){
-  if (audio.isNative){ sheet(box => { box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'Vocals and music' })); box.appendChild(Object.assign(document.createElement('p'), { className: 'note', textContent: 'This works only with the web player. The native player does not split voice and music yet. Turn off Native player in Settings and restart the app to use it.' })); }); return; }
-  sheet(box => {
-    box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'Vocals and music' }));
-    const card = document.createElement('div'); card.className = 'tcard';
-    card.innerHTML = '<div class="trow"><span class="tl">' + IC('lyrics') + 'Vocals (voice)</span><b class="tv" id="bv-v"></b></div><div class="stp"><input type="range" id="bv-r" min="0" max="100" step="1"></div>' +
-      '<div class="trow" style="margin-top:14px"><span class="tl">' + IC('music') + 'Music (background)</span><b class="tv" id="bm-v"></b></div><div class="stp"><input type="range" id="bm-r" min="0" max="100" step="1"></div>' +
-      '<p class="note">Works by separating what sits in the centre of the stereo picture (usually the voice) from the rest. It is an approximation: on some songs a little of the voice stays in the music or a little bass goes with the voice. Songs that are mono cannot be split.</p><button class="btn" id="b-reset">Reset to normal</button>';
-    box.appendChild(card); const q = x => card.querySelector(x);
-    const paint = () => { q('#bv-v').textContent = bal.v + '%'; q('#bm-v').textContent = bal.m + '%'; q('#bv-r').value = bal.v; q('#bm-r').value = bal.m; };
-    const save = () => { try { localStorage.setItem('collied_bal', JSON.stringify({ v: bal.v, m: bal.m })); } catch (e) {} balApply(); paint(); };
-    q('#bv-r').oninput = e => { bal.v = +e.target.value; save(); }; q('#bm-r').oninput = e => { bal.m = +e.target.value; save(); };
-    q('#b-reset').onclick = () => { bal.v = 100; bal.m = 100; save(); toast('Back to normal'); }; paint();
-  });
-}
 function abPaint(){ $('#f-more').classList.toggle('on', !!(ab && ab.b != null)); }
 function loopSheet(){
   sheet(box => {
@@ -1048,7 +1111,6 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   window.scrollTo(0, 0);
 });
 (async function(){
-  if (bal.v !== 100 || bal.m !== 100) audio.addEventListener('playing', () => balApply(), { once: true });
   $('#ver').textContent = 'Collied ' + VERSION + ' · personal use · everything stays on this phone.';
   $('#animsw').checked = !document.documentElement.classList.contains('noanim');
   try {
@@ -1080,7 +1142,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   };
   // ---- v1.9 lyrics page: tap ON a lyric line = whole page of lyrics; tap beside the lines = back to the cover ----
   const lpage = $('#lpage'), home = stage; let lpOpen = false;
-  let lpPic = true; try { lpPic = localStorage.getItem('collied_lpbg') !== 'off'; } catch (e) {}
+  let lpPic = false; try { lpPic = localStorage.getItem('collied_lpbg') === 'on'; } catch (e) {}
   const lpsw = $('#lpbgsw'); lpsw.checked = lpPic;
   lpsw.onchange = () => { lpPic = lpsw.checked; try { localStorage.setItem('collied_lpbg', lpPic ? 'on' : 'off'); } catch (e) {} };
   const bars = hide => { try { const SB = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.SystemBars; if (SB) (hide ? SB.hide() : SB.show()); } catch (e) {} try { if (hide){ if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } else if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) {} };
@@ -1131,7 +1193,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
     taps++; clearTimeout(tapT);
     if (taps >= 2){ taps = 0; toggle(); const a = $('#f-art'); a.classList.remove('dtap'); void a.offsetWidth; a.classList.add('dtap'); return; }
     const onLine = lyrShown && !!t0.line;
-    tapT = setTimeout(() => { taps = 0; if (onLine) openLpage(t0.x, t0.y); else $('#f-lyr').click(); }, 260);
+    tapT = setTimeout(() => { taps = 0; if (onLine) openLpage(t0.x, t0.y); else if (lyrShown) $('#f-lyr').click(); }, 260);   // a tap on the cover itself does nothing now
   };
   stage.addEventListener('pointerup', endTap); stage.addEventListener('pointercancel', () => { tap = null; clearTimeout(lp); });
   function swipeSong(dir){
@@ -1168,62 +1230,44 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#full input[type=range]').forEach(i => { i.style.touchAction = 'pan-x'; });
 })();
 
-// ================= v1.4.1 beat glow (bass / mid / treble, like Argus) =================
+// ================= lyrics glow: the lines glow with the music (switch in Settings) =================
 (function(){
-  const g = document.querySelector('body>.glow'), g2 = g.cloneNode(true); $('#full').insertBefore(g2, $('#full').firstChild); const g3 = g.cloneNode(true); $('#lpage').insertBefore(g3, $('#lpage').firstChild); const gs = [g, g2, g3], sw = $('#glowsw');
-  let on = true, lyrOn = true; try { on = localStorage.getItem('collied_glow') !== 'off'; lyrOn = localStorage.getItem('collied_lyrglow') !== 'off'; } catch (e) {}
-  const lsw = $('#lyrglowsw'); lsw.checked = lyrOn;
-  let ac = null, an = null, src = null, fb = null, raf = 0, flip = 0, lv = [0, 0, 0], all = 0;
-  const SPD = { slow: [0.35, 0.07], normal: [0.7, 0.16], fast: [0.92, 0.32] };
-  let cfg = { sp: 'normal', br: 100, h: 85 }; try { cfg = Object.assign(cfg, JSON.parse(localStorage.getItem('collied_glowcfg') || '{}')); } catch (e) {}
-  const saveCfg = () => { try { localStorage.setItem('collied_glowcfg', JSON.stringify(cfg)); } catch (e) {} };
-  const applyCfg = () => { gs.forEach(x => x.style.setProperty('--gb', (cfg.br / 100).toFixed(2))); $('#g-brv').textContent = cfg.br + '%'; $('#g-hv').textContent = cfg.h + '%'; $('#g-br').value = cfg.br; $('#g-h').value = cfg.h; document.querySelectorAll('#g-sp button').forEach(b => b.classList.toggle('on', b.dataset.v === cfg.sp)); };
-  const lyrE = $('#lyr');
-  sw.checked = on;
-  let mes = null, askedRec = false;
+  let lyrOn = true; try { lyrOn = localStorage.getItem('collied_lyrglow') !== 'off'; } catch (e) {}
+  const lsw = $('#lyrglowsw'); lsw.checked = lyrOn; const lyrE = $('#lyr');
+  let ac = null, an = null, src = null, fb = null, raf = 0, flip = 0, lv = 0, mes = null, askedRec = false;
+  const shown = () => !$('#full').hidden && ($('#full').classList.contains('lyr-on') || !$('#lpage').hidden);
   const hook = () => {
     try {
-      if (audio.isNative){ if (on || lyrOn) NPM.npLevels({ on: true }).then(r => { if (r && !r.granted && !askedRec){ askedRec = true; toast('Allow the microphone permission in Settings so the glow can follow the music (nothing is recorded)'); } }).catch(() => {}); return; }
-      if (!(on || lyrOn) || mes) return;
+      if (!lyrOn || !shown()) return;
+      if (audio.isNative){ NPM.npLevels({ on: true }).then(r => { if (r && !r.granted && !askedRec){ askedRec = true; toast('Allow the microphone permission in Settings so the lyrics can glow with the music (nothing is recorded)'); } }).catch(() => {}); return; }
+      if (mes) return;
       if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
       if (ac.state === 'suspended') ac.resume().catch(() => {});
       if (!an){ an = ac.createAnalyser(); an.fftSize = 256; an.smoothingTimeConstant = 0.5; fb = new Uint8Array(an.frequencyBinCount); }
       let ok = false;
-      if (audio.captureStream){   // preferred: listen only, the sound path is not touched
-        const st = audio.captureStream();
-        if (st.getAudioTracks().length){ if (src){ try { src.disconnect(); } catch (e) {} } src = ac.createMediaStreamSource(st); src.connect(an); ok = true; }
-      }
-      if (!ok){   // fallback for WebViews without captureStream: route the song through the analyser (works for local blob: songs)
-        mes = ac.createMediaElementSource(audio); mes.connect(an); an.connect(ac.destination);
-        if (src){ try { src.disconnect(); } catch (e) {} }
-      }
+      if (audio.captureStream){ const st = audio.captureStream(); if (st.getAudioTracks().length){ if (src){ try { src.disconnect(); } catch (e) {} } src = ac.createMediaStreamSource(st); src.connect(an); ok = true; } }
+      if (!ok){ mes = ac.createMediaElementSource(audio); mes.connect(an); an.connect(ac.destination); if (src){ try { src.disconnect(); } catch (e) {} } }
     } catch (e) {}
   };
   const avg = (a, b) => { let s = 0; for (let i = a; i < b; i++) s += fb[i]; return s / (b - a) / 255; };
   function loop(){
     raf = 0;
-    if (audio.paused || document.hidden || !(on || lyrOn) || (!an && !audio.isNative)){ stop(); return; }
+    if (audio.paused || document.hidden || !lyrOn || !shown() || (!an && !audio.isNative)){ stop(); return; }
     raf = requestAnimationFrame(loop);
-    if ((flip ^= 1)) return;              // ~30 fps is enough and keeps the phone cool
+    if ((flip ^= 1)) return;
     let t; if (audio.isNative){ const L = audio.lv; t = [L[0] * 1.25, L[1] * 1.35, L[2] * 1.9]; } else { an.getByteFrequencyData(fb); t = [avg(1, 7) * 1.5, avg(7, 28) * 1.9, avg(28, 90) * 3.4]; }
-    const [at, rl] = SPD[cfg.sp] || SPD.normal; let sum = 0;
-    for (let i = 0; i < 3; i++){ const v = Math.min(1, t[i]); lv[i] += (v - lv[i]) * (v > lv[i] ? at : rl); sum += lv[i]; const tf = 'scaleY(' + (lv[i] * cfg.h / 100).toFixed(3) + ')'; if (on){ gs[0].children[i].style.transform = tf; gs[1].children[i].style.transform = tf; if (lyrOn) gs[2].children[i].style.transform = tf; } }
-    { const lo = !$('#lpage').hidden, fo = !$('#full').hidden && !lo; gs[0].classList.toggle('on', on && !fo && !lo); gs[1].classList.toggle('on', on && fo); gs[2].classList.toggle('on', on && lyrOn && lo); }
-    all = sum / 3; lyrE.style.setProperty('--ll', (lyrOn && !$('#full').hidden && ($('#full').classList.contains('lyr-on') || !$('#lpage').hidden)) ? Math.min(1, all * 1.6).toFixed(2) : '0');   // lyrics glow follows the music
+    const v = Math.min(1, (t[0] + t[1] + t[2]) / 3 * 1.3); lv += (v - lv) * (v > lv ? 0.7 : 0.16);
+    lyrE.style.setProperty('--ll', Math.min(1, lv * 1.6).toFixed(2));
   }
-  function stop(){ if (raf){ cancelAnimationFrame(raf); raf = 0; } gs.forEach(x => x.classList.remove('on')); lv = [0, 0, 0]; lyrE.style.setProperty('--ll', '0'); setTimeout(() => { if (!raf) gs.forEach(x => [...x.children].forEach(b => { b.style.transform = 'scaleY(0)'; })); }, 520); }
-  audio.addEventListener('playing', () => { hook(); if (!raf && (on || lyrOn)) raf = requestAnimationFrame(loop); });
+  function stop(){ if (raf){ cancelAnimationFrame(raf); raf = 0; } lv = 0; lyrE.style.setProperty('--ll', '0'); if (audio.isNative){ try { NPM.npLevels({ on: false }); } catch (e) {} } }
+  const kick = () => { if (lyrOn && shown() && !audio.paused){ hook(); if (!raf) raf = requestAnimationFrame(loop); } else if (raf || audio.isNative) stop(); };
+  audio.addEventListener('playing', kick);
   ['pause', 'ended', 'emptied'].forEach(ev => audio.addEventListener(ev, stop));
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !audio.paused && !raf && (on || lyrOn)) raf = requestAnimationFrame(loop); });
-  sw.onchange = () => { on = sw.checked; try { localStorage.setItem('collied_glow', on ? 'on' : 'off'); } catch (e) {} if (!(on || lyrOn)) stop(); else if (!audio.paused){ hook(); if (!raf) raf = requestAnimationFrame(loop); } };
-  lsw.onchange = () => { lyrOn = lsw.checked; try { localStorage.setItem('collied_lyrglow', lyrOn ? 'on' : 'off'); } catch (e) {} if (!lyrOn) lyrE.style.setProperty('--ll', '0'); if (!(on || lyrOn)) stop(); else if (!audio.paused){ hook(); if (!raf) raf = requestAnimationFrame(loop); } };
-  applyCfg();
-  document.querySelectorAll('#g-sp button').forEach(b => b.onclick = () => { cfg.sp = b.dataset.v; saveCfg(); applyCfg(); });
-  $('#g-br').oninput = e => { cfg.br = +e.target.value; saveCfg(); applyCfg(); };
-  $('#g-h').oninput = e => { cfg.h = +e.target.value; saveCfg(); applyCfg(); };
-  window.__glow = { get lv(){ return lv; },
-    ctx(){ if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); return ac; },
-    tap(node){ if (!an){ an = ac.createAnalyser(); an.fftSize = 256; an.smoothingTimeConstant = 0.5; fb = new Uint8Array(an.frequencyBinCount); } if (src){ try { src.disconnect(); } catch (e) {} src = null; } mes = true; node.connect(an); if (!audio.paused && (on || lyrOn) && !raf) raf = requestAnimationFrame(loop); } };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+  new MutationObserver(kick).observe($('#full'), { attributes: true, attributeFilter: ['class', 'hidden'] });
+  new MutationObserver(kick).observe($('#lpage'), { attributes: true, attributeFilter: ['hidden'] });
+  lsw.onchange = () => { lyrOn = lsw.checked; try { localStorage.setItem('collied_lyrglow', lyrOn ? 'on' : 'off'); } catch (e) {} if (!lyrOn) stop(); else kick(); };
+  window.__glow = { get lv(){ return lv; }, kick };
 })();
 
 // ================= v1.6 look: accent colour + font (background always pure black) =================
@@ -1382,4 +1426,24 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   tb.hidden = !nat; rb.hidden = !nat;
   tb.onclick = () => { NPM.addTile().then(r => { const c = r && r.result; toast(c === 2 ? 'Tile added to quick settings' : c === 1 ? 'Tile is already there' : c === -1 ? 'Open the quick settings editor and drag Collied in' : 'Not added'); }).catch(() => toast('Open the quick settings editor and drag Collied in')); };
   rb.onclick = () => { NPM.npAskLevels().then(() => toast('Choose Allow so the glow can follow the music')).catch(() => {}); };
+})();
+
+// ---- output device + volume + sound effects
+(function(){
+  const dn = $('#f-devn'); let info = { name: 'System Audio', kind: 'system', vol: 0, max: 15 };
+  const poll = async () => { if (!NPM || $('#full').hidden) return; try { const r = await NPM.audioInfo(); if (r && r.name){ info = r; dn.textContent = r.name; $('#f-dev').classList.toggle('on', r.kind !== 'system'); } } catch (e) {} };
+  setInterval(poll, 4000); new MutationObserver(poll).observe($('#full'), { attributes: true, attributeFilter: ['hidden'] });
+  $('#f-dev').onclick = () => sheet(box => {
+    box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'Output' }));
+    const card = document.createElement('div'); card.className = 'tcard';
+    card.innerHTML = '<div class="trow"><span class="tl">' + IC('speaker') + '<span id="dv-n"></span></span><b class="tv" id="dv-k"></b></div><div class="vrow"><svg class="i"><use href="#i-minus"/></svg><input type="range" id="dv-v" min="0" max="15" step="1"><svg class="i"><use href="#i-plus"/></svg></div>';
+    box.appendChild(card); const q = x => card.querySelector(x);
+    const paint = () => { q('#dv-n').textContent = info.name; q('#dv-k').textContent = info.kind === 'bt' ? 'Bluetooth' : info.kind === 'wired' ? 'Wired' : 'Phone'; q('#dv-v').max = info.max || 15; q('#dv-v').value = info.vol || 0; };
+    paint(); poll().then(paint);
+    q('#dv-v').oninput = e => { info.vol = +e.target.value; if (NPM) NPM.setVolume({ v: info.vol }).catch(() => {}); };
+    if (!NPM){ box.appendChild(Object.assign(document.createElement('div'), { className: 'note', textContent: 'Volume and device switching work in the installed app. In the browser, use the phone volume keys.' })); q('#dv-v').disabled = true; return; }
+    opt(box, 'Switch output device', async () => { const r = await NPM.openOutput().catch(() => null); if (!r || !r.ok) toast('Could not open the output panel'); }, true, { icon: 'speaker' });
+    opt(box, 'Sound effects (Dolby / equalizer)', async () => { const r = await NPM.effects().catch(() => null); if (!r || !r.ok){ const r2 = await NPM.soundSettings().catch(() => null); toast(r2 && r2.ok ? 'No effects panel for apps. Opened phone Sound settings' : 'Could not open sound settings'); } }, true, { icon: 'wave' });
+    box.appendChild(Object.assign(document.createElement('div'), { className: 'note', textContent: 'Dolby / Sound effects: Collied announces its music to the phone, so your phone\'s equalizer or Dolby can apply to it. If the button opens nothing, open Settings > Sound & vibration > Dolby Atmos (or Sound effects), turn it on there, and make sure the Music mode is selected. Some phones only apply effects to headphones.' }));
+  });
 })();
