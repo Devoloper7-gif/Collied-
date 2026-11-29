@@ -273,6 +273,19 @@ jobs:
                   call.resolve(o);
               }
 
+              /** Plays that finished natively since the page last looked (then cleared) */
+              @PluginMethod
+              public void npDrain(PluginCall call) {
+                  JSObject o = new JSObject();
+                  try {
+                      android.content.SharedPreferences sp = getContext().getSharedPreferences("collied", Context.MODE_PRIVATE);
+                      String raw = sp.getString("plays", "[]");
+                      sp.edit().putString("plays", "[]").apply();
+                      o.put("items", new com.getcapacitor.JSArray(raw));
+                  } catch (Exception e) { o.put("items", new com.getcapacitor.JSArray()); }
+                  call.resolve(o);
+              }
+
               /** Keeps the screen on while the big lyrics page is open */
               @PluginMethod
               public void keepAwake(final PluginCall call) {
@@ -762,6 +775,7 @@ jobs:
               @Override
               public void onDestroy() {
                   instance = null;
+                  wake(false);   // never leave the CPU wake lock behind
                   try { if (hpCb != null) ((AudioManager) getSystemService(Context.AUDIO_SERVICE)).unregisterAudioDeviceCallback(hpCb); } catch (Exception ignored) { }
                   try { unregisterReceiver(noisy); } catch (Exception ignored) { }
                   if (session != null) {
@@ -864,6 +878,21 @@ jobs:
                   } catch (Exception ignored) { }
               }
 
+              /** A song that played to its end is written down here, so Stats can count it even when the page was asleep */
+              private void logPlay(String songId, long durMs) {
+                  if (songId == null || songId.isEmpty() || durMs <= 0) return;
+                  try {
+                      android.content.SharedPreferences sp = ctx.getSharedPreferences("collied", Context.MODE_PRIVATE);
+                      org.json.JSONArray a = new org.json.JSONArray(sp.getString("plays", "[]"));
+                      org.json.JSONObject o = new org.json.JSONObject();
+                      o.put("id", songId); o.put("end", System.currentTimeMillis()); o.put("dur", durMs);
+                      a.put(o);
+                      org.json.JSONArray keep = new org.json.JSONArray();
+                      for (int i = Math.max(0, a.length() - 500); i < a.length(); i++) keep.put(a.get(i));
+                      sp.edit().putString("plays", keep.toString()).apply();
+                  } catch (Exception e) { lastErr = "log: " + e; }
+              }
+
               int sessionId() { return p == null ? 0 : p.getAudioSessionId(); }
 
               private NativePlayer(Context c) { ctx = c; }
@@ -914,6 +943,7 @@ jobs:
                               pushState();
                           } else if (s == Player.STATE_ENDED) {
                               stopTick();
+                              logPlay(id, dur());
                               if (repeat == 2 && p != null) {   // repeat one: again from the start, no page needed
                                   p.seekTo(0); p.setPlayWhenReady(true);
                                   JSObject o = new JSObject(); o.put("ev", "loop"); MediaControlPlugin.emitNp(o);
