@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v2.2';
+const VERSION = 'v2.3';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -412,7 +412,6 @@ async function playIndex(i, seek){
   try { await audio.play(); } catch (e) { toast('Tap play to start'); }
   paintNow(); setSession(t); markCur(); loadLyrics(false);
   plan = []; syncNativeQueue();
-  if (false){ const nt = queue[(qi + 1) % queue.length]; if (nt && nt.id !== t.id) trGet(nt.id).then(f => { if (f) audio.ensure(nt.id, f.blob).catch(() => {}); }).catch(() => {}); }   // copy the next song ahead so it starts at once
 }
 function playList(list, i){ queue = list.slice(); playIndex(i); }
 // upcoming songs: decided here, handed to the native player, so Android can move on by itself when the page sleeps
@@ -732,10 +731,6 @@ function lyrTick(force){
 }
 $('#lyr').addEventListener('touchstart', () => { lyrScrollHold = Date.now(); }, { passive: true });
 $('#lyr').addEventListener('wheel', () => { lyrScrollHold = Date.now(); }, { passive: true });
-$('#f-lyr').onclick = () => {
-  lyrShown = !lyrShown; $('#lyr').hidden = !lyrShown; $('#f-art').style.visibility = lyrShown ? 'hidden' : ''; $('#f-lyr').classList.toggle('on', lyrShown);
-  if (lyrShown){ if (!lyr || lyr.id !== (queue[qi] && queue[qi].id)) { lyr = null; drawLyrics(); } loadLyrics(false); setTimeout(() => lyrTick(true), 60); }
-};
 function lyricSearch(t){
   sheet((box, close) => {
     box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'Search lyrics' }));
@@ -1464,3 +1459,19 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && want()) apply(); });
   window.__awake = { get on(){ return want(); }, apply };
 })();
+
+// ---- plays that Android finished while the page was asleep: take them from the native log (skips ones already recorded)
+async function drainNativePlays(){
+  if (!NPM || !NPM.npDrain) return;
+  try {
+    const r = await NPM.npDrain(); const list = (r && r.items) || []; let n = 0;
+    for (const e of list){
+      const t = tracks.find(x => x.id === e.id); if (!t || !e.dur) continue;
+      if (local.some(l => l.songId === t.sid && Math.abs((l.endTimestamp || 0) - e.end) < 25000)) continue;
+      local.push({ songId: t.sid, songTitle: t.title, artistName: t.artist, albumName: t.album || 'Collied', durationMs: e.dur, startTimestamp: e.end - e.dur, endTimestamp: e.end, timestamp: e.end, listenedMs: e.dur, src: 'collied' }); n++;
+    }
+    if (n){ await kvSet('local', local); if ($('#tab-stats').classList.contains('active')) renderStats(); }
+  } catch (e) {}
+}
+setTimeout(drainNativePlays, 3500);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(drainNativePlays, 1500); });
