@@ -313,3 +313,39 @@ html.noanim #lpage.black #lyr p{animation:none}
 .vrow{display:flex;align-items:center;gap:12px;margin:10px 0}.vrow input[type=range]{flex:1}
 .top.tap,.kpi[data-kpi],.bars i[data-bh],.bars i[data-bd]{cursor:pointer}.top.tap:active{opacity:.6}
 .bars i{min-width:3px}
+
+/* ===== v2.4 settings groups + appearance ===== */
+details.acc{padding:0}details.acc>summary{list-style:none;padding:16px 16px;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:space-between;cursor:pointer}
+details.acc>summary::-webkit-details-marker{display:none}
+details.acc>summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--mu);border-bottom:2px solid var(--mu);transform:rotate(45deg) translateY(-2px);transition:transform .25s var(--ease)}
+details.acc[open]>summary::after{transform:rotate(-135deg) translateY(-2px)}
+.accbody{padding:0 16px 14px}.accbody h4{margin:16px 0 4px;font-size:13px;color:var(--mu);text-transform:uppercase;letter-spacing:.06em}.accbody h4:first-child{margin-top:2px}
+.accbody .gl{margin:12px 0 6px;color:var(--mu);font-size:13px;font-weight:600;display:flex;justify-content:space-between}.accbody .gl b{color:var(--tx)}
+.accbody input[type=range]{width:100%;accent-color:var(--ac)}
+details.acc:active{transform:none}
+:root{--bl:18px;--gt:.5;--ed:1;--so:1;--rad:16px;--ge:inset 1.5px 0 0 rgba(255,70,90,calc(.36 * var(--ed))),inset -1.5px 0 0 rgba(70,150,255,calc(.42 * var(--ed))),inset 0 1px 1px rgba(255,255,255,calc(.4 * var(--ed)))}
+/* liquid glass, adjustable */
+html.surf-glass header#top,html.surf-glass #nav,html.surf-glass #mini,html.surf-glass .sh-box,html.surf-glass #toast{-webkit-backdrop-filter:blur(var(--bl)) saturate(1.6);backdrop-filter:blur(var(--bl)) saturate(1.6)}
+html.surf-glass.noblur header#top,html.surf-glass.noblur #nav,html.surf-glass.noblur #mini,html.surf-glass.noblur .sh-box,html.surf-glass.noblur #toast{-webkit-backdrop-filter:none;backdrop-filter:none}
+html.surf-glass #mini{background:var(--gl),rgba(14,14,20,var(--gt))}
+html.surf-glass .sh-box{background:linear-gradient(150deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 55%,rgba(255,255,255,.03)),rgba(18,18,24,calc(var(--gt) + .08));box-shadow:var(--ge),0 -10px 40px rgba(0,0,0,.45)}
+html.surf-glass .card,html.surf-glass .kpi,html.surf-glass .tcard{background:var(--gl),rgba(18,18,24,var(--gt))}
+/* soft (neumorphic) */
+html.surf-soft{--sb:#131318}
+html.surf-soft header#top,html.surf-soft #nav,html.surf-soft #mini,html.surf-soft .sh-box,html.surf-soft #toast{-webkit-backdrop-filter:none;backdrop-filter:none;background:#0d0d11;border-color:transparent}
+html.surf-soft #mini{border-radius:calc(var(--rad) + 6px);box-shadow:6px 6px 16px rgba(0,0,0,.95),-4px -4px 12px rgba(255,255,255,calc(.045 * var(--so)))}
+html.surf-soft .sh-box{box-shadow:0 -6px 24px rgba(0,0,0,.9),0 -1px 0 rgba(255,255,255,calc(.06 * var(--so)))}
+html.surf-soft .card,html.surf-soft .kpi,html.surf-soft .tcard{background:var(--sb);border:0;border-radius:var(--rad);box-shadow:7px 7px 16px rgba(0,0,0,.95),-5px -5px 14px rgba(255,255,255,calc(.045 * var(--so)))}
+html.surf-soft .btn:not(.pri),html.surf-soft .rb,html.surf-soft .chip,html.surf-soft #mini button,html.surf-soft .f-ext button:not(.on),html.surf-soft .pre button:not(.on),html.surf-soft .chips button:not(.on),html.surf-soft .daystrip button:not(.on),html.surf-soft .obtn{background:var(--sb);border:0;box-shadow:4px 4px 10px rgba(0,0,0,.95),-3px -3px 9px rgba(255,255,255,calc(.045 * var(--so)))}
+html.surf-soft .btn.pri,html.surf-soft .chips button.on,html.surf-soft .pre button.on,html.surf-soft .daystrip button.on{border:0;box-shadow:4px 4px 10px rgba(0,0,0,.95),-3px -3px 9px rgba(255,255,255,calc(.05 * var(--so)))}
+html.surf-soft .f-ext button.on,html.surf-soft #f-fav.on{background:var(--sb);border:0;box-shadow:inset 3px 3px 8px rgba(0,0,0,.95),inset -2px -2px 7px rgba(255,255,255,calc(.04 * var(--so)))}
+html.surf-soft .btn:active,html.surf-soft .rb:active,html.surf-soft .f-ext button:active{box-shadow:inset 3px 3px 8px rgba(0,0,0,.95),inset -2px -2px 7px rgba(255,255,255,calc(.04 * var(--so)))}
+html.surf-soft .bar input,html.surf-soft .sh-box input[type=text],html.surf-soft .sh-box input:not([type]){background:#0e0e12;border:0;box-shadow:inset 3px 3px 8px rgba(0,0,0,.95),inset -2px -2px 6px rgba(255,255,255,calc(.035 * var(--so)))}
+html.surf-soft .row.cur,html.surf-soft .row:active{background:var(--sb);border-color:transparent;box-shadow:inset 3px 3px 8px rgba(0,0,0,.95),inset -2px -2px 6px rgba(255,255,255,calc(.035 * var(--so)))}
+/* flat */
+html.surf-flat header#top,html.surf-flat #nav,html.surf-flat #mini,html.surf-flat .sh-box,html.surf-flat #toast{-webkit-backdrop-filter:none;backdrop-filter:none;background:#0c0c0f;box-shadow:none}
+html.surf-flat .card,html.surf-flat .kpi,html.surf-flat .tcard,html.surf-flat .btn:not(.pri),html.surf-flat .rb,html.surf-flat .chip,html.surf-flat #mini button,html.surf-flat .f-ext button:not(.on),html.surf-flat .pre button:not(.on),html.surf-flat .chips button:not(.on),html.surf-flat .daystrip button:not(.on),html.surf-flat .obtn{background:#121216;border:1px solid #23232b;box-shadow:none}
+html.surf-flat .f-ext button.on{background:#1a2010;border:1px solid #3a4a1a;box-shadow:none}
+html.surf-flat .btn.pri,html.surf-flat .chips button.on,html.surf-flat .pre button.on,html.surf-flat .daystrip button.on{box-shadow:none}
+/* a drag release or an open animation must never replay */
+#full.settled:not(.closing),#full.settled:not(.closing)>*{animation:none!important}

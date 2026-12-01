@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v2.3';
+const VERSION = 'v2.4';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -86,7 +86,7 @@ function makeNativeAudio(P){
       case 'time': if (!paused || e.playing) setPos((e.pos || 0) / 1000); sync(e); fire('timeupdate'); break;
       case 'state': sync(e); break;
       case 'ready': dur = (e.dur || 0) / 1000; fire('durationchange'); fire('loadedmetadata'); break;
-      case 'advance': id = e.id; setPos(0); dur = 0; paused = false; ended = false; A.advId = e.id; fire('advance'); fire('play'); fire('playing'); break;
+      case 'advance': id = e.id; setPos(0); dur = 0; paused = false; ended = false; A.advId = e.id; A.advBack = !!e.back; fire('advance'); fire('play'); fire('playing'); break;
       case 'loop': setPos(0); ended = false; fire('loop'); break;
       case 'ended': setPos(dur); if (!paused){ paused = true; fire('pause'); } ended = true; fire('ended'); break;
       case 'error': errv = { code: 4, message: e.msg || '' }; A.lastErr = 'player: ' + (e.msg || ''); fire('error'); break;
@@ -97,7 +97,9 @@ function makeNativeAudio(P){
 }
 const audio = NPM ? makeNativeAudio(NPM) : new Audio(); audio.preload = 'auto';
 let curUrl = null, sess = null, pendingSeek = 0;
-let prefs = { speed: 1, auto: true }, auto = { scan: {}, art: {} }, rates = {}, starts = {}, loops = {}, ab = null;
+let prefs = { speed: 1, auto: true }, auto = { scan: {}, art: {} }, rates = {}, starts = {}, loops = {}, ab = null, abMem = false;
+try { abMem = localStorage.getItem('collied_abmem') === 'on'; } catch (e) {}
+const abFor = t => (abMem && t && loops[t.id]) ? { a: loops[t.id].a, b: loops[t.id].b } : null;
 const rateOf = t => (t && rates[t.id]) || 1;
 const saveRates = () => kvSet('rates', rates).catch(() => {});
 const savePrefs = () => kvSet('prefs', prefs).catch(() => {});
@@ -400,9 +402,10 @@ audio.pause = function(){
 };
 
 // ================= player =================
-async function playIndex(i, seek){
+async function playIndex(i, seek, back){
   if (i < 0 || i >= queue.length) return;
-  await endSess(); if (!audio.paused && fadeOn && !document.hidden) await ramp(0, 150); qi = i; const t = queue[i]; ab = loops[t.id] ? { a: loops[t.id].a, b: loops[t.id].b } : null; abPaint();
+  if (!back && qi >= 0 && qi !== i) pushHist(queue[qi]);
+  await endSess(); if (!audio.paused && fadeOn && !document.hidden) await ramp(0, 150); qi = i; const t = queue[i]; ab = abFor(t); abPaint();
   prefs.speed = rateOf(t); applySpeed();   // this song's saved speed & pitch, or 1x if never set
   const full = await trGet(t.id); if (!full){ toast('File missing'); return; }
   if (audio.isNative){ try { await audio.loadBlob(t.id, full.blob); } catch (e) { toast('Could not load this song'); return; } }
@@ -415,7 +418,8 @@ async function playIndex(i, seek){
 }
 function playList(list, i){ queue = list.slice(); playIndex(i); }
 // upcoming songs: decided here, handed to the native player, so Android can move on by itself when the page sleeps
-let plan = [];
+let plan = [], hist = [];
+const pushHist = t => { if (t && hist[hist.length - 1] !== t.id){ hist.push(t.id); if (hist.length > 60) hist.shift(); } };
 function buildPlan(){
   const L = queue.length; plan = plan.filter(i => i < L && i !== qi); const want = 3;
   if (shuffle && L > 1){ while (plan.length < want){ let r, g = 0; do { r = Math.floor(Math.random() * L); g++; } while ((r === qi || r === plan[plan.length - 1]) && g < 30); plan.push(r); } plan.length = want; }
@@ -427,7 +431,10 @@ function syncNativeQueue(){
   nqT = setTimeout(async () => {
     buildPlan(); const items = [];
     if (!sleep.end && queue[qi]) for (const i of plan){ const t = queue[i]; if (!t) continue; const f = await trGet(t.id).catch(() => null); if (!f) continue; try { await audio.ensure(t.id, f.blob); } catch (e) { continue; } items.push({ id: t.id, title: t.title, artist: t.artist, album: t.album || 'Collied', art: t.art || '', speed: rateOf(t), start: Math.round((starts[t.id] || 0) * 1000) }); }
-    try { NPM.npQueue({ items, repeat }); } catch (e) {}
+    const mk = async t => { if (!t) return null; const f = await trGet(t.id).catch(() => null); if (!f) return null; try { await audio.ensure(t.id, f.blob); } catch (e) { return null; } return { id: t.id, title: t.title, artist: t.artist, album: t.album || 'Collied', art: t.art || '', speed: rateOf(t), start: Math.round((starts[t.id] || 0) * 1000) }; };
+    let pv = null; for (let k = hist.length - 1; k >= 0 && !pv; k--){ const t = queue.find(x => x.id === hist[k]); if (t && t.id !== (queue[qi] && queue[qi].id)) pv = await mk(t); }
+    const cur = await mk(queue[qi]);
+    try { NPM.npQueue({ items, repeat, prev: pv, cur }); } catch (e) {}
   }, 120);
 }
 function next(auto){
@@ -438,12 +445,17 @@ function next(auto){
   plan.shift(); playIndex(n);
 }
 audio.addEventListener('advance', async () => {   // the native player started the next song on its own
-  const id = audio.advId; let idx = plan.find(i => queue[i] && queue[i].id === id); if (idx == null) idx = queue.findIndex(t => t.id === id); if (idx < 0) return;
-  await endSess(); plan = plan.filter(i => i !== idx); qi = idx; const t = queue[qi]; ab = loops[t.id] ? { a: loops[t.id].a, b: loops[t.id].b } : null; abPaint();
+  const id = audio.advId, wasBack = audio.advBack; let idx = plan.find(i => queue[i] && queue[i].id === id); if (idx == null) idx = queue.findIndex(t => t.id === id); if (idx < 0) return;
+  await endSess(); if (wasBack){ if (hist[hist.length - 1] === id) hist.pop(); } else if (qi >= 0 && qi !== idx) pushHist(queue[qi]);
+  plan = plan.filter(i => i !== idx); qi = idx; const t = queue[qi]; ab = abFor(t); abPaint();
   prefs.speed = rateOf(t); startSess(t); paintNow(); setSession(t); markCur(); loadLyrics(false); syncPlay(); syncNativeQueue();
 });
 audio.addEventListener('loop', () => { endSess().then(() => { if (queue[qi]) startSess(queue[qi]); }); });
-function prev(){ if (audio.currentTime > 4){ audio.currentTime = 0; return; } playIndex(qi > 0 ? qi - 1 : queue.length - 1); }
+function prev(){
+  if (audio.currentTime > 4){ audio.currentTime = 0; return; }
+  while (hist.length){ const id = hist.pop(), k = queue.findIndex(t => t.id === id); if (k >= 0 && k !== qi){ playIndex(k, 0, true); return; } }
+  playIndex(qi > 0 ? qi - 1 : queue.length - 1, 0, true);
+}
 function toggle(){
   if (!audio.src){ if (qi >= 0) playIndex(qi, pendingSeek); else if (tracks.length){ playList(tracks.slice().sort(byTitle), 0); } return; }
   audio.paused ? audio.play() : audio.pause();
@@ -476,8 +488,8 @@ $('#m-next').onclick = e => { e.stopPropagation(); next(false); };
 $('#mini').onclick = () => openFull();
 function closeFull(){ const f = $('#full'); if (f.hidden) return;
   if (f.dataset.drop){ delete f.dataset.drop; setTimeout(() => { f.hidden = true; f.classList.remove('closing', 'dragging'); f.style.transition = ''; f.style.transform = ''; f.style.opacity = ''; }, 240); return; }   // released after a drag: keep sliding from where the finger left it
-  if (noAnim()){ f.hidden = true; f.style.transform = ''; f.style.opacity = ''; return; } f.classList.remove('dragging'); f.classList.add('closing'); f.style.transform = ''; f.style.opacity = ''; setTimeout(() => { f.hidden = true; f.classList.remove('closing'); }, 280); }
-function openFull(){ const f = $('#full'); if (!f.hidden && !f.classList.contains('closing')) return; f.classList.remove('closing', 'dragging'); f.style.transform = ''; f.style.opacity = ''; f.hidden = false; f.classList.add('moving'); setTimeout(() => f.classList.remove('moving'), 520); pushUI(closeFull); }
+  if (noAnim()){ f.hidden = true; f.style.transform = ''; f.style.opacity = ''; return; } f.classList.remove('dragging', 'settled'); f.classList.add('closing'); f.style.transform = ''; f.style.opacity = ''; setTimeout(() => { f.hidden = true; f.classList.remove('closing'); }, 280); }
+function openFull(){ const f = $('#full'); if (!f.hidden && !f.classList.contains('closing')) return; f.classList.remove('closing', 'dragging'); f.style.transform = ''; f.style.opacity = ''; f.hidden = false; f.classList.remove('settled'); f.classList.add('moving'); setTimeout(() => f.classList.remove('moving'), 520); clearTimeout(f._st); f._st = setTimeout(() => f.classList.add('settled'), 1000); pushUI(closeFull); }
 $('#f-close').onclick = () => popUI();
 $('#f-play').onclick = toggle; $('#f-next').onclick = () => next(false); $('#f-prev').onclick = prev;
 $('#f-shuf').onclick = e => { shuffle = !shuffle; plan = []; syncNativeQueue(); e.currentTarget.classList.toggle('on', shuffle); toast(shuffle ? 'Shuffle on' : 'Shuffle off'); };
@@ -599,9 +611,17 @@ function loopSheet(){
     card.innerHTML = '<div class="trow"><span class="tl">' + IC('repeat') + 'A to B</span><b class="tv" id="ab-v"></b></div><p class="note">Play to the start of your favourite part, tap Set A. At the end of it, tap Set B. That part then repeats until you clear it or change the song.</p><div class="pre"><button id="ab-a">Set A here</button><button id="ab-b">Set B here</button></div><button class="btn" id="ab-c">Clear loop</button>';
     box.appendChild(card); const q = x => card.querySelector(x);
     const paint = () => { q('#ab-v').textContent = ab ? fmt(ab.a) + ' - ' + (ab.b != null ? fmt(ab.b) : '?') : 'Off'; abPaint(); };
-    q('#ab-a').onclick = () => { ab = { a: audio.currentTime, b: null }; paint(); toast('A set'); };
+    q('#ab-a').onclick = () => { ab = { a: audio.currentTime, b: null }; const l0 = queue[qi]; if (l0){ loops[l0.id] = { a: ab.a, b: null }; kvSet('loops', loops).catch(() => {}); } paint(); toast('A set'); };
     q('#ab-b').onclick = () => { if (!ab){ toast('Set A first'); return; } if (audio.currentTime < ab.a + 0.5){ toast('B must be after A'); return; } ab.b = audio.currentTime; const lt = queue[qi]; if (lt){ loops[lt.id] = { a: ab.a, b: ab.b }; kvSet('loops', loops).catch(() => {}); } paint(); toast('Looping (saved for this song)'); startAB(); };
     q('#ab-c').onclick = () => { ab = null; const lt = queue[qi]; if (lt && loops[lt.id]){ delete loops[lt.id]; kvSet('loops', loops).catch(() => {}); } paint(); toast('Loop cleared'); };
+    const lt = queue[qi], sv = lt && loops[lt.id];
+    if (sv){
+      const row = document.createElement('div'); row.className = 'trow'; row.style.marginTop = '14px';
+      row.innerHTML = '<span class="tl">Last A-B: ' + fmt(sv.a) + (sv.b != null ? ' - ' + fmt(sv.b) : ' (A only)') + '</span>';
+      const pb = document.createElement('button'); pb.className = 'btn pri'; pb.style.margin = '0'; pb.textContent = 'Play it';
+      pb.onclick = () => { ab = { a: sv.a, b: sv.b == null ? null : sv.b }; audio.currentTime = sv.a; if (audio.paused) audio.play(); paint(); startAB(); toast('Playing saved A-B'); };
+      row.appendChild(pb); card.appendChild(row);
+    }
     paint();
   });
 }
@@ -1112,7 +1132,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
     backup = (await kvGet('backup')) || null; master = (await kvGet('master')) || null; if (!master && backup) await absorb(backup); local = (await kvGet('local')) || []; pls = (await kvGet('pls')) || []; favs = (await kvGet('favs')) || [];
     prefs = Object.assign(prefs, (await kvGet('prefs')) || {}); auto = Object.assign({ scan: {}, art: {} }, (await kvGet('auto')) || {}); rates = (await kvGet('rates')) || {}; loops = (await kvGet('loops')) || {}; starts = (await kvGet('starts')) || {};
     buildKnown(); tracks = (await trAll()).map(t => { delete t.blob; return t; });
-    const last = await kvGet('last'); if (last){ const t = tracks.find(x => x.id === last.id); if (t){ queue = tracks.slice().sort(byTitle); qi = queue.indexOf(t); pendingSeek = last.pos || 0; paintNow(); if (audio.isNative) NPM.npStatus().then(st => { if (st && st.id === t.id && st.dur) audio.adopt(st); }).catch(() => {}); } }
+    const last = await kvGet('last'); if (last){ const t = tracks.find(x => x.id === last.id); if (t){ queue = tracks.slice().sort(byTitle); qi = queue.indexOf(t); pendingSeek = last.pos || 0; ab = abFor(t); abPaint(); paintNow(); if (audio.isNative) NPM.npStatus().then(st => { if (st && st.id === t.id && st.dur) audio.adopt(st); }).catch(() => {}); } }
   } catch (e) { toast('Storage unavailable'); }
   $('#autosw').checked = !!prefs.auto; prefs.speed = rateOf(queue[qi]); applySpeed(); paintInstall(); renderList(); info();
   if (prefs.auto) setTimeout(() => autoFill(false), 2500);
@@ -1209,9 +1229,9 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   });
   const endDrag = e => {
     if (!dg) return; const d = dg; dg = null; if (d.raf) cancelAnimationFrame(d.raf); if (!d.on) return;
-    const dy = e.clientY - d.y, v = dy / Math.max(1, Date.now() - d.t); full.classList.remove('dragging');
+    const dy = e.clientY - d.y, v = dy / Math.max(1, Date.now() - d.t);
     if (dy > 140 || v > 0.7){ full.dataset.drop = '1'; full.style.transition = 'transform .22s cubic-bezier(.3,.8,.3,1), opacity .22s ease'; full.style.transform = 'translate3d(0,100%,0)'; popUI(); }
-    else { full.style.transform = ''; full.style.opacity = ''; }
+    else { full.classList.remove('dragging'); full.style.transform = ''; full.style.opacity = ''; }
   };
   full.addEventListener('pointerup', endDrag); full.addEventListener('pointercancel', endDrag);
 
@@ -1475,3 +1495,25 @@ async function drainNativePlays(){
 }
 setTimeout(drainNativePlays, 3500);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(drainNativePlays, 1500); });
+
+{ const sw = $('#abmemsw'); sw.checked = abMem; sw.onchange = () => { abMem = sw.checked; try { localStorage.setItem('collied_abmem', abMem ? 'on' : 'off'); } catch (e) {} const t = queue[qi]; ab = abFor(t); abPaint(); toast(abMem ? 'A-B will be remembered per song' : 'A-B will not start by itself'); }; }
+
+// ---- settings groups (one open at a time, remembered) + appearance
+(function(){
+  const ds = [...document.querySelectorAll('#tab-set details.acc')]; let last = ''; try { last = localStorage.getItem('collied_acc') || ''; } catch (e) {}
+  ds.forEach(d => { if (d.dataset.g === last) d.open = true; d.addEventListener('toggle', () => { if (d.open){ ds.forEach(o => { if (o !== d) o.open = false; }); try { localStorage.setItem('collied_acc', d.dataset.g); } catch (e) {} } else { try { if (localStorage.getItem('collied_acc') === d.dataset.g) localStorage.setItem('collied_acc', ''); } catch (e) {} } }); });
+  let cfg = {}; try { cfg = JSON.parse(localStorage.getItem('collied_ap') || '{}') || {}; } catch (e) {}
+  const get = (k, d) => cfg[k] == null ? d : cfg[k];
+  const sliders = [['gl-blur', 'blur', 18, 'v-blur', v => v + ' px'], ['gl-tint', 'tint', 50, 'v-tint', v => v + '%'], ['gl-edge', 'edge', 100, 'v-edge', v => v + '%'], ['so-int', 'soft', 100, 'v-soft', v => v + '%'], ['so-rad', 'rad', 16, 'v-rad', v => v + ' px']];
+  const save = () => { try { localStorage.setItem('collied_ap', JSON.stringify(cfg)); } catch (e) {} window.__ap && window.__ap(); };
+  const surf = () => { let v = 'glass'; try { v = localStorage.getItem('collied_surf') || 'glass'; } catch (e) {} return v; };
+  const paint = () => {
+    const sv = surf(); document.querySelectorAll('#t-surf button').forEach(b => b.classList.toggle('on', b.dataset.s === sv));
+    $('#glbox').hidden = sv !== 'glass'; $('#sobox').hidden = sv !== 'soft';
+    sliders.forEach(x => { const el = $('#' + x[0]); el.value = get(x[1], x[2]); $('#' + x[3]).textContent = x[4](+el.value); });
+  };
+  sliders.forEach(x => { const el = $('#' + x[0]); el.oninput = () => { cfg[x[1]] = +el.value; $('#' + x[3]).textContent = x[4](+el.value); save(); }; });
+  document.querySelectorAll('#t-surf button').forEach(b => b.onclick = () => { try { localStorage.setItem('collied_surf', b.dataset.s); } catch (e) {} window.__ap && window.__ap(); paint(); });
+  $('#surfreset').onclick = () => { cfg = {}; try { localStorage.removeItem('collied_ap'); localStorage.setItem('collied_surf', 'glass'); } catch (e) {} window.__ap && window.__ap(); paint(); toast('Appearance reset'); };
+  paint();
+})();

@@ -38,7 +38,7 @@ Collied is built for one person's daily use. It is not a commercial product.
 - Export one merged backup. Real-time sync with Rhythm is not possible, so this file is the bridge.
 
 **Look**
-- Pure black background, liquid glass surfaces, accent colour and font options, animations that can be switched off.
+- Pure black background. Settings > Appearance: accent colour, font, surface style (liquid glass, soft, flat) with sliders for blur, transparency, edge light and softness, and animations that can be switched off.
 
 **Android app (APK)**
 - Native player (Android ExoPlayer): the song is played by Android itself, so playback and the notification keep working while the app page sleeps. The next songs are handed to the native player, so when a song ends Android starts the next one by itself (shuffle, repeat and sleep-after-song are respected). The service restarts itself if Android stops it and holds a CPU wake lock while playing. Can be switched off in Settings.
