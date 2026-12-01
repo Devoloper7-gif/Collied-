@@ -192,18 +192,20 @@ jobs:
                       java.util.ArrayList<NativePlayer.Item> list = new java.util.ArrayList<>();
                       com.getcapacitor.JSArray arr = call.getArray("items");
                       if (arr != null) {
-                          for (int i = 0; i < arr.length(); i++) {
-                              org.json.JSONObject j = arr.getJSONObject(i);
-                              NativePlayer.Item it = new NativePlayer.Item();
-                              it.id = j.optString("id"); it.title = j.optString("title"); it.artist = j.optString("artist"); it.album = j.optString("album");
-                              it.art = j.optString("art"); it.speed = j.optDouble("speed", 1.0); it.start = j.optLong("start", 0);
-                              list.add(it);
-                          }
+                          for (int i = 0; i < arr.length(); i++) list.add(itemOf(arr.getJSONObject(i)));
                       }
                       Integer rp = call.getInt("repeat", 0);
-                      NativePlayer.get(getContext()).setQueue(list, rp == null ? 0 : rp);
+                      com.getcapacitor.JSObject pv = call.getObject("prev"), cu = call.getObject("cur");
+                      NativePlayer.get(getContext()).setQueue(list, rp == null ? 0 : rp, pv == null || !pv.has("id") ? null : itemOf(pv), cu == null || !cu.has("id") ? null : itemOf(cu));
                       call.resolve();
                   } catch (Exception e) { call.reject("queue: " + e); }
+              }
+
+              private static NativePlayer.Item itemOf(org.json.JSONObject j) {
+                  NativePlayer.Item it = new NativePlayer.Item();
+                  it.id = j.optString("id"); it.title = j.optString("title"); it.artist = j.optString("artist"); it.album = j.optString("album");
+                  it.art = j.optString("art"); it.speed = j.optDouble("speed", 1.0); it.start = j.optLong("start", 0);
+                  return it;
               }
 
               /** Which speaker/headphones is playing, and the phone's music volume */
@@ -840,32 +842,49 @@ jobs:
               static final class Item { String id = "", title = "", artist = "", album = "", art = ""; double speed = 1; long start = 0; }
               private final java.util.ArrayList<Item> up = new java.util.ArrayList<>();
 
-              void setQueue(final java.util.List<Item> items, final int rep) {
-                  run(new Runnable() { @Override public void run() { up.clear(); up.addAll(items); repeat = rep; } });
+              private Item prevItem, curItem;   // the song played before this one, and this one (so Previous works without the page)
+
+              void setQueue(final java.util.List<Item> items, final int rep, final Item prev, final Item cur) {
+                  run(new Runnable() { @Override public void run() { up.clear(); up.addAll(items); repeat = rep; prevItem = prev; if (cur != null) curItem = cur; } });
               }
 
               /** Starts the next song in the list. false = nothing playable is waiting. */
               private boolean advance() {
                   while (!up.isEmpty()) {
                       Item it = up.remove(0);
-                      File f = MediaControlPlugin.songFile(ctx, it.id);
-                      if (!f.exists()) continue;
-                      ExoPlayer x = player();
-                      id = it.id;
-                      MediaService.title = it.title; MediaService.artist = it.artist; MediaService.album = it.album;
-                      MediaService.art = MediaControlPlugin.decode(it.art); MediaService.durMs = 0; MediaService.posMs = it.start;
-                      x.setMediaItem(MediaItem.fromUri(Uri.fromFile(f)));
-                      x.setPlaybackParameters(new PlaybackParameters((float) it.speed, (float) it.speed));
-                      x.prepare();
-                      if (it.start > 0) x.seekTo(it.start);
-                      x.setPlayWhenReady(true);
-                      f.setLastModified(System.currentTimeMillis());
-                      JSObject o = new JSObject(); o.put("ev", "advance"); o.put("id", it.id);
-                      MediaControlPlugin.emitNp(o);
-                      pwr = true; pushState();
+                      if (!MediaControlPlugin.songFile(ctx, it.id).exists()) continue;
+                      prevItem = curItem; curItem = it;
+                      playItem(it, false);
                       return true;
                   }
                   return false;
+              }
+
+              /** Previous song, straight from here */
+              private boolean goBack() {
+                  Item pv = prevItem;
+                  if (pv == null || !MediaControlPlugin.songFile(ctx, pv.id).exists()) return false;
+                  if (curItem != null) up.add(0, curItem);
+                  curItem = pv; prevItem = null;
+                  playItem(pv, true);
+                  return true;
+              }
+
+              private void playItem(Item it, boolean back) {
+                  File f = MediaControlPlugin.songFile(ctx, it.id);
+                  ExoPlayer x = player();
+                  id = it.id;
+                  MediaService.title = it.title; MediaService.artist = it.artist; MediaService.album = it.album;
+                  MediaService.art = MediaControlPlugin.decode(it.art); MediaService.durMs = 0; MediaService.posMs = it.start;
+                  x.setMediaItem(MediaItem.fromUri(Uri.fromFile(f)));
+                  x.setPlaybackParameters(new PlaybackParameters((float) it.speed, (float) it.speed));
+                  x.prepare();
+                  if (it.start > 0) x.seekTo(it.start);
+                  x.setPlayWhenReady(true);
+                  f.setLastModified(System.currentTimeMillis());
+                  JSObject o = new JSObject(); o.put("ev", "advance"); o.put("id", it.id); o.put("back", back);
+                  MediaControlPlugin.emitNp(o);
+                  pwr = true; pushState();
               }
 
               private void announce(boolean open) {   // tells the phone's equalizer / Dolby that music is playing in this audio session
@@ -981,7 +1000,11 @@ jobs:
                   else if (a.equals("toggle")) n.toggle();
                   else if (a.equals("seek")) n.seek(arg);
                   else if (a.equals("next")) { if (n.up.isEmpty()) return false; n.run(new Runnable() { @Override public void run() { n.advance(); } }); }
-                  else if (a.equals("prev")) { if (n.p.getCurrentPosition() > 3000) n.seek(0); else return false; }
+                  else if (a.equals("prev")) {
+                      if (n.p.getCurrentPosition() > 3000) n.seek(0);
+                      else if (n.prevItem != null && MediaControlPlugin.songFile(n.ctx, n.prevItem.id).exists()) n.run(new Runnable() { @Override public void run() { n.goBack(); } });
+                      else return false;
+                  }
                   else return false;
                   return true;
               }
