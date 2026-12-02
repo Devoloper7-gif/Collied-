@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v2.5';
+const VERSION = 'v2.5.1';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -226,6 +226,8 @@ function compute(p){
       if (e.artistName) arts[e.artistName] = (arts[e.artistName] || 0) + 1; plays++; time += e.listenedMs || Math.min(Math.max(0, (e.endTimestamp || 0) - (e.startTimestamp || 0)), e.durationMs || 9e9);
     });
   }
+  // a shorter period can never show more listening time than All time
+  if (p && p !== 'all'){ let allT = +sg.listening_time || 0; H.extra.forEach(e => { allT += e.listenedMs || e.durationMs || 0; }); if (allT > 0) time = Math.min(time, allT); }
   return { counts, daily, arts, plays, time, names, extra: H.extra, bh: H.bh, hist: H.all, basePlays: +sg.songs_played || 0 };
 }
 function streak(daily){ let n = 0; const d = new Date(); if (!daily[dayKey(d)]) d.setDate(d.getDate() - 1); while (daily[dayKey(d)]){ n++; d.setDate(d.getDate() - 1); } return n; }
@@ -499,14 +501,14 @@ $('#f-seek').addEventListener('input', e => { seeking = true; if (audio.duration
 $('#f-seek').addEventListener('change', e => { if (audio.duration) audio.currentTime = audio.duration * e.target.value / 1000; seeking = false; });
 
 // ---- queue ----
-function playNext(t){ if (!queue.length){ playList([t], 0); return; } queue.splice(qi + 1, 0, t); toast('Plays next'); }
-function addQueue(t){ if (!queue.length){ playList([t], 0); return; } queue.push(t); toast('Added to queue'); }
+function playNext(t){ if (!queue.length){ playList([t], 0); return; } queue.splice(qi + 1, 0, t); plan = []; syncNativeQueue(); toast('Plays next'); }
+function addQueue(t){ if (!queue.length){ playList([t], 0); return; } queue.push(t); plan = []; syncNativeQueue(); toast('Added to queue'); }
 function queueSheet(){
   sheet((box, close) => {
     box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'Up next' }));
     const up = queue.slice(qi + 1);
     if (!up.length) box.appendChild(Object.assign(document.createElement('div'), { className: 'note', textContent: 'Nothing queued after this song.' }));
-    up.forEach((t, i) => { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = '<div class="art"></div><div class="rt"><b></b><span></span></div><button class="more" aria-label="Remove">' + IC('close') + '</button>'; setArt($('.art', r), t); $('b', r).textContent = t.title; $('span', r).textContent = t.artist; $('.more', r).onclick = () => { queue.splice(qi + 1 + i, 1); r.remove(); }; $('.rt', r).onclick = () => { close(); setTimeout(() => playIndex(qi + 1 + i), 280); }; box.appendChild(r); });
+    up.forEach((t, i) => { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = '<div class="art"></div><div class="rt"><b></b><span></span></div><button class="more" aria-label="Remove">' + IC('close') + '</button>'; setArt($('.art', r), t); $('b', r).textContent = t.title; $('span', r).textContent = t.artist; $('.more', r).onclick = () => { { const k = queue.indexOf(t, qi + 1); if (k > -1) queue.splice(k, 1); } plan = []; syncNativeQueue(); r.remove(); }; $('.rt', r).onclick = () => { close(); setTimeout(() => playIndex(qi + 1 + i), 280); }; box.appendChild(r); });
   });
 }
 $('#f-q').onclick = queueSheet;
@@ -1157,7 +1159,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
     navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});
     if (window.caches) caches.keys().then(ks => ks.forEach(k => caches.delete(k))).catch(() => {});
   } else if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.__collied = { audio, next, get tracks(){ return tracks; }, compute, get local(){ return local; }, get pls(){ return pls; }, get favs(){ return favs; }, get lyr(){ return lyr; }, parseLrc, playList, onlineCover };
+  window.__collied = { audio, next, get tracks(){ return tracks; }, compute, get local(){ return local; }, get pls(){ return pls; }, get favs(){ return favs; }, get lyr(){ return lyr; }, parseLrc, playList, onlineCover, playNext, addQueue };
 })();
 
 
@@ -1397,8 +1399,8 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   const full = $('#full'); let tm = 0;
   const sync = () => {
     clearTimeout(tm);
-    if (full.hidden){ if (document.body.classList.contains('fullopen')){ document.body.classList.remove('fullopen'); document.body.classList.add('reveal'); setTimeout(() => document.body.classList.remove('reveal'), 320); } return; }
-    if (full.classList.contains('dragging') || full.classList.contains('closing')){ document.body.classList.add('fullopen'); return; }
+    // v2.5.1: the page behind must be visible the whole time the player slides away. Show it again instantly, with no fade-in (the old fade made the Library look like it restarted)
+    if (full.hidden || full.classList.contains('dragging') || full.classList.contains('closing')){ document.body.classList.remove('fullopen', 'reveal'); return; }
     tm = setTimeout(() => { if (!full.hidden && !full.classList.contains('dragging') && !full.classList.contains('closing')) document.body.classList.add('fullopen'); }, 380);
   };
   new MutationObserver(sync).observe(full, { attributes: true, attributeFilter: ['class', 'hidden'] });
