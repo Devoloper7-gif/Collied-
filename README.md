@@ -100,7 +100,6 @@ In the app, open Backup, Updates, tap Change repo and enter `yourname/yourrepo`,
 - On Android 13 and newer, allow notifications for the media card to show.
 - For music to keep playing with the screen off, set battery use for Collied to Unrestricted.
 - Restoring a Collied export back into Rhythm has not been verified.
-- Plays of songs that Android advanced while the page was asleep are not counted in Stats.
 - Dolby and equalizer are handled by the phone itself; Collied does not touch them.
 - Phone makers' battery rules can still stop background playback on some devices.
 
