@@ -256,25 +256,6 @@ jobs:
                   call.resolve(o);
               }
 
-              /** Opens the phone's own equalizer / Dolby panel for this music (only if the phone has one) */
-              @PluginMethod
-              public void effects(PluginCall call) {
-                  JSObject o = new JSObject();
-                  Intent i = new Intent(android.media.audiofx.AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL);
-                  i.putExtra(android.media.audiofx.AudioEffect.EXTRA_AUDIO_SESSION, NativePlayer.get(getContext()).sessionId());
-                  i.putExtra(android.media.audiofx.AudioEffect.EXTRA_PACKAGE_NAME, getContext().getPackageName());
-                  i.putExtra(android.media.audiofx.AudioEffect.EXTRA_CONTENT_TYPE, android.media.audiofx.AudioEffect.CONTENT_TYPE_MUSIC);
-                  o.put("ok", launch(i));
-                  call.resolve(o);
-              }
-
-              @PluginMethod
-              public void soundSettings(PluginCall call) {
-                  JSObject o = new JSObject();
-                  o.put("ok", launch(new Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)));
-                  call.resolve(o);
-              }
-
               /** Plays that finished natively since the page last looked (then cleared) */
               @PluginMethod
               public void npDrain(PluginCall call) {
@@ -801,7 +782,6 @@ jobs:
           import android.content.Context;
           import android.content.pm.PackageManager;
           import android.content.Intent;
-          import android.media.audiofx.AudioEffect;
           import android.media.audiofx.Visualizer;
           import android.net.Uri;
           import android.os.Handler;
@@ -885,16 +865,6 @@ jobs:
                   JSObject o = new JSObject(); o.put("ev", "advance"); o.put("id", it.id); o.put("back", back);
                   MediaControlPlugin.emitNp(o);
                   pwr = true; pushState();
-              }
-
-              private void announce(boolean open) {   // tells the phone's equalizer / Dolby that music is playing in this audio session
-                  try {
-                      Intent i = new Intent(open ? AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION : AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION);
-                      i.putExtra(AudioEffect.EXTRA_AUDIO_SESSION, p.getAudioSessionId());
-                      i.putExtra(AudioEffect.EXTRA_PACKAGE_NAME, ctx.getPackageName());
-                      i.putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC);
-                      ctx.sendBroadcast(i);
-                  } catch (Exception ignored) { }
               }
 
               /** A song that played to its end is written down here, so Stats can count it even when the page was asleep */
@@ -984,7 +954,6 @@ jobs:
                       @Override public void onAudioSessionIdChanged(int sid) { if (levelsOn) { levels(false); levels(true); } }
                   });
                   p = x;
-                  announce(true);
                   return x;
               }
 
