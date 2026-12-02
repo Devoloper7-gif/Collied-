@@ -3,6 +3,10 @@
 A personal offline music player for Android. Pure black, made for OLED. It plays the songs on your phone, keeps its own listening stats, and can merge those stats with a Rhythm backup.
 
 Collied is built for one person's daily use. It is not a commercial product.
+<p align="center">
+  <img src="ui-mini.jpg" width="46%" alt="Mini Player" />
+  <img src="ui-speed.jpg" width="46%" alt="Speed and Pitch" />
+</p>
 
 ## What it does
 
