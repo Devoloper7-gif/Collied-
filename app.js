@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v2.4';
+const VERSION = 'v2.5';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -489,7 +489,7 @@ $('#mini').onclick = () => openFull();
 function closeFull(){ const f = $('#full'); if (f.hidden) return;
   if (f.dataset.drop){ delete f.dataset.drop; setTimeout(() => { f.hidden = true; f.classList.remove('closing', 'dragging'); f.style.transition = ''; f.style.transform = ''; f.style.opacity = ''; }, 240); return; }   // released after a drag: keep sliding from where the finger left it
   if (noAnim()){ f.hidden = true; f.style.transform = ''; f.style.opacity = ''; return; } f.classList.remove('dragging', 'settled'); f.classList.add('closing'); f.style.transform = ''; f.style.opacity = ''; setTimeout(() => { f.hidden = true; f.classList.remove('closing'); }, 280); }
-function openFull(){ const f = $('#full'); if (!f.hidden && !f.classList.contains('closing')) return; f.classList.remove('closing', 'dragging'); f.style.transform = ''; f.style.opacity = ''; f.hidden = false; f.classList.remove('settled'); f.classList.add('moving'); setTimeout(() => f.classList.remove('moving'), 520); clearTimeout(f._st); f._st = setTimeout(() => f.classList.add('settled'), 1000); pushUI(closeFull); }
+function openFull(){ const f = $('#full'); if (!f.hidden && !f.classList.contains('closing')) return; f.classList.remove('closing', 'dragging'); f.style.transform = ''; f.style.opacity = ''; if (lyrShown){ lyrShown = false; f.classList.remove('lyr-on'); $('#f-lyr').classList.remove('on'); } f.hidden = false; f.classList.remove('settled'); f.classList.add('moving'); setTimeout(() => f.classList.remove('moving'), 520); clearTimeout(f._st); f._st = setTimeout(() => f.classList.add('settled'), 1000); pushUI(closeFull); }
 $('#f-close').onclick = () => popUI();
 $('#f-play').onclick = toggle; $('#f-next').onclick = () => next(false); $('#f-prev').onclick = prev;
 $('#f-shuf').onclick = e => { shuffle = !shuffle; plan = []; syncNativeQueue(); e.currentTarget.classList.toggle('on', shuffle); toast(shuffle ? 'Shuffle on' : 'Shuffle off'); };
@@ -897,21 +897,36 @@ function renderList(){
     const names = Object.keys(m).sort((a, b) => a.localeCompare(b)).filter(n => !q || norm(n).includes(q));
     if (!names.length){ emp.hidden = false; emp.textContent = 'No artists yet.'; }
     names.forEach((n, i) => { const r = document.createElement('div'); r.className = 'row'; r.style.setProperty('--i', Math.min(i, 14)); r.innerHTML = '<div class="art"></div><div class="rt"><b></b><span></span></div>'; setArt($('.art', r), m[n].find(t => t.art) || { title: n }); $('b', r).textContent = n; $('span', r).textContent = m[n].length + ' songs'; r.onclick = () => openSub({ k: 'artist', name: n }); el.appendChild(r); });
-    $('#libbar').hidden = false; $('#addfiles').parentElement.style.display = 'none';
+    $('#libbar').hidden = false; $('#libbar label[for=addfiles]').style.display = 'none';
   } else if (view.k === 'pl'){
     const p = pls.find(x => x.id === view.id); if (!p){ view = { k: 'pls' }; return renderList(); }
     setSub(true, p.name); const l = p.sids.map(trBySid).filter(Boolean);
     const play = document.createElement('button'); play.className = 'btn pri'; play.innerHTML = IC('play') + 'Play'; play.onclick = () => l.length && playList(l, 0);
     const sh = document.createElement('button'); sh.className = 'btn'; sh.innerHTML = IC('shuffle') + 'Shuffle'; sh.onclick = () => { if (!l.length) return; shuffle = true; $('#f-shuf').classList.add('on'); playList(l, Math.floor(Math.random() * l.length)); };
-    sa.hidden = false; sa.appendChild(play); sa.appendChild(sh);
-    if (!l.length){ emp.hidden = false; emp.textContent = 'None of this playlist\'s songs are on this phone yet.'; } else songs(l);
+    const ad = document.createElement('button'); ad.className = 'btn'; ad.innerHTML = IC('plus') + 'Add songs'; ad.onclick = () => pickForPlaylist(p);
+    sa.hidden = false; sa.appendChild(play); sa.appendChild(sh); sa.appendChild(ad);
+    if (!l.length){ emp.hidden = false; emp.textContent = tracks.length ? 'No songs here yet. Tap Add songs to pick from your library.' : 'No songs on this phone yet. Add songs in Library first.'; } else songs(l);
   } else if (view.k === 'artist'){
     setSub(true, view.name); songs(tracks.filter(t => t.artist === view.name).sort(byTitle));
   }
-  if (view.k !== 'artists') $('#addfiles').parentElement.style.display = '';
+  $('#libbar label[for=addfiles]').style.display = (view.k === 'artists' || view.k === 'pl') ? 'none' : '';
+  $('#chips').scrollLeft = 0;
 }
 function openSub(v){ const prev = view; view = v; pushUI(() => { view = prev; renderList(); }); renderList(); window.scrollTo(0, 0); }
 $('#back').onclick = () => popUI();
+function pickForPlaylist(p){
+  const have = new Set(p.sids);
+  sheet((box, close) => {
+    box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'Add to ' + p.name }));
+    const cand = tracks.filter(t => !(t.sid && have.has(t.sid))).sort(byTitle), pick = new Set();
+    if (!cand.length){ box.appendChild(Object.assign(document.createElement('div'), { className: 'note', textContent: tracks.length ? 'Every song in your library is already in this playlist.' : 'No songs on this phone yet. Add songs in Library first.' })); return; }
+    const go = document.createElement('button'); go.className = 'btn pri'; go.textContent = 'Add'; go.disabled = true;
+    cand.forEach(t => { const b = document.createElement('button'); b.className = 'opt'; b.textContent = t.title + ' · ' + t.artist;
+      b.onclick = () => { pick.has(t) ? pick.delete(t) : pick.add(t); b.classList.toggle('on', pick.has(t)); go.disabled = !pick.size; go.textContent = pick.size ? 'Add ' + pick.size : 'Add'; }; box.appendChild(b); });
+    go.onclick = async () => { pick.forEach(t => { if (!t.sid) t.sid = 'L' + t.id; if (!p.sids.includes(t.sid)) p.sids.push(t.sid); }); await savePls(); close(); renderList(); toast('Added ' + pick.size); };
+    box.appendChild(go);
+  });
+}
 function plMenu(p){
   sheet(box => {
     box.appendChild(Object.assign(document.createElement('h3'), { textContent: p.name }));
@@ -1458,8 +1473,6 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
     q('#dv-v').oninput = e => { info.vol = +e.target.value; if (NPM) NPM.setVolume({ v: info.vol }).catch(() => {}); };
     if (!NPM){ box.appendChild(Object.assign(document.createElement('div'), { className: 'note', textContent: 'Volume and device switching work in the installed app. In the browser, use the phone volume keys.' })); q('#dv-v').disabled = true; return; }
     opt(box, 'Switch output device', async () => { const r = await NPM.openOutput().catch(() => null); if (!r || !r.ok) toast('Could not open the output panel'); }, true, { icon: 'speaker' });
-    opt(box, 'Sound effects (Dolby / equalizer)', async () => { const r = await NPM.effects().catch(() => null); if (!r || !r.ok){ const r2 = await NPM.soundSettings().catch(() => null); toast(r2 && r2.ok ? 'No effects panel for apps. Opened phone Sound settings' : 'Could not open sound settings'); } }, true, { icon: 'wave' });
-    box.appendChild(Object.assign(document.createElement('div'), { className: 'note', textContent: 'Dolby / Sound effects: Collied announces its music to the phone, so your phone\'s equalizer or Dolby can apply to it. If the button opens nothing, open Settings > Sound & vibration > Dolby Atmos (or Sound effects), turn it on there, and make sure the Music mode is selected. Some phones only apply effects to headphones.' }));
   });
 })();
 

@@ -16,7 +16,7 @@ Collied is built for one person's daily use. It is not a commercial product.
 - Cover gestures: double tap plays or pauses, swipe left or right for next or previous. A single tap on the cover does nothing.
 - Bottom row: Speed, Lyrics, Device, More. Queue, Sleep timer and Like are inside More.
 - Lyrics button shows the lyrics over the cover. Tap a lyric line to open the full black lyrics page; back returns to the player.
-- Device shows the connected Bluetooth or wired output (or System Audio) with a volume slider, a button to switch output, and a Sound effects button that opens the phone's Dolby or equalizer when it has one (APK only).
+- Device shows the connected Bluetooth or wired output (or System Audio) with a volume slider, a button to switch output. System sound effects (Dolby, equalizer) are left to the phone and apply to Collied like any other music app.
 - Shuffle, repeat (off, all, one), speed and pitch, sleep timer.
 - Loop a part of a song (A-B), and a start point per song to skip intros.
 - Soft fade on play, pause and song change.
@@ -38,7 +38,7 @@ Collied is built for one person's daily use. It is not a commercial product.
 - Export one merged backup. Real-time sync with Rhythm is not possible, so this file is the bridge.
 
 **Look**
-- Pure black background. Settings > Appearance: accent colour, font, surface style (liquid glass, soft, flat) with sliders for blur, transparency, edge light and softness, and animations that can be switched off.
+- Pure black background, liquid glass surfaces, accent colour and font options, animations that can be switched off.
 
 **Android app (APK)**
 - Native player (Android ExoPlayer): the song is played by Android itself, so playback and the notification keep working while the app page sleeps. The next songs are handed to the native player, so when a song ends Android starts the next one by itself (shuffle, repeat and sleep-after-song are respected). The service restarts itself if Android stops it and holds a CPU wake lock while playing. Can be switched off in Settings.
@@ -100,8 +100,8 @@ In the app, open Backup, Updates, tap Change repo and enter `yourname/yourrepo`,
 - On Android 13 and newer, allow notifications for the media card to show.
 - For music to keep playing with the screen off, set battery use for Collied to Unrestricted.
 - Restoring a Collied export back into Rhythm has not been verified.
-- The big black lyrics page keeps the screen on while it is open.
-- Dolby / sound effects depend on the phone maker; if no panel opens, use the phone's Sound settings.
+- Plays of songs that Android advanced while the page was asleep are not counted in Stats.
+- Dolby and equalizer are handled by the phone itself; Collied does not touch them.
 - Phone makers' battery rules can still stop background playback on some devices.
 
 ## Privacy

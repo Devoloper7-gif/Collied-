@@ -349,3 +349,10 @@ html.surf-flat .f-ext button.on{background:#1a2010;border:1px solid #3a4a1a;box-
 html.surf-flat .btn.pri,html.surf-flat .chips button.on,html.surf-flat .pre button.on,html.surf-flat .daystrip button.on{box-shadow:none}
 /* a drag release or an open animation must never replay */
 #full.settled:not(.closing),#full.settled:not(.closing)>*{animation:none!important}
+.sh-box .opt.on{color:var(--ac);background:rgba(200,255,61,.10)}
+/* v2.5: the big player only slides as ONE layer. No staggered child animations, no cross-fade layers, so no ghost copies while opening/closing */
+#full>*,#full .f-art,#full #lyr{animation:none!important}
+#full.moving #lyr,#full.dragging #lyr,#full.closing #lyr{transition:none!important}
+#full,#full.closing{backface-visibility:hidden;contain:paint}
+.chips{overscroll-behavior-x:contain}
+#sp-pre{flex-wrap:nowrap;gap:5px}#sp-pre button{min-width:0;padding:10px 0;font-size:13px}
