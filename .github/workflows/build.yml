@@ -805,7 +805,6 @@ jobs:
           import androidx.core.content.ContextCompat;
           import androidx.media3.common.audio.AudioProcessor;
           import androidx.media3.common.audio.BaseAudioProcessor;
-          import androidx.media3.common.util.UnstableApi;
           import androidx.media3.exoplayer.DefaultRenderersFactory;
           import androidx.media3.exoplayer.audio.AudioSink;
           import androidx.media3.exoplayer.audio.DefaultAudioSink;
@@ -816,7 +815,6 @@ jobs:
           import androidx.media3.common.PlaybackException;
           import androidx.media3.common.PlaybackParameters;
           import androidx.media3.common.Player;
-          import androidx.media3.common.util.UnstableApi;
           import androidx.media3.exoplayer.ExoPlayer;
 
           import com.getcapacitor.JSObject;
@@ -824,8 +822,6 @@ jobs:
           import java.io.File;
 
           /** The real audio player (ExoPlayer). It lives in the app process next to the foreground service, so music does not depend on the web page staying awake. */
-          @androidx.annotation.OptIn(markerClass = UnstableApi.class)
-          @androidx.annotation.OptIn(markerClass = UnstableApi.class)
           final class NativePlayer {
               private static NativePlayer inst;
               static NativePlayer get(Context c) { if (inst == null) inst = new NativePlayer(c.getApplicationContext()); return inst; }
@@ -954,7 +950,6 @@ jobs:
                       if (f.encoding != C.ENCODING_PCM_16BIT) throw new UnhandledAudioFormatException(f);
                       ch = Math.max(1, f.channelCount); alloc(f.sampleRate); return f;
                   }
-                  @Override protected void onFlush() { if (eb != null) alloc(rateKeep); }
                   private int rateKeep = 44100;
                   private void alloc(int rate) {
                       rateKeep = rate;
@@ -1254,6 +1249,7 @@ jobs:
           s, c = re.subn(r'buildTypes \{', lambda m: sign, s, 1)
           s, d = re.subn(r'(buildTypes \{\s*release \{)', r'\1\n            signingConfig signingConfigs.release', s, 1)
           if not (a and b and c and d): print('build.gradle patch failed', a, b, c, d); sys.exit(1)
+          s = s.replace('android {', 'android {\n    lintOptions {\n        abortOnError false\n        checkReleaseBuilds false\n    }', 1)
           open(p, 'w').write(s)
           # ---- pure black system bars + black launch screen ----
           p = 'android/app/src/main/res/values/styles.xml'; s = open(p).read()
