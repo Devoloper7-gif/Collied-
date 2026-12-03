@@ -69,7 +69,13 @@ jobs:
 
           import androidx.core.content.ContextCompat;
 
+          import com.getcapacitor.JSArray;
           import com.getcapacitor.JSObject;
+          import android.media.MediaCodec;
+          import android.media.MediaExtractor;
+          import android.media.MediaFormat;
+          import java.nio.ByteBuffer;
+          import java.nio.ByteOrder;
           import com.getcapacitor.PermissionState;
           import com.getcapacitor.Plugin;
           import com.getcapacitor.PluginCall;
@@ -121,6 +127,65 @@ jobs:
 
               private static File songDir(Context c) { File d = new File(c.getCacheDir(), "songs"); if (!d.exists()) d.mkdirs(); return d; }
               private static String safe(String id) { return id == null ? "x" : id.replaceAll("[^A-Za-z0-9_-]", "_"); }
+
+              /** Real waveform: decodes the copied song and returns n loudness values (0-100). Runs on its own thread. */
+              @PluginMethod
+              public void npWave(PluginCall call) {
+                  final File f = new File(songDir(getContext()), safe(call.getString("id")));
+                  final int n = Math.max(20, Math.min(400, call.getInt("n", 120)));
+                  new Thread(() -> {
+                      MediaExtractor ex = null; MediaCodec mc = null;
+                      try {
+                          if (!f.exists()) { call.reject("no file"); return; }
+                          ex = new MediaExtractor(); ex.setDataSource(f.getAbsolutePath());
+                          int tr = -1; MediaFormat fm = null;
+                          for (int i = 0; i < ex.getTrackCount(); i++) { MediaFormat t = ex.getTrackFormat(i); String mime = t.getString(MediaFormat.KEY_MIME); if (mime != null && mime.startsWith("audio/")) { tr = i; fm = t; break; } }
+                          if (tr < 0) { call.reject("no audio"); return; }
+                          ex.selectTrack(tr);
+                          long dur = fm.containsKey(MediaFormat.KEY_DURATION) ? fm.getLong(MediaFormat.KEY_DURATION) : 0;
+                          if (dur <= 0) { call.reject("no duration"); return; }
+                          mc = MediaCodec.createDecoderByType(fm.getString(MediaFormat.KEY_MIME));
+                          mc.configure(fm, null, null, 0); mc.start();
+                          double[] sum = new double[n]; long[] cnt = new long[n];
+                          MediaCodec.BufferInfo bi = new MediaCodec.BufferInfo();
+                          boolean inDone = false, outDone = false; long t0 = System.currentTimeMillis();
+                          while (!outDone) {
+                              if (System.currentTimeMillis() - t0 > 90000) { call.reject("timeout"); return; }
+                              if (!inDone) {
+                                  int ii = mc.dequeueInputBuffer(10000);
+                                  if (ii >= 0) {
+                                      ByteBuffer ib = mc.getInputBuffer(ii);
+                                      int sz = ex.readSampleData(ib, 0);
+                                      if (sz < 0) { mc.queueInputBuffer(ii, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true; }
+                                      else { mc.queueInputBuffer(ii, 0, sz, ex.getSampleTime(), 0); ex.advance(); }
+                                  }
+                              }
+                              int oi = mc.dequeueOutputBuffer(bi, 10000);
+                              if (oi >= 0) {
+                                  if (bi.size > 0) {
+                                      ByteBuffer ob = mc.getOutputBuffer(oi); ob.position(bi.offset); ob.limit(bi.offset + bi.size);
+                                      java.nio.ShortBuffer sb = ob.order(ByteOrder.nativeOrder()).asShortBuffer();
+                                      int b = (int) Math.min(n - 1, Math.max(0, bi.presentationTimeUs * (long) n / dur));
+                                      int len = sb.remaining(), step = 4; double acc = 0; int c = 0;
+                                      for (int k = 0; k < len; k += step) { double v = sb.get(k) / 32768.0; acc += v * v; c++; }
+                                      sum[b] += acc; cnt[b] += c;
+                                  }
+                                  mc.releaseOutputBuffer(oi, false);
+                                  if ((bi.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outDone = true;
+                              }
+                          }
+                          JSArray arr = new JSArray(); double mx = 1e-9; double[] r = new double[n];
+                          for (int i = 0; i < n; i++) { r[i] = cnt[i] > 0 ? Math.sqrt(sum[i] / cnt[i]) : 0; if (r[i] > mx) mx = r[i]; }
+                          for (int i = 0; i < n; i++) arr.put((int) Math.round(r[i] / mx * 100));
+                          JSObject o = new JSObject(); o.put("w", arr); call.resolve(o);
+                      } catch (Throwable e) {
+                          call.reject("wave: " + e);
+                      } finally {
+                          try { if (mc != null) { mc.stop(); mc.release(); } } catch (Throwable e) {}
+                          try { if (ex != null) ex.release(); } catch (Throwable e) {}
+                      }
+                  }, "collied-wave").start();
+              }
 
               /** Is this song already copied next to the player (same size)? */
               @PluginMethod
