@@ -441,3 +441,18 @@ html.surf-glass .sl2,html.surf-glass .ik{background:var(--gl),rgba(255,255,255,.
 html.surf-soft .sl2,html.surf-soft .ik{background:#0d0d11;border-color:transparent;box-shadow:inset 4px 4px 10px rgba(0,0,0,.9),inset -3px -3px 8px rgba(255,255,255,calc(.04 * var(--so)))}
 html.surf-flat .sl2,html.surf-flat .ik{background:#15151a;border-color:transparent;box-shadow:none}
 html.surf-soft .sl2 i{box-shadow:0 0 14px var(--ac)}
+
+/* ================= v2.7 mini player: normal-size bar that grows upward ================= */
+#mini{left:10px;right:10px;width:auto;margin-left:0;height:62px;border-radius:22px!important;transition:height .5s cubic-bezier(.22,1,.36,1),border-radius .5s cubic-bezier(.22,1,.36,1),transform .34s cubic-bezier(.22,1,.36,1),opacity .25s}
+#mini.open{width:auto;margin-left:0;height:152px;border-radius:28px!important}
+.m-grab{position:absolute;left:50%;top:5px;width:34px;height:4px;margin-left:-17px;border-radius:2px;background:rgba(255,255,255,.28);opacity:.45;transition:opacity .3s,width .4s cubic-bezier(.22,1,.36,1);pointer-events:none}
+#mini.open .m-grab{opacity:1;width:44px}
+#mini .m-head,#mini.open .m-head{height:62px;padding:2px 10px 0 8px}
+#m-art,#mini.open #m-art{width:46px;height:46px;border-radius:14px!important}
+#mini .m-t span,#mini.open .m-t span{display:block}
+#mini .m-t b,#mini.open .m-t b{font-size:15px}
+#mini #m-play{flex-shrink:0;width:44px;height:44px;border-radius:50%}
+#mini .m-ex{padding:0 16px;transform:translateY(10px)}
+#mini.open .m-ex{transform:none}
+#m-wave{height:48px}
+@media (prefers-reduced-motion:reduce){#mini{transition:none}}

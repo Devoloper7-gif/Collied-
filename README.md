@@ -4,6 +4,12 @@ A personal offline music player for Android. Pure black, made for OLED. It plays
 
 Collied is built for one person's daily use. It is not a commercial product.
 
+## Screenshots
+
+| Player | Mini bar | Speed and pitch |
+| --- | --- | --- |
+| ![Player](screenshots/screen-player.jpg) | ![Mini bar](screenshots/ui-mini.jpg) | ![Speed and pitch](screenshots/ui-speed.jpg) |
+
 ## What it does
 
 **Library**
@@ -12,7 +18,7 @@ Collied is built for one person's daily use. It is not a commercial product.
 - Reads title, artist, album, cover and embedded lyrics from ID3v2, FLAC and MP4 tags.
 
 **Player**
-- Island mini player: a small capsule above the tabs. Tap it to open a card with a live wave, seek by touch and play or pause. Swipe the capsule left for the next song and right for the previous one. Tap the cover or title to open the full player; swipe it up for the same. The full player slides down to close.
+- Island mini player: a wide bar above the tabs. Tap it and it grows upward into a card with the wave, seek by touch and play or pause. Drag down on it (or tap an empty spot) to close it; swipe up on the open card for the big player. Swipe left for the next song and right for the previous one.
 - Cover gestures: tap shows the lyrics (tap again for the cover), double tap plays or pauses, swipe left or right for next or previous. The heart next to the title likes the song.
 - Bottom row: Speed, Lyrics, System, More. Queue is the button at the top right. Sleep timer, Like and Song info are inside More.
 - Lyrics button shows the lyrics over the cover. Tap a lyric line to open the full black lyrics page; back returns to the player.
@@ -22,7 +28,8 @@ Collied is built for one person's daily use. It is not a commercial product.
 - Loop a part of a song (A-B), and a start point per song to skip intros.
 - Soft fade on play, pause and song change.
 - Optional lyrics glow: the lyrics pulse with the music. Switch it on or off in Settings.
-- The mini player wave is drawn from the song's real loudness as it plays (a bar moves forward and leaves the wave behind it). It is remembered per song, so the next play shows the whole wave. It needs the microphone permission in the APK (nothing is recorded).
+- The mini player wave is the song's real loudness: the app decodes the file once (Android only), keeps the result per song, and shows the whole wave with the played part lit. If decoding fails it falls back to recording the wave while the song plays.
+- The volume slider in System follows the phone's volume buttons.
 - Song info (in More): plays, time listened, last 7 days, first and last play, your speed, start point and A-B loop, file format, size and estimated bitrate.
 
 **Covers and lyrics**

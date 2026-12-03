@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v2.6';
+const VERSION = 'v2.7';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -418,7 +418,11 @@ async function playIndex(i, seek, back){
   paintNow(); setSession(t); markCur(); loadLyrics(false);
   plan = []; syncNativeQueue();
 }
-function playList(list, i){ queue = list.slice(); playIndex(i); }
+function playList(list, i){   // v2.7: remember the song that was playing BEFORE the queue is replaced (it used to push a wrong song, so Previous jumped to a random one)
+  const cur = queue[qi]; queue = list.slice(); const nx = queue[i];
+  if (cur && !(nx && nx.id === cur.id)) pushHist(cur);
+  qi = -1; playIndex(i);
+}
 // upcoming songs: decided here, handed to the native player, so Android can move on by itself when the page sleeps
 let plan = [], hist = [];
 const pushHist = t => { if (t && hist[hist.length - 1] !== t.id){ hist.push(t.id); if (hist.length > 60) hist.shift(); } };
@@ -1188,7 +1192,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
     navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});
     if (window.caches) caches.keys().then(ks => ks.forEach(k => caches.delete(k))).catch(() => {});
   } else if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.__collied = { audio, next, get tracks(){ return tracks; }, compute, get local(){ return local; }, get pls(){ return pls; }, get favs(){ return favs; }, get lyr(){ return lyr; }, parseLrc, playList, onlineCover, playNext, addQueue };
+  window.__collied = { audio, next, get tracks(){ return tracks; }, compute, get local(){ return local; }, get pls(){ return pls; }, get favs(){ return favs; }, get lyr(){ return lyr; }, parseLrc, playList, onlineCover, playNext, addQueue, prev, get hist(){ return hist; }, get qi(){ return qi; }, get queue(){ return queue; }, setMode(s, r){ shuffle = s; repeat = r; plan = []; syncNativeQueue(); } };
 })();
 
 
@@ -1284,7 +1288,6 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   // ---- drag the mini bar up = grow into the full player ----
   let mg = null;
   mini.addEventListener('pointerdown', e => { mg = { x: e.clientX, y: e.clientY, done: false }; try { mini.setPointerCapture(e.pointerId); } catch (x) {} });
-  mini.addEventListener('pointermove', e => { if (!mg || mg.done) return; const dy = e.clientY - mg.y, dx = e.clientX - mg.x; if (dy < -22 && Math.abs(dy) > Math.abs(dx)){ mg.done = true; mini._swiped = true; openFull(); setTimeout(() => { mini._swiped = false; }, 400); } });
   mini.addEventListener('pointerup', () => { mg = null; }); mini.addEventListener('pointercancel', () => { mg = null; });
   mini.addEventListener('click', e => { if (mini._swiped){ e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   mini.style.touchAction = 'none'; full.style.touchAction = 'none'; stage.style.touchAction = 'none'; lyrEl.style.touchAction = 'pan-y';
@@ -1505,7 +1508,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   function slider(box, cls, label, icon, get, set, max, fmtv){
     const el = document.createElement('div'); el.className = 'sl2 ' + cls; el.innerHTML = '<i></i><span>' + IC(icon) + label + '</span><b></b>'; box.appendChild(el);
     const paint = () => { const M = typeof max === 'function' ? max() : max, p = get() / M; el.querySelector('i').style.width = (p * 100) + '%'; el.querySelector('b').textContent = fmtv(get()); };
-    let on = false; const mv = e => { const r = el.getBoundingClientRect(); const v = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (typeof max === 'function' ? max() : max)); if (v !== get()){ set(v); paint(); } };
+    let on = false; el._drag = () => on; const mv = e => { const r = el.getBoundingClientRect(); const v = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (typeof max === 'function' ? max() : max)); if (v !== get()){ set(v); paint(); } };
     el.addEventListener('pointerdown', e => { on = true; try { el.setPointerCapture(e.pointerId); } catch (x) {} mv(e); e.stopPropagation(); });
     el.addEventListener('pointermove', e => { if (on) mv(e); }); el.addEventListener('pointerup', () => { on = false; }); el.addEventListener('pointercancel', () => { on = false; });
     paint(); el.repaint = paint; return el;
@@ -1529,6 +1532,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
     if (!NPM){ vs.classList.add('off'); return; }
     opt(box, 'Switch output device', async () => { const r = await NPM.openOutput().catch(() => null); if (!r || !r.ok) toast('Could not open the output panel'); }, true, { icon: 'speaker' });
     poll().then(() => vs.repaint());
+    const iv = setInterval(async () => { if (!document.body.contains(vs)){ clearInterval(iv); return; } if (vs._drag()) return; await poll(); vs.repaint(); }, 400);   // follows the phone's volume buttons
   });
 })();
 
@@ -1591,7 +1595,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // ================= v2.6 island mini player (wave follows the music) + big player extras =================
 (function(){
   const mini = $('#mini'), cv = $('#m-wave'), cx = cv.getContext('2d'), N = 120, D = 'collied_';
-  let open = false, idle = 0, wv = new Array(N).fill(0), wid = null, dirty = 0, seeking = false, ml = 0, saveT = 0;
+  let open = false, idle = 0, wv = new Array(N).fill(0), rw = null, wid = null, dirty = 0, seeking = false, ml = 0, saveT = 0;
   const pr = () => queue[qi];
   const want = () => { window.__waveOn = !mini.hidden && !document.body.classList.contains('fullopen') && !audio.paused && !document.hidden; if (window.__glow) window.__glow.kick(); };
   const setOpen = o => { open = o; mini.classList.toggle('open', o); clearTimeout(idle); if (o) idle = setTimeout(() => setOpen(false), 8000); draw(); };
@@ -1599,16 +1603,43 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   async function loadWave(){
     const t = pr(); const id = t ? t.id : null; if (id === wid) return;
     if (wid && dirty > 20){ const k = 'wv:' + wid, a = wv.map(v => Math.round(v * 100)); kvSet(k, a).catch(() => {}); }
-    wid = id; dirty = 0; wv = new Array(N).fill(0);
+    wid = id; dirty = 0; wv = new Array(N).fill(0); rw = null;
     if (id){ try { const a = await kvGet('wv:' + id); if (wid === id && Array.isArray(a) && a.length === N) wv = a.map(v => v / 100); } catch (e) {} }
     draw();
+    if (id) realWave(id);
+  }
+  const bad = {};   // songs whose decode failed: do not retry every time
+  async function realWave(id){   // true amplitude wave: decoded from the file itself (native only), saved once per song
+    try {
+      let a = await kvGet('wr:' + id);
+      if (!(Array.isArray(a) && a.length === N)){
+        if (!NPM || bad[id]) return;
+        const f = await trGet(id); if (!f) return;
+        await audio.ensure(id, f.blob);
+        const r = await NPM.npWave({ id, n: N }); a = r && r.w;
+        if (!(Array.isArray(a) && a.length === N)) throw new Error('bad wave');
+        kvSet('wr:' + id, a).catch(() => {});
+      }
+      if (wid === id){ rw = a.map(v => v / 100); draw(); }
+    } catch (e) { bad[id] = 1; }
   }
   function draw(){
     if (!open){ return; }
     const w = cv.clientWidth, h = cv.clientHeight; if (!w) return; const r = window.devicePixelRatio || 1;
     if (cv.width !== Math.round(w * r)){ cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
     cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, w, h);
-    const p = pos(), idx = Math.min(N - 1, Math.floor(p * N)), st = w / N, bw = Math.max(1.5, st * 0.58); let mx = 0.25; for (let i = 0; i <= idx; i++) mx = Math.max(mx, wv[i]);
+    const p = pos(), idx = Math.min(N - 1, Math.floor(p * N)), st = w / N, bw = Math.max(1.5, st * 0.58);
+    if (rw){   // real wave: whole song visible, played part bright, rest dim; contrast stretched so quiet songs are not flat
+      const so = rw.slice().sort((x, y) => x - y), lo = so[Math.floor(N * 0.12)], hi = Math.max(lo + 0.08, so[Math.floor(N * 0.96)]);
+      const ac2 = getComputedStyle(document.documentElement).getPropertyValue('--ac').trim() || '#c8ff3d';
+      for (let i = 0; i < N; i++){
+        const x = i * st + (st - bw) / 2, q = Math.min(1, Math.max(0, (rw[i] - lo) / (hi - lo))), bh = Math.max(3, (0.12 + 0.88 * q) * (h - 6));
+        cx.fillStyle = i <= idx ? ac2 : '#4a4a55'; cx.globalAlpha = i === idx ? 1 : i < idx ? 0.92 : 0.8; cx.fillRect(x, (h - bh) / 2, bw, bh);
+      }
+      cx.globalAlpha = 1; const px2 = Math.min(w - 2, p * w); cx.fillStyle = '#fff'; cx.shadowColor = ac2; cx.shadowBlur = 8; cx.fillRect(px2 - 1.5, 2, 3, h - 4); cx.shadowBlur = 0;
+      const d2 = audio.duration || 0; $('#m-cur').textContent = fmt(audio.currentTime); $('#m-left').textContent = '-' + fmt(Math.max(0, d2 - audio.currentTime)); return;
+    }
+    let mx = 0.25; for (let i = 0; i <= idx; i++) mx = Math.max(mx, wv[i]);
     const ac = getComputedStyle(document.documentElement).getPropertyValue('--ac').trim() || '#c8ff3d';
     for (let i = 0; i < N; i++){
       const x = i * st + (st - bw) / 2;
@@ -1642,24 +1673,32 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
     if (hit.closest('.m-head')){ clearTimeout(idle); setOpen(false); openFull(); return; }
     setOpen(false);
   };
-  // swipe the pill: left = next song, right = previous song (no buttons needed)
-  let sw = null;
-  mini.addEventListener('pointerdown', e => { if (e.target.closest('#m-wave,#m-play')) { sw = null; return; } sw = { x: e.clientX, y: e.clientY, dx: 0, on: false }; });
+  // gestures on the bar: left = next song, right = previous song, up = open / big player, down = close
+  let sw = null; const sh = 'transform .34s cubic-bezier(.22,1,.36,1), opacity .25s';
+  mini.addEventListener('pointerdown', e => { if (e.target.closest('#m-wave,#m-play')) { sw = null; return; } sw = { x: e.clientX, y: e.clientY, dx: 0, dy: 0, m: null }; });
   mini.addEventListener('pointermove', e => {
     if (!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
-    if (!sw.on){ if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.4){ sw.on = true; mini._swiped = true; } else return; }
-    sw.dx = dx; mini.style.transition = 'none'; mini.style.transform = 'translateX(' + (dx * 0.45) + 'px)'; mini.style.opacity = String(Math.max(0.35, 1 - Math.abs(dx) / 400));
+    if (!sw.m){ if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.4) sw.m = 'h'; else if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx) * 1.2) sw.m = 'v'; else return; mini._swiped = true; clearTimeout(idle); }
+    mini.style.transition = 'none'; sw.dx = dx; sw.dy = dy;
+    if (sw.m === 'h'){ mini.style.transform = 'translateX(' + (dx * 0.45) + 'px)'; mini.style.opacity = String(Math.max(0.35, 1 - Math.abs(dx) / 400)); }
+    else { const lim = open ? (dy > 0 ? dy : dy * 0.3) : (dy < 0 ? dy * 0.5 : dy * 0.15); mini.style.transform = 'translateY(' + lim * 0.6 + 'px)'; }
   });
   const swEnd = () => {
-    if (!sw) return; const s = sw; sw = null; if (!s.on) return;
-    mini.style.transition = ''; setTimeout(() => { mini._swiped = false; }, 60);
+    if (!sw) return; const s = sw; sw = null; if (!s.m) return;
+    setTimeout(() => { mini._swiped = false; }, 80); mini.style.transition = sh;
+    if (s.m === 'v'){
+      mini.style.transform = '';
+      if (s.dy < -38){ if (open){ setOpen(false); openFull(); } else setOpen(true); }
+      else if (s.dy > 38 && open) setOpen(false);
+      else if (open) idle = setTimeout(() => setOpen(false), 8000);
+      setTimeout(() => { mini.style.transition = ''; }, 360); return;
+    }
     if (Math.abs(s.dx) > 55){
       const dir = s.dx < 0 ? 1 : -1; mini.style.transition = 'transform .16s ease-in, opacity .16s'; mini.style.transform = 'translateX(' + (-dir * 70) + 'px)'; mini.style.opacity = '0';
-      setTimeout(() => { if (dir > 0) next(false); else prev(); mini.style.transition = 'none'; mini.style.transform = 'translateX(' + (dir * 70) + 'px)'; void mini.offsetWidth; mini.style.transition = 'transform .32s cubic-bezier(.22,1,.36,1), opacity .25s'; mini.style.transform = ''; mini.style.opacity = ''; setTimeout(() => { mini.style.transition = ''; }, 340); }, 160);
-    } else { mini.style.transition = 'transform .3s cubic-bezier(.22,1,.36,1), opacity .2s'; mini.style.transform = ''; mini.style.opacity = ''; setTimeout(() => { mini.style.transition = ''; }, 320); }
+      setTimeout(() => { if (dir > 0) next(false); else prev(); mini.style.transition = 'none'; mini.style.transform = 'translateX(' + (dir * 70) + 'px)'; void mini.offsetWidth; mini.style.transition = sh; mini.style.transform = ''; mini.style.opacity = ''; setTimeout(() => { mini.style.transition = ''; }, 340); }, 160);
+    } else { mini.style.transform = ''; mini.style.opacity = ''; setTimeout(() => { mini.style.transition = ''; }, 340); }
   };
   mini.addEventListener('pointerup', swEnd); mini.addEventListener('pointercancel', swEnd);
-  $('#m-play').addEventListener('click', () => setOpen(true));
   // wave: tap or drag to seek (the playhead bar follows your finger)
   const sk = e => { const r = cv.getBoundingClientRect(); const d = audio.duration; if (!(d > 0)) return; audio.currentTime = Math.min(d - 0.05, Math.max(0, (e.clientX - r.left) / r.width * d)); draw(); };
   cv.addEventListener('pointerdown', e => { seeking = true; try { cv.setPointerCapture(e.pointerId); } catch (x) {} sk(e); clearTimeout(idle); e.stopPropagation(); });
