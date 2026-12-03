@@ -3,14 +3,12 @@
 A personal offline music player for Android. Pure black, made for OLED. It plays the songs on your phone, keeps its own listening stats, and can merge those stats with a Rhythm backup.
 
 Collied is built for one person's daily use. It is not a commercial product.
-<p align="center">
-  <img src="screen-library.jpg" width="31%" alt="Library" />
-  &nbsp;
-  <img src="screen-player.jpg" width="31%" alt="Player" />
-  &nbsp;
-  <img src="screen-stats.jpg" width="31%" alt="Stats" />
-</p>
 
+## Screenshots
+
+| Player | Mini bar | Speed and pitch |
+| --- | --- | --- |
+| ![Player](screenshots/screen-player.jpg) | ![Mini bar](screenshots/ui-mini.jpg) | ![Speed and pitch](screenshots/ui-speed.jpg) |
 
 ## What it does
 
@@ -20,15 +18,18 @@ Collied is built for one person's daily use. It is not a commercial product.
 - Reads title, artist, album, cover and embedded lyrics from ID3v2, FLAC and MP4 tags.
 
 **Player**
-- Mini bar and full player. Swipe the full player down to shrink it, swipe the mini bar up to open it.
-- Cover gestures: double tap plays or pauses, swipe left or right for next or previous. A single tap on the cover does nothing.
-- Bottom row: Speed, Lyrics, Device, More. Queue, Sleep timer and Like are inside More.
+- Island mini player: a small capsule above the tabs. Tap it to open a card with a live wave, seek by touch and play or pause. Swipe the capsule left for the next song and right for the previous one. Tap the cover or title to open the full player; swipe it up for the same. The full player slides down to close.
+- Cover gestures: tap shows the lyrics (tap again for the cover), double tap plays or pauses, swipe left or right for next or previous. The heart next to the title likes the song.
+- Bottom row: Speed, Lyrics, System, More. Queue is the button at the top right. Sleep timer, Like and Song info are inside More.
 - Lyrics button shows the lyrics over the cover. Tap a lyric line to open the full black lyrics page; back returns to the player.
-- Device shows the connected Bluetooth or wired output (or System Audio) with a volume slider, a button to switch output. System sound effects (Dolby, equalizer) are left to the phone and apply to Collied like any other music app.
+- System opens the phone volume (tick "Use phone volume") and, far below it, one Bass bar. Bass is a bass boost only (APK). It uses the phone's own bass effect, which not every phone supports; at 0% Collied leaves the phone's sound untouched. No equalizer, no other effects, so Dolby and system effects work as the phone sets them.
+- Under Bass there are two buttons, Echo and Reverb (Off, Low, Mid, High). They are made inside Collied (APK only), not by the phone, and your choice is remembered.
 - Shuffle, repeat (off, all, one), speed and pitch, sleep timer.
 - Loop a part of a song (A-B), and a start point per song to skip intros.
 - Soft fade on play, pause and song change.
 - Optional lyrics glow: the lyrics pulse with the music. Switch it on or off in Settings.
+- The mini player wave is drawn from the song's real loudness as it plays (a bar moves forward and leaves the wave behind it). It is remembered per song, so the next play shows the whole wave. It needs the microphone permission in the APK (nothing is recorded).
+- Song info (in More): plays, time listened, last 7 days, first and last play, your speed, start point and A-B loop, file format, size and estimated bitrate.
 
 **Covers and lyrics**
 - Looks on the phone first: the tag inside the file, the same album, saved lyrics and `.lrc` files next to the song.

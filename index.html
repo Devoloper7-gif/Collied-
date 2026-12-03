@@ -32,7 +32,7 @@ r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
 <symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 8h8"/><path d="M8 12h5"/></symbol>
 <symbol id="i-queue" viewBox="0 0 24 24"><path d="M21 15V6"/><path d="M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M12 12H3"/><path d="M16 6H3"/><path d="M12 18H3"/></symbol>
 <symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
-<symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.01"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
 <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
 <symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
@@ -94,18 +94,18 @@ r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
   </section>
 </main>
 
-<div id="mini" hidden><div class="m-art art" id="m-art"></div><div class="m-t"><b id="m-title"></b><span id="m-artist"></span></div><button id="m-play" aria-label="Play or pause"><svg class="i"><use href="#i-play"/></svg></button><button id="m-next" aria-label="Next"><svg class="i"><use href="#i-next"/></svg></button><div id="m-bar"><i id="m-fill"></i></div></div>
+<div id="mini" hidden><div class="m-head"><div class="m-art art" id="m-art"></div><div class="m-t"><b id="m-title"></b><span id="m-artist"></span></div><div class="m-eq" aria-hidden="true"><i></i><i></i><i></i></div></div><div class="m-ex"><canvas id="m-wave" aria-label="Song wave, tap to seek"></canvas><div class="m-tm"><span id="m-cur">0:00</span><span id="m-left">-0:00</span></div><div class="m-cr"><button id="m-play" aria-label="Play or pause"><svg class="i"><use href="#i-play"/></svg></button></div></div><div id="m-bar"><i id="m-fill"></i></div></div>
 
 <div id="full" hidden>
-  <div class="f-top"><button id="f-close" aria-label="Close"><svg class="i"><use href="#i-down"/></svg></button><button id="f-sleep" class="chip" aria-label="Sleep timer" hidden></button></div>
+  <div class="f-top"><button id="f-close" aria-label="Close"><svg class="i"><use href="#i-down"/></svg></button><button id="f-sleep" class="chip" aria-label="Sleep timer" hidden></button><button id="f-qtop" aria-label="Up next"><svg class="i"><use href="#i-queue"/></svg></button></div>
   <div class="f-stage"><div class="f-art art" id="f-art"></div><div id="lyr" hidden></div></div>
-  <div class="f-t"><b id="f-title"></b><span id="f-artist"></span></div>
+  <div class="f-t"><div class="f-tt"><b id="f-title"></b><span id="f-artist"></span></div><button id="f-heart" aria-label="Like"><svg class="i"><use href="#i-heart"/></svg></button></div>
   <input id="f-seek" type="range" min="0" max="1000" value="0"><div class="f-times"><span id="f-cur">0:00</span><span id="f-dur">0:00</span></div>
   <div class="f-ctl"><button id="f-shuf" aria-label="Shuffle"><svg class="i"><use href="#i-shuffle"/></svg></button><button id="f-prev" aria-label="Previous"><svg class="i"><use href="#i-prev"/></svg></button><button id="f-play" class="big" aria-label="Play or pause"><svg class="i"><use href="#i-play"/></svg></button><button id="f-next" aria-label="Next"><svg class="i"><use href="#i-next"/></svg></button><button id="f-rep" aria-label="Repeat"><svg class="i"><use href="#i-repeat"/></svg></button></div>
   <div class="f-ext">
     <button id="f-tune" aria-label="Speed and pitch"><svg class="i"><use href="#i-gauge"/></svg><span>Speed</span></button>
     <button id="f-lyr" aria-label="Lyrics"><svg class="i"><use href="#i-lyrics"/></svg><span>Lyrics</span></button>
-    <button id="f-dev" aria-label="Output device and volume"><svg class="i"><use href="#i-speaker"/></svg><span id="f-devn">System Audio</span></button>
+    <button id="f-dev" aria-label="System volume and bass"><svg class="i"><use href="#i-speaker"/></svg><span id="f-devn">System</span></button>
     <button id="f-more" aria-label="More"><svg class="i"><use href="#i-more"/></svg><span>More</span></button>
     <div hidden><button id="f-q"></button><button id="f-sleepbtn"></button><button id="f-fav"></button></div>
   </div>
