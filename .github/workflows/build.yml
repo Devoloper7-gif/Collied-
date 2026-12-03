@@ -256,6 +256,20 @@ jobs:
                   call.resolve(o);
               }
 
+              @PluginMethod
+              public void setBass(PluginCall call) {
+                  Integer v = call.getInt("v");
+                  NativePlayer.get(getContext()).setBass(v == null ? 0 : v * 10);
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void setFx(PluginCall call) {
+                  Integer e = call.getInt("e"), r = call.getInt("r");
+                  NativePlayer.get(getContext()).setFx((e == null ? 0 : e) / 100f, (r == null ? 0 : r) / 100f);
+                  call.resolve();
+              }
+
               /** Plays that finished natively since the page last looked (then cleared) */
               @PluginMethod
               public void npDrain(PluginCall call) {
@@ -782,12 +796,20 @@ jobs:
           import android.content.Context;
           import android.content.pm.PackageManager;
           import android.content.Intent;
+          import android.media.audiofx.BassBoost;
           import android.media.audiofx.Visualizer;
           import android.net.Uri;
           import android.os.Handler;
           import android.os.Looper;
 
           import androidx.core.content.ContextCompat;
+          import androidx.media3.common.audio.AudioProcessor;
+          import androidx.media3.common.audio.BaseAudioProcessor;
+          import androidx.media3.common.util.UnstableApi;
+          import androidx.media3.exoplayer.DefaultRenderersFactory;
+          import androidx.media3.exoplayer.audio.AudioSink;
+          import androidx.media3.exoplayer.audio.DefaultAudioSink;
+          import java.nio.ByteBuffer;
           import androidx.media3.common.AudioAttributes;
           import androidx.media3.common.C;
           import androidx.media3.common.MediaItem;
@@ -803,6 +825,7 @@ jobs:
 
           /** The real audio player (ExoPlayer). It lives in the app process next to the foreground service, so music does not depend on the web page staying awake. */
           @androidx.annotation.OptIn(markerClass = UnstableApi.class)
+          @androidx.annotation.OptIn(markerClass = UnstableApi.class)
           final class NativePlayer {
               private static NativePlayer inst;
               static NativePlayer get(Context c) { if (inst == null) inst = new NativePlayer(c.getApplicationContext()); return inst; }
@@ -813,6 +836,8 @@ jobs:
               private final Handler h = new Handler(Looper.getMainLooper());
               private ExoPlayer p;
               private Visualizer viz;
+              private BassBoost bb;
+              private int bassStr = 0;
               private boolean levelsOn = false, ticking = false;
               String id = "";
               boolean pwr = false;
@@ -917,9 +942,63 @@ jobs:
                   MediaControlPlugin.emitNp(o);
               }
 
+              /** Echo and reverb made by Collied itself (not a system effect), so the phone's own Dolby/equalizer is never touched. */
+              static final class Fx extends BaseAudioProcessor {
+                  volatile float echo = 0f, rev = 0f;
+                  private int ch = 2;
+                  private float[][] eb; private int[] ep;
+                  private float[][][] cb; private int[][] cp;
+                  private float[][][] ab; private int[][] ap;
+
+                  @Override protected AudioFormat onConfigure(AudioFormat f) throws UnhandledAudioFormatException {
+                      if (f.encoding != C.ENCODING_PCM_16BIT) throw new UnhandledAudioFormatException(f);
+                      ch = Math.max(1, f.channelCount); alloc(f.sampleRate); return f;
+                  }
+                  @Override protected void onFlush() { if (eb != null) alloc(rateKeep); }
+                  private int rateKeep = 44100;
+                  private void alloc(int rate) {
+                      rateKeep = rate;
+                      eb = new float[ch][Math.max(1, (int) (rate * 0.32))]; ep = new int[ch];
+                      double[] cm = {29.7, 37.1, 41.1, 43.7}, am = {5.0, 1.7};
+                      cb = new float[ch][4][]; cp = new int[ch][4]; ab = new float[ch][2][]; ap = new int[ch][2];
+                      for (int c = 0; c < ch; c++) {
+                          for (int k = 0; k < 4; k++) cb[c][k] = new float[Math.max(1, (int) (rate * cm[k] / 1000.0))];
+                          for (int k = 0; k < 2; k++) ab[c][k] = new float[Math.max(1, (int) (rate * am[k] / 1000.0))];
+                      }
+                  }
+                  @Override public void queueInput(ByteBuffer in) {
+                      int n = in.remaining(); if (n == 0) return;
+                      ByteBuffer out = replaceOutputBuffer(n);
+                      float e = echo, r = rev;
+                      if (e < 0.01f && r < 0.01f) { out.put(in); out.flip(); return; }
+                      int c = 0;
+                      while (in.remaining() >= 2) {
+                          float x = in.getShort() / 32768f, y = x;
+                          if (e > 0.01f) { float[] b = eb[c]; int p = ep[c]; float d = b[p]; b[p] = x + d * 0.38f; ep[c] = (p + 1) % b.length; y += d * e * 0.6f; }
+                          if (r > 0.01f) {
+                              float sum = 0f;
+                              for (int k = 0; k < 4; k++) { float[] b = cb[c][k]; int p = cp[c][k]; float d = b[p]; b[p] = x + d * 0.76f; cp[c][k] = (p + 1) % b.length; sum += d; }
+                              float a = sum * 0.25f;
+                              for (int k = 0; k < 2; k++) { float[] b = ab[c][k]; int p = ap[c][k]; float d = b[p]; float o = -a + d; b[p] = a + d * 0.5f; ap[c][k] = (p + 1) % b.length; a = o; }
+                              y += a * r * 0.9f;
+                          }
+                          if (y > 1f) y = 1f; else if (y < -1f) y = -1f;
+                          out.putShort((short) (y * 32767f));
+                          c = (c + 1) % ch;
+                      }
+                      out.flip();
+                  }
+              }
+              private final Fx fx = new Fx();
+              void setFx(float echo, float rev) { fx.echo = Math.max(0f, Math.min(1f, echo)); fx.rev = Math.max(0f, Math.min(1f, rev)); }
+
               private ExoPlayer player() {
                   if (p != null) return p;
-                  ExoPlayer x = new ExoPlayer.Builder(ctx).build();
+                  ExoPlayer x = new ExoPlayer.Builder(ctx, new DefaultRenderersFactory(ctx) {
+                      @Override protected AudioSink buildAudioSink(Context c, boolean enableFloat, boolean enableParams) {
+                          return new DefaultAudioSink.Builder(c).setEnableFloatOutput(enableFloat).setEnableAudioTrackPlaybackParams(enableParams).setAudioProcessors(new AudioProcessor[] { fx }).build();
+                      }
+                  }).build();
                   x.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true);
                   x.setHandleAudioBecomingNoisy(true);
                   x.setWakeMode(C.WAKE_MODE_LOCAL);
@@ -927,6 +1006,7 @@ jobs:
                       @Override public void onPlaybackStateChanged(int s) {
                           if (s == Player.STATE_READY) {
                               JSObject o = new JSObject(); o.put("ev", "ready"); o.put("dur", (double) dur());
+                              if (bassStr > 0) applyBass();
                               MediaService.durMs = dur();
                               MediaControlPlugin.emitNp(o);
                               pushState();
@@ -1004,6 +1084,20 @@ jobs:
               void seek(final long ms) { run(new Runnable() { @Override public void run() { if (p != null) { p.seekTo(Math.max(0, ms)); MediaService.posMs = Math.max(0, ms); } } }); }
 
               void rate(final float speed, final float pitch) { run(new Runnable() { @Override public void run() { if (p != null) p.setPlaybackParameters(new PlaybackParameters(speed, pitch)); } }); }
+
+              /** Bass bar (0..1000). 0 releases the effect completely so the phone's own sound is left alone. */
+              void setBass(final int s) { bassStr = Math.max(0, Math.min(1000, s)); run(new Runnable() { @Override public void run() { applyBass(); } }); }
+
+              private void applyBass() {
+                  try {
+                      if (bassStr <= 0) { if (bb != null) { try { bb.setEnabled(false); bb.release(); } catch (Exception ignored) { } bb = null; } return; }
+                      if (p == null) return;
+                      if (bb != null) { try { bb.release(); } catch (Exception ignored) { } bb = null; }
+                      BassBoost x = new BassBoost(0, p.getAudioSessionId());
+                      if (!x.getStrengthSupported()) { x.release(); lastErr = "bass: not supported"; return; }
+                      x.setStrength((short) bassStr); x.setEnabled(true); bb = x;
+                  } catch (Exception e) { bb = null; lastErr = "bass: " + e; }
+              }
 
               void volume(final float v) { run(new Runnable() { @Override public void run() { if (p != null) p.setVolume(Math.max(0f, Math.min(1f, v))); } }); }
 
