@@ -456,3 +456,24 @@ html.surf-soft .sl2 i{box-shadow:0 0 14px var(--ac)}
 #mini.open .m-ex{transform:none}
 #m-wave{height:48px}
 @media (prefers-reduced-motion:reduce){#mini{transition:none}}
+
+/* ===== v2.8 ===== */
+#f-seek{display:none!important}
+#f-wave{display:block;width:calc(100% - 48px);height:54px;margin:12px 24px 0;touch-action:none;cursor:pointer;position:relative;z-index:4}
+.f-times{padding:0 24px;position:relative;z-index:4}
+/* library: cards (glass look without blur = light on the phone) */
+#list .row{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:8px 12px 8px 8px;margin-bottom:8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+#list .row .art{width:52px;height:52px;border-radius:10px;flex:none}
+#list.avrow .row .art{border-radius:50%}
+#list .row.cur,#list .row:active{background:rgba(200,255,61,.08);border-color:rgba(200,255,61,.35)}
+#list.agrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px}
+.alb{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:8px 8px 10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14);min-width:0;animation:rin .45s var(--ease) both;animation-delay:calc(var(--i,0) * 28ms);transition:transform .18s var(--spring)}
+.alb:active{transform:scale(.97)}
+.alb .art{width:100%!important;height:auto!important;aspect-ratio:1;border-radius:12px!important;margin-bottom:8px;font-size:42px;box-shadow:0 8px 18px rgba(0,0,0,.6)}
+.alb b,.alb span{display:block;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alb b{font-size:14.5px;font-weight:600}.alb span{font-size:12.5px;color:var(--mu);margin-top:2px}
+html.surf-soft #list .row,html.surf-soft .alb{background:var(--sb);border:0;box-shadow:3px 3px 8px rgba(0,0,0,.9),-2px -2px 6px rgba(255,255,255,calc(.035 * var(--so)))}
+html.surf-soft #list .row.cur,html.surf-soft #list .row:active,html.surf-soft .alb:active{background:var(--sb);border:0;box-shadow:inset 3px 3px 8px rgba(0,0,0,.95),inset -2px -2px 6px rgba(255,255,255,calc(.035 * var(--so)))}
+html.surf-flat #list .row,html.surf-flat .alb{background:transparent;border:0;border-bottom:1px solid #151518;border-radius:0;box-shadow:none}
+html.surf-flat .alb{border:0;padding:0 0 8px}
+html.surf-flat #list .row.cur,html.surf-flat #list .row:active{background:#101410;border-color:#151518}

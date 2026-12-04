@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v2.7';
+const VERSION = 'v2.8';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -877,6 +877,7 @@ $('#lrcfiles').addEventListener('change', async e => {
 });
 
 // ================= library UI =================
+let rowTap = { id: null, t: 0 };
 function rowEl(t, list, i){
   const r = document.createElement('div'); r.className = 'row'; r.dataset.id = t.id; r.style.setProperty('--i', Math.min(i, 14));
   r.innerHTML = '<div class="art"></div><div class="rt"><b></b><span></span></div><div class="rc"></div><button class="more" aria-label="Options">' + IC('more') + '</button>';
@@ -884,7 +885,12 @@ function rowEl(t, list, i){
   const S = counts(); const c = S[t.sid] || 0;
   $('.rc', r).innerHTML = (isFav(t) ? '<span class="heart">' + IC('heart') + '</span> ' : '') + fmt(t.dur) + (c ? '<br>' + c + 'x' : '');
   r.insertAdjacentHTML('beforeend', '<div class="eq"><i></i><i></i><i></i></div>');
-  r.onclick = e => { if (e.target.closest('.more')) return; playList(list, i); };
+  r.onclick = e => {
+    if (e.target.closest('.more')) return;
+    const now = Date.now();
+    if (rowTap.id === t.id && now - rowTap.t < 380){ rowTap = { id: null, t: 0 }; const c = queue[qi]; if (!c || c.id !== t.id) playList(list, i); openFull(); return; }   // double tap: open the big player (no restart)
+    rowTap = { id: t.id, t: now }; playList(list, i);
+  };
   $('.more', r).onclick = e => { e.stopPropagation(); songMenu(t); };
   return r;
 }
@@ -906,9 +912,10 @@ function setSub(sub, title){ $('#back').hidden = !sub; $('#title').textContent =
 function renderList(){
   const el = $('#list'), q = norm($('#q').value), sa = $('#subact'), emp = $('#empty');
   sa.hidden = true; sa.innerHTML = ''; emp.hidden = true; el.innerHTML = '';
-  $('#libbar').hidden = !(view.k === 'songs' || view.k === 'favs' || view.k === 'artist' || view.k === 'pl');
-  document.querySelectorAll('#chips button').forEach(b => b.classList.toggle('on', b.dataset.v === (view.k === 'pl' ? 'pls' : view.k === 'artist' ? 'artists' : view.k)));
-  $('#chips').hidden = view.k === 'pl' || view.k === 'artist';
+  $('#libbar').hidden = !(view.k === 'songs' || view.k === 'favs' || view.k === 'artist' || view.k === 'pl' || view.k === 'album' || view.k === 'albums');
+  el.classList.toggle('agrid', view.k === 'albums'); el.classList.toggle('avrow', view.k === 'artists');
+  document.querySelectorAll('#chips button').forEach(b => b.classList.toggle('on', b.dataset.v === (view.k === 'pl' ? 'pls' : view.k === 'artist' ? 'artists' : view.k === 'album' ? 'albums' : view.k)));
+  $('#chips').hidden = view.k === 'pl' || view.k === 'artist' || view.k === 'album';
   const filt = list => list.filter(t => !q || norm(t.title + t.artist + t.name).includes(q));
   const songs = list => { const arr = filt(list); arr.forEach((t, i) => el.appendChild(rowEl(t, arr, i))); markCur(); return arr; };
   if (view.k === 'songs'){
@@ -927,11 +934,25 @@ function renderList(){
       const first = p.sids.map(trBySid).find(t => t && t.art); if (first) setArt($('.art', r), first);
       r.onclick = e => { if (e.target.closest('.more')) return; openSub({ k: 'pl', id: p.id }); };
       $('.more', r).onclick = e => { e.stopPropagation(); plMenu(p); }; el.appendChild(r); });
+  } else if (view.k === 'albums'){
+    setSub(false, 'Library'); const m = {}; tracks.forEach(t => { const a = (t.album || '').trim() || 'Unknown album'; (m[a] = m[a] || []).push(t); });
+    const names = Object.keys(m).sort((a, b) => a === 'Unknown album' ? 1 : b === 'Unknown album' ? -1 : a.localeCompare(b)).filter(n => !q || norm(n + ' ' + m[n].map(t => t.artist).join(' ')).includes(q));
+    if (!tracks.length){ emp.hidden = false; emp.innerHTML = 'No songs yet.<br>Tap <b>Add songs</b> and pick files from your phone.'; return; }
+    if (!names.length){ emp.hidden = false; emp.textContent = 'No albums found.'; }
+    names.forEach((n, i) => {
+      const l = m[n], ars = [...new Set(l.map(t => t.artist))], r = document.createElement('div'); r.className = 'alb'; r.style.setProperty('--i', Math.min(i, 14));
+      r.innerHTML = '<div class="art"></div><b></b><span></span>'; setArt($('.art', r), l.find(t => t.art) || { title: n });
+      $('b', r).textContent = n; $('span', r).textContent = (ars.length === 1 ? ars[0] : 'Various artists') + ' · ' + l.length + (l.length === 1 ? ' song' : ' songs');
+      r.onclick = () => openSub({ k: 'album', name: n }); el.appendChild(r);
+    });
+    $('#libbar label[for=addfiles]').style.display = 'none';
+  } else if (view.k === 'album'){
+    setSub(true, view.name); songs(tracks.filter(t => ((t.album || '').trim() || 'Unknown album') === view.name).sort(byTitle));
   } else if (view.k === 'artists'){
     setSub(false, 'Library'); const m = {}; tracks.forEach(t => { (m[t.artist] = m[t.artist] || []).push(t); });
     const names = Object.keys(m).sort((a, b) => a.localeCompare(b)).filter(n => !q || norm(n).includes(q));
     if (!names.length){ emp.hidden = false; emp.textContent = 'No artists yet.'; }
-    names.forEach((n, i) => { const r = document.createElement('div'); r.className = 'row'; r.style.setProperty('--i', Math.min(i, 14)); r.innerHTML = '<div class="art"></div><div class="rt"><b></b><span></span></div>'; setArt($('.art', r), m[n].find(t => t.art) || { title: n }); $('b', r).textContent = n; $('span', r).textContent = m[n].length + ' songs'; r.onclick = () => openSub({ k: 'artist', name: n }); el.appendChild(r); });
+    names.forEach((n, i) => { const r = document.createElement('div'); r.className = 'row'; r.style.setProperty('--i', Math.min(i, 14)); r.innerHTML = '<div class="art"></div><div class="rt"><b></b><span></span></div>'; setArt($('.art', r), m[n].find(t => t.art) || { title: n }); $('b', r).textContent = n; $('span', r).textContent = m[n].length + (m[n].length === 1 ? ' song' : ' songs'); r.onclick = () => openSub({ k: 'artist', name: n }); el.appendChild(r); });
     $('#libbar').hidden = false; $('#libbar label[for=addfiles]').style.display = 'none';
   } else if (view.k === 'pl'){
     const p = pls.find(x => x.id === view.id); if (!p){ view = { k: 'pls' }; return renderList(); }
@@ -944,7 +965,7 @@ function renderList(){
   } else if (view.k === 'artist'){
     setSub(true, view.name); songs(tracks.filter(t => t.artist === view.name).sort(byTitle));
   }
-  $('#libbar label[for=addfiles]').style.display = (view.k === 'artists' || view.k === 'pl') ? 'none' : '';
+  $('#libbar label[for=addfiles]').style.display = (view.k === 'artists' || view.k === 'albums' || view.k === 'pl') ? 'none' : '';
   $('#chips').scrollLeft = 0;
 }
 function openSub(v){ const prev = view; view = v; pushUI(() => { view = prev; renderList(); }); renderList(); window.scrollTo(0, 0); }
@@ -1269,7 +1290,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   // ---- drag the full player down = shrink into the mini bar ----
   let dg = null;
   full.addEventListener('pointerdown', e => {
-    if (e.target.closest('input,#lyr')) return; if (lyrShown && e.target.closest('.f-stage')) return;
+    if (e.target.closest('input,#lyr,#f-wave')) return; if (lyrShown && e.target.closest('.f-stage')) return;
     dg = { x: e.clientX, y: e.clientY, t: Date.now(), on: false, id: e.pointerId };
   });
   full.addEventListener('pointermove', e => {
@@ -1597,7 +1618,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   const mini = $('#mini'), cv = $('#m-wave'), cx = cv.getContext('2d'), N = 120, D = 'collied_';
   let open = false, idle = 0, wv = new Array(N).fill(0), rw = null, wid = null, dirty = 0, seeking = false, ml = 0, saveT = 0;
   const pr = () => queue[qi];
-  const want = () => { window.__waveOn = !mini.hidden && !document.body.classList.contains('fullopen') && !audio.paused && !document.hidden; if (window.__glow) window.__glow.kick(); };
+  const want = () => { window.__waveOn = !mini.hidden && !audio.paused && !document.hidden; if (window.__glow) window.__glow.kick(); };
   const setOpen = o => { open = o; mini.classList.toggle('open', o); clearTimeout(idle); if (o) idle = setTimeout(() => setOpen(false), 8000); draw(); };
   const pos = () => { const d = audio.duration; return d > 0 && isFinite(d) ? Math.min(1, Math.max(0, audio.currentTime / d)) : 0; };
   async function loadWave(){
@@ -1649,6 +1670,32 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
     cx.globalAlpha = 1; const px = Math.min(w - 2, p * w); cx.fillStyle = '#fff'; cx.shadowColor = ac; cx.shadowBlur = 8; cx.fillRect(px - 1.5, 2, 3, h - 4); cx.shadowBlur = 0;
     const d = audio.duration || 0; $('#m-cur').textContent = fmt(audio.currentTime); $('#m-left').textContent = '-' + fmt(Math.max(0, d - audio.currentTime));
   }
+  // ---- big player: the same wave as a seek bar (drag to seek) ----
+  const bc = $('#f-wave'), bx = bc.getContext('2d'), fl = $('#full'), fsk = $('#f-seek');
+  let bdrag = false, bkey = '', bl = 0;
+  function paintBig(force){
+    const w = bc.clientWidth, h = bc.clientHeight; if (!w || !h) return;
+    const p = bdrag ? fsk.value / 1000 : pos(), key = [w, h, Math.round(p * 3000), rw ? 1 : 0, dirty, wid].join('|');
+    if (!force && key === bkey) return; bkey = key;
+    const r = window.devicePixelRatio || 1; if (bc.width !== Math.round(w * r)){ bc.width = Math.round(w * r); bc.height = Math.round(h * r); }
+    bx.setTransform(r, 0, 0, r, 0, 0); bx.clearRect(0, 0, w, h);
+    const ac = getComputedStyle(document.documentElement).getPropertyValue('--ac').trim() || '#c8ff3d', st = w / N, bw = Math.max(1.6, st * 0.58), idx = Math.min(N - 1, Math.floor(p * N));
+    let a = rw, lo = 0, hi = 1;
+    if (rw){ const so = rw.slice().sort((x, y) => x - y); lo = so[Math.floor(N * 0.12)]; hi = Math.max(lo + 0.08, so[Math.floor(N * 0.96)]); }
+    else { a = wv; let mx = 0.25; for (let i = 0; i < N; i++) mx = Math.max(mx, wv[i]); hi = mx; }
+    for (let i = 0; i < N; i++){
+      const x = i * st + (st - bw) / 2, q = Math.min(1, Math.max(0, (a[i] - lo) / (hi - lo))), known = rw || a[i] > 0, bh = known ? Math.max(4, (0.12 + 0.88 * q) * (h - 6)) : 4;
+      bx.fillStyle = i <= idx ? ac : 'rgba(255,255,255,.34)'; bx.globalAlpha = i === idx ? 1 : i < idx ? 0.95 : 0.85; bx.fillRect(x, (h - bh) / 2, bw, bh);
+    }
+    bx.globalAlpha = 1; const px = Math.min(w - 2, p * w); bx.fillStyle = '#fff'; bx.shadowColor = ac; bx.shadowBlur = 8; bx.fillRect(px - 1.5, 1, 3, h - 2); bx.shadowBlur = 0;
+  }
+  function bigLoop(){ bl = 0; if (fl.hidden) return; paintBig(); bl = requestAnimationFrame(bigLoop); }
+  new MutationObserver(() => { if (!fl.hidden && !bl){ bkey = ''; bl = requestAnimationFrame(bigLoop); } }).observe(fl, { attributes: true, attributeFilter: ['hidden'] });
+  const bseek = e => { const rc = bc.getBoundingClientRect(), v = Math.min(1, Math.max(0, (e.clientX - rc.left) / rc.width)); fsk.value = Math.round(v * 1000); fsk.dispatchEvent(new Event('input', { bubbles: true })); paintBig(); };
+  bc.addEventListener('pointerdown', e => { bdrag = true; try { bc.setPointerCapture(e.pointerId); } catch (x) {} bseek(e); });
+  bc.addEventListener('pointermove', e => { if (bdrag) bseek(e); });
+  const bend = () => { if (!bdrag) return; bdrag = false; fsk.dispatchEvent(new Event('change', { bubbles: true })); bkey = ''; paintBig(true); };
+  bc.addEventListener('pointerup', bend); bc.addEventListener('pointercancel', bend);
   window.__lvCb = v => {
     ml += (v - ml) * 0.6; mini.style.setProperty('--ml', ml.toFixed(2));
     if (audio.duration > 0 && !seeking){ const i = Math.min(N - 1, Math.floor(pos() * N)); const q = Math.pow(v, 0.8); if (q > wv[i]){ wv[i] = wv[i] * 0.4 + q * 0.6; dirty++; } else if (wv[i] === 0) wv[i] = q; }
