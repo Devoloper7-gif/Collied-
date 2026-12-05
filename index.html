@@ -51,46 +51,54 @@ r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
   </section>
   <section id="tab-stats" class="tab"><div class="chips" id="pchips"><button data-p="all" class="on">All time</button><button data-p="30">30 days</button><button data-p="7">7 days</button><button data-p="day">Day</button></div><div id="stats"></div></section>
   <section id="tab-set" class="tab">
-    <details class="card acc" data-g="player"><summary>Player &amp; sound</summary><div class="accbody">
-      <label class="sw"><span>Lyrics glow with the music (off if you do not want it)</span><input type="checkbox" id="lyrglowsw"></label>
-      <label class="sw"><span>Cover picture behind the lyrics page (off = pure black, full screen)</span><input type="checkbox" id="lpbgsw"></label>
-      <label class="sw"><span>Remember A-B for each song (when off, your last A-B is still saved and can be played from the Loop sheet)</span><input type="checkbox" id="abmemsw"></label>
-      <label class="sw"><span>Play automatically when headphones connect (Android app)</span><input type="checkbox" id="hpsw"></label>
-      <label class="sw"><span>Native player (Android app, recommended)</span><input type="checkbox" id="nativesw"></label>
-      <p class="note" id="natnote"></p>
-      <button class="btn" id="tilebtn" hidden>Add Collied to quick settings</button>
-      <button class="btn" id="recbtn" hidden style="margin-top:8px">Allow glow (microphone permission)</button>
-      <h4>Media notification</h4><p class="note">Android app only. Play a song, then press the button and tell me what it says.</p><button class="btn" id="mcbtn">Check media notification</button><div id="mcinfo" class="note" style="white-space:pre-wrap"></div></div></details>
-    <details class="card acc" data-g="look"><summary>Appearance</summary><div class="accbody">
-      <div class="gl">Accent colour</div><div class="pre" id="t-ac"></div>
-      <div class="gl">Font</div><div class="pre" id="t-font"></div>
-      <div class="gl">Surface style</div><div class="pre" id="t-surf"><button data-s="glass">Liquid glass</button><button data-s="soft">Soft</button><button data-s="flat">Flat</button></div>
-      <div id="glbox"><div class="gl">Blur <b id="v-blur"></b></div><input type="range" id="gl-blur" min="0" max="30" step="1">
-      <div class="gl">Transparency <b id="v-tint"></b></div><input type="range" id="gl-tint" min="20" max="90" step="1">
-      <div class="gl">Edge light <b id="v-edge"></b></div><input type="range" id="gl-edge" min="0" max="200" step="5"></div>
-      <div id="sobox" hidden><div class="gl">Softness <b id="v-soft"></b></div><input type="range" id="so-int" min="0" max="200" step="5">
-      <div class="gl">Roundness <b id="v-rad"></b></div><input type="range" id="so-rad" min="8" max="28" step="1"></div>
-      <button class="btn" id="surfreset" style="margin-top:10px">Reset appearance</button>
-      <p class="note">Background stays pure black. Blur 0 switches the glass blur off (smoother on slow phones).</p>
-<label class="sw"><span>Animations</span><input type="checkbox" id="animsw"></label>
-<label class="sw"><span>Soft fade on play, pause and song change</span><input type="checkbox" id="fadesw"></label></div></details>
-    <details class="card acc" data-g="lib"><summary>Library &amp; backup</summary><div class="accbody"><h4>Rhythm backup</h4>
-      <p class="note">Import your Rhythm backup (.json): stats, playlists and favourites come in. Collied adds its own plays on top, and you can export one merged backup to restore in Rhythm.</p>
-      <label class="btn pri" for="impfile">Import Rhythm backup</label><input id="impfile" type="file" accept=".json,application/json" hidden>
-      <button class="btn" id="expbtn">Export merged backup</button>
-      <div id="impinfo" class="note"></div>
+    <div class="snav" id="snav"><i class="snav-pill"></i><button data-g="player" class="on">Player</button><button data-g="look">Look</button><button data-g="lib">Library</button><button data-g="about">About</button></div>
+    <div class="sgroup" data-g="player"><div class="slist card">
+      <label class="sw"><span><b>Lyrics glow</b><small>Lyrics pulse with the music</small></span><input type="checkbox" id="lyrglowsw"></label>
+      <label class="sw"><span><b>Lyrics background</b><small>Show the cover behind the lyrics page</small></span><input type="checkbox" id="lpbgsw"></label>
+      <label class="sw"><span><b>Remember A-B loop</b><small>Keep the loop for each song</small></span><input type="checkbox" id="abmemsw"></label>
+      <label class="sw"><span><b>Headphone autoplay</b><small>Play when headphones connect</small></span><input type="checkbox" id="hpsw"></label>
+      <label class="sw"><span><b>Native player</b><small>Android app, recommended</small></span><input type="checkbox" id="nativesw"></label>
+    </div>
+    <p class="note" id="natnote"></p>
+    <div class="slist card">
+      <button class="btn lk" id="tilebtn" hidden>Add Collied to quick settings</button>
+      <button class="btn lk" id="recbtn" hidden>Allow glow (microphone)</button>
+      <button class="btn lk" id="mcbtn">Check media notification</button>
+    </div>
+    <div id="mcinfo" class="note" style="white-space:pre-wrap"></div></div>
+    <div class="sgroup" data-g="look" hidden>
+      <div class="slist card col"><div class="gl">Accent colour</div><div class="pre" id="t-ac"></div></div>
+      <div class="slist card col"><div class="gl">Font</div><div class="pre" id="t-font"></div></div>
+      <div class="slist card col"><div class="gl">Surface style</div><div class="pre" id="t-surf"><button data-s="glass">Liquid glass</button><button data-s="soft">Soft</button><button data-s="flat">Flat</button></div>
+        <div id="glbox"><div class="gl">Blur <b id="v-blur"></b></div><input type="range" id="gl-blur" min="0" max="30" step="1">
+        <div class="gl">Transparency <b id="v-tint"></b></div><input type="range" id="gl-tint" min="20" max="90" step="1">
+        <div class="gl">Edge light <b id="v-edge"></b></div><input type="range" id="gl-edge" min="0" max="200" step="5"></div>
+        <div id="sobox" hidden><div class="gl">Softness <b id="v-soft"></b></div><input type="range" id="so-int" min="0" max="200" step="5">
+        <div class="gl">Roundness <b id="v-rad"></b></div><input type="range" id="so-rad" min="8" max="28" step="1"></div>
+        <button class="btn lk" id="surfreset">Reset appearance</button>
+        <p class="note">Blur 0 turns the glass blur off (smoother on slow phones).</p></div>
+      <div class="slist card">
+        <label class="sw"><span><b>Animations</b><small>Motion and transitions</small></span><input type="checkbox" id="animsw"></label>
+        <label class="sw"><span><b>Soft fade</b><small>On play, pause and song change</small></span><input type="checkbox" id="fadesw"></label>
+      </div></div>
+    <div class="sgroup" data-g="lib" hidden>
+      <h4>Rhythm backup</h4>
+      <div class="slist card"><label class="btn lk pri" for="impfile">Import Rhythm backup</label><input id="impfile" type="file" accept=".json,application/json" hidden>
+        <button class="btn lk" id="expbtn">Export merged backup</button></div>
+      <p class="note">Stats, playlists and favourites come in. Export one merged backup to restore in Rhythm.</p><div id="impinfo" class="note"></div>
       <h4>Covers &amp; lyrics</h4>
-      <p class="note">When the app opens it looks on this phone first: the cover and lyrics saved inside each song file, then lyrics you saved before. Only what is still missing is looked up online (iTunes for covers, lrclib.net for lyrics) and then kept on this phone.</p>
-      <label class="sw"><span>Find missing covers &amp; lyrics when the app opens</span><input type="checkbox" id="autosw"></label>
-      <button class="btn pri" id="getall">Find covers &amp; lyrics now</button><label class="btn" for="lrcfiles">Import .lrc files</label><input id="lrcfiles" type="file" accept=".lrc,.txt,text/plain,application/octet-stream" multiple hidden><div id="lyrinfo" class="note"></div>
+      <div class="slist card"><label class="sw"><span><b>Find missing ones on start</b><small>Covers (iTunes) and lyrics (lrclib.net)</small></span><input type="checkbox" id="autosw"></label>
+        <button class="btn lk pri" id="getall">Find covers &amp; lyrics now</button><label class="btn lk" for="lrcfiles">Import .lrc files</label><input id="lrcfiles" type="file" accept=".lrc,.txt,text/plain,application/octet-stream" multiple hidden></div>
+      <p class="note">Saved cover and lyrics inside the song files are used first. Online lookup only fills what is missing.</p><div id="lyrinfo" class="note"></div>
       <h4>Data</h4>
-      
-      
-      <button class="btn" id="rematch">Re-match songs with Rhythm</button>
-      <button class="btn danger" id="clearlib">Remove all songs</button><button class="btn danger" id="clearstats">Reset Collied plays</button></div></details>
-    <details class="card acc" data-g="about"><summary>About &amp; updates</summary><div class="accbody"><h4>Updates</h4><p class="note">Looks at your GitHub Releases for a newer APK and gives you the download link.</p><button class="btn pri" id="updbtn">Check for updates</button><button class="btn" id="updrepo">Change repo</button><div id="updinfo" class="note"></div>
-      <h4>Install app</h4><p class="note" id="instinfo"></p><button class="btn pri" id="instbtn" hidden><svg class="i"><use href="#i-download"/></svg>Install app</button>
-      <h4>About</h4><p class="note" id="ver"></p></div></details>
+      <div class="slist card"><button class="btn lk" id="rematch">Re-match songs with Rhythm</button>
+        <button class="btn lk danger" id="clearlib">Remove all songs</button><button class="btn lk danger" id="clearstats">Reset Collied plays</button></div></div>
+    <div class="sgroup" data-g="about" hidden>
+      <h4>Updates</h4>
+      <div class="slist card"><button class="btn lk pri" id="updbtn">Check for updates</button><button class="btn lk" id="updrepo">Change repo</button></div>
+      <p class="note">Looks at your GitHub Releases for a newer APK.</p><div id="updinfo" class="note"></div>
+      <h4>Install app</h4><p class="note" id="instinfo"></p><div class="slist card"><button class="btn lk pri" id="instbtn" hidden><svg class="i"><use href="#i-download"/></svg>Install app</button></div>
+      <h4>About</h4><p class="note" id="ver"></p></div>
   </section>
 </main>
 

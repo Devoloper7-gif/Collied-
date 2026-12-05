@@ -21,6 +21,8 @@ Collied is built for one person's daily use. It is not a commercial product.
 - Island mini player: a wide bar above the tabs. Tap it and it grows upward into a card with the wave, seek by touch and play or pause. Drag down on it (or tap an empty spot) to close it; swipe up on the open card for the big player. Swipe left for the next song and right for the previous one.
 - Library has Songs, Favourites, Albums, Playlists and Artists. Albums come from the song tags (songs without one go to "Unknown album"). Double-tap a song to play it and open the big player.
 - The big player seek bar is the song's real wave: drag it to seek.
+- Settings is split into four short pages: Player, Look, Library, About.
+- Small touches: sparkle when you like a song, sliders grow while you hold them and stretch a little if you pull past the end.
 - Cover gestures: tap shows the lyrics (tap again for the cover), double tap plays or pauses, swipe left or right for next or previous. The heart next to the title likes the song.
 - Bottom row: Speed, Lyrics, System, More. Queue is the button at the top right. Sleep timer, Like and Song info are inside More.
 - Lyrics button shows the lyrics over the cover. Tap a lyric line to open the full black lyrics page; back returns to the player.

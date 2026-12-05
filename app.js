@@ -1,9 +1,14 @@
 'use strict';
-const VERSION = 'v2.8';
+const VERSION = 'v2.8.1';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
 const toastEl = $('#toast'); let tt;
+function sparkle(btn){   // small burst around a button (like in the liquid-glass micro-interaction clips)
+  const r = btn.getBoundingClientRect(), box = document.createElement('div'); box.className = 'spk'; box.style.left = (r.left + r.width / 2) + 'px'; box.style.top = (r.top + r.height / 2) + 'px';
+  for (let i = 0; i < 8; i++){ const p = document.createElement('i'), a = i / 8 * Math.PI * 2 + 0.3; p.style.setProperty('--dx', Math.cos(a) * 34 + 'px'); p.style.setProperty('--dy', Math.sin(a) * 34 + 'px'); box.appendChild(p); }
+  document.body.appendChild(box); setTimeout(() => box.remove(), 700);
+}
 function toast(m){ toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => toastEl.classList.remove('on'), 2800); }
 
 // ================= storage =================
@@ -1181,6 +1186,7 @@ const titles = { 'tab-lib': 'Library', 'tab-stats': 'Stats', 'tab-set': 'Setting
 let settingsOpen = false, afterSettings = null;
 function curTabBtn(){ return document.querySelector('#nav button.on') || document.querySelector('#nav button'); }
 function openSettings(){
+  if (window.__settingsShown) setTimeout(window.__settingsShown, 30);
   if (settingsOpen) return; settingsOpen = true; const prev = curTabBtn(); afterSettings = prev;
   document.querySelectorAll('#nav button').forEach(x => x.classList.remove('on'));
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-set'));
@@ -1529,9 +1535,9 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   function slider(box, cls, label, icon, get, set, max, fmtv){
     const el = document.createElement('div'); el.className = 'sl2 ' + cls; el.innerHTML = '<i></i><span>' + IC(icon) + label + '</span><b></b>'; box.appendChild(el);
     const paint = () => { const M = typeof max === 'function' ? max() : max, p = get() / M; el.querySelector('i').style.width = (p * 100) + '%'; el.querySelector('b').textContent = fmtv(get()); };
-    let on = false; el._drag = () => on; const mv = e => { const r = el.getBoundingClientRect(); const v = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (typeof max === 'function' ? max() : max)); if (v !== get()){ set(v); paint(); } };
-    el.addEventListener('pointerdown', e => { on = true; try { el.setPointerCapture(e.pointerId); } catch (x) {} mv(e); e.stopPropagation(); });
-    el.addEventListener('pointermove', e => { if (on) mv(e); }); el.addEventListener('pointerup', () => { on = false; }); el.addEventListener('pointercancel', () => { on = false; });
+    let on = false; el._drag = () => on; const mv = e => { const r = el.getBoundingClientRect(); const ov = e.clientX > r.right ? e.clientX - r.right : e.clientX < r.left ? e.clientX - r.left : 0; el.style.setProperty('--ov', (Math.max(-70, Math.min(70, ov)) / 70).toFixed(3)); const v = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (typeof max === 'function' ? max() : max)); if (v !== get()){ set(v); paint(); } };
+    el.addEventListener('pointerdown', e => { on = true; el.classList.add('grip'); try { el.setPointerCapture(e.pointerId); } catch (x) {} mv(e); e.stopPropagation(); });
+    el.addEventListener('pointermove', e => { if (on) mv(e); }); const rel = () => { on = false; el.classList.remove('grip'); el.style.setProperty('--ov', '0'); }; el.addEventListener('pointerup', rel); el.addEventListener('pointercancel', rel);
     paint(); el.repaint = paint; return el;
   }
   $('#f-dev').onclick = () => sheet(box => {
@@ -1594,8 +1600,15 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // ---- settings groups (one open at a time, remembered) + appearance
 (function(){
-  const ds = [...document.querySelectorAll('#tab-set details.acc')]; let last = ''; try { last = localStorage.getItem('collied_acc') || ''; } catch (e) {}
-  ds.forEach(d => { if (d.dataset.g === last) d.open = true; d.addEventListener('toggle', () => { if (d.open){ ds.forEach(o => { if (o !== d) o.open = false; }); try { localStorage.setItem('collied_acc', d.dataset.g); } catch (e) {} } else { try { if (localStorage.getItem('collied_acc') === d.dataset.g) localStorage.setItem('collied_acc', ''); } catch (e) {} } }); });
+  const sn = $('#snav'), sbs = [...sn.querySelectorAll('button')], sgs = [...document.querySelectorAll('#tab-set .sgroup')]; let sl = ''; try { sl = localStorage.getItem('collied_sg') || ''; } catch (e) {}
+  const showSg = g => {
+    if (!sbs.some(b => b.dataset.g === g)) g = 'player';
+    sbs.forEach(b => b.classList.toggle('on', b.dataset.g === g)); sgs.forEach(x => { x.hidden = x.dataset.g !== g; });
+    const on = sbs.find(b => b.dataset.g === g); if (on && on.offsetWidth){ sn.style.setProperty('--px', on.offsetLeft + 'px'); sn.style.setProperty('--pw', on.offsetWidth + 'px'); }
+    try { localStorage.setItem('collied_sg', g); } catch (e) {}
+  };
+  sbs.forEach(b => b.onclick = () => showSg(b.dataset.g)); showSg(sl);
+  window.__settingsShown = () => showSg(sbs.find(b => b.classList.contains('on')).dataset.g);
   let cfg = {}; try { cfg = JSON.parse(localStorage.getItem('collied_ap') || '{}') || {}; } catch (e) {}
   const get = (k, d) => cfg[k] == null ? d : cfg[k];
   const sliders = [['gl-blur', 'blur', 18, 'v-blur', v => v + ' px'], ['gl-tint', 'tint', 50, 'v-tint', v => v + '%'], ['gl-edge', 'edge', 100, 'v-edge', v => v + '%'], ['so-int', 'soft', 100, 'v-soft', v => v + '%'], ['so-rad', 'rad', 16, 'v-rad', v => v + ' px']];
@@ -1618,7 +1631,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   const mini = $('#mini'), cv = $('#m-wave'), cx = cv.getContext('2d'), N = 120, D = 'collied_';
   let open = false, idle = 0, wv = new Array(N).fill(0), rw = null, wid = null, dirty = 0, seeking = false, ml = 0, saveT = 0;
   const pr = () => queue[qi];
-  const want = () => { window.__waveOn = !mini.hidden && !audio.paused && !document.hidden; if (window.__glow) window.__glow.kick(); };
+  const want = () => { window.__waveOn = !mini.hidden && !rw && !audio.paused && !document.hidden; if (window.__glow) window.__glow.kick(); };
+  window.__wantWave = want;
   const setOpen = o => { open = o; mini.classList.toggle('open', o); clearTimeout(idle); if (o) idle = setTimeout(() => setOpen(false), 8000); draw(); };
   const pos = () => { const d = audio.duration; return d > 0 && isFinite(d) ? Math.min(1, Math.max(0, audio.currentTime / d)) : 0; };
   async function loadWave(){
@@ -1641,7 +1655,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
         if (!(Array.isArray(a) && a.length === N)) throw new Error('bad wave');
         kvSet('wr:' + id, a).catch(() => {});
       }
-      if (wid === id){ rw = a.map(v => v / 100); draw(); }
+      if (wid === id){ rw = a.map(v => v / 100); draw(); if (window.__wantWave) window.__wantWave(); }
     } catch (e) { bad[id] = 1; }
   }
   function draw(){
@@ -1759,7 +1773,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   const fav = $('#f-fav'), hb = $('#f-heart');
   const syncH = () => hb.classList.toggle('on', fav.classList.contains('on'));
   new MutationObserver(syncH).observe(fav, { attributes: true, attributeFilter: ['class'] }); syncH();
-  hb.onclick = e => { e.stopPropagation(); const t = pr(); if (!t) return; toggleFav(t); hb.classList.remove('pop'); void hb.offsetWidth; hb.classList.add('pop'); };
+  hb.onclick = e => { e.stopPropagation(); const t = pr(); if (!t) return; const was = hb.classList.contains('on'); toggleFav(t); hb.classList.remove('pop'); void hb.offsetWidth; hb.classList.add('pop'); if (!was && !document.documentElement.classList.contains('noanim')) sparkle(hb); };
   $('#f-qtop').onclick = () => queueSheet();
   const fs = $('#f-seek'), pf = () => fs.style.setProperty('--p', (fs.value / 10) + '%');
   fs.addEventListener('input', pf); audio.addEventListener('timeupdate', pf); audio.addEventListener('loadedmetadata', pf); new MutationObserver(pf).observe(fs, { attributes: true }); setInterval(pf, 700); pf();
