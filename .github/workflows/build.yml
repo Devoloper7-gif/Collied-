@@ -1350,7 +1350,8 @@ jobs:
                    '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />\n'
                    '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
                    '    <uses-permission android:name="android.permission.WAKE_LOCK" />\n'
-                   '    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    ')
+                   '    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n'
+                   '    <uses-permission android:name="android.permission.VIBRATE" />\n    ')
           svc = '<service android:name=".MediaService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    '
           svc += '<service android:name=".CollTile" android:exported="true" android:label="Collied" android:icon="@drawable/ic_c_play" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter></service>\n    '
           svc += '<receiver android:name="androidx.media.session.MediaButtonReceiver" android:exported="true"><intent-filter><action android:name="android.intent.action.MEDIA_BUTTON" /></intent-filter></receiver>\n    '
