@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#000000"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <style>html,body{background:#000}</style>
 <link rel="stylesheet" href="style.css">
-<script>try{if(localStorage.getItem('collied_anim')==='off')document.documentElement.classList.add('noanim')}catch(e){}</script>
+<script>try{var a=localStorage.getItem('collied_anim');if(a==='off')document.documentElement.classList.add('noanim');if(a==='calm')document.documentElement.classList.add('calm');if(localStorage.getItem('collied_saver')==='on')document.documentElement.classList.add('saver')}catch(e){}</script>
 <script>window.__ap=function(){try{var r=document.documentElement,sf=localStorage.getItem('collied_surf')||'glass',c={};try{c=JSON.parse(localStorage.getItem('collied_ap')||'{}')||{}}catch(e){}
 r.classList.remove('surf-glass','surf-soft','surf-flat');r.classList.add('surf-'+sf);
 var d=function(v,x){return v==null?x:v};var bl=d(c.blur,18);
@@ -13,6 +13,7 @@ r.style.setProperty('--bl',bl+'px');r.style.setProperty('--gt',d(c.tint,50)/100)
 r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
 </head><body>
 <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+<symbol id="i-grip" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14" fill="none"/></symbol>
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 5v14l9-7z" fill="currentColor" stroke="none"/><rect x="16.5" y="5" width="2.5" height="14" rx="1" fill="currentColor" stroke="none"/></symbol>
@@ -77,9 +78,11 @@ r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
         <div class="gl">Roundness <b id="v-rad"></b></div><input type="range" id="so-rad" min="8" max="28" step="1"></div>
         <button class="btn lk" id="surfreset">Reset appearance</button>
         <p class="note">Blur 0 turns the glass blur off (smoother on slow phones).</p></div>
+      <div class="slist card col"><div class="gl">Animations</div><div class="pre" id="t-anim"><button data-a="full">Full</button><button data-a="calm">Calm</button><button data-a="off">Off</button></div><p class="note">Calm keeps only quick fades. Off is the lightest.</p></div>
       <div class="slist card">
-        <label class="sw"><span><b>Animations</b><small>Motion and transitions</small></span><input type="checkbox" id="animsw"></label>
         <label class="sw"><span><b>Soft fade</b><small>On play, pause and song change</small></span><input type="checkbox" id="fadesw"></label>
+        <label class="sw"><span><b>Battery saver look</b><small>No blur or glow. Smoother on slow phones</small></span><input type="checkbox" id="savesw"></label>
+        <label class="sw"><span><b>Vibration feedback</b><small>Small buzz on likes, drags and presses</small></span><input type="checkbox" id="hapsw"></label>
       </div></div>
     <div class="sgroup" data-g="lib" hidden>
       <h4>Rhythm backup</h4>
@@ -90,8 +93,9 @@ r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
       <div class="slist card"><label class="sw"><span><b>Find missing ones on start</b><small>Covers (iTunes) and lyrics (lrclib.net)</small></span><input type="checkbox" id="autosw"></label>
         <button class="btn lk pri" id="getall">Find covers &amp; lyrics now</button><label class="btn lk" for="lrcfiles">Import .lrc files</label><input id="lrcfiles" type="file" accept=".lrc,.txt,text/plain,application/octet-stream" multiple hidden></div>
       <p class="note">Saved cover and lyrics inside the song files are used first. Online lookup only fills what is missing.</p><div id="lyrinfo" class="note"></div>
-      <h4>Data</h4>
-      <div class="slist card"><button class="btn lk" id="rematch">Re-match songs with Rhythm</button>
+      <h4>Data</h4><p class="note" id="stoinfo" style="margin-top:0"></p>
+      <div class="slist card"><button class="btn lk" id="bkpbtn">Back up Collied data</button><label class="btn lk" for="bkpfile">Restore Collied data</label><input id="bkpfile" type="file" accept=".json,application/json" hidden>
+        <button class="btn lk" id="rematch">Re-match songs with Rhythm</button>
         <button class="btn lk danger" id="clearlib">Remove all songs</button><button class="btn lk danger" id="clearstats">Reset Collied plays</button></div></div>
     <div class="sgroup" data-g="about" hidden>
       <h4>Updates</h4>

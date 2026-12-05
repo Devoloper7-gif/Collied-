@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v2.8.1';
+const VERSION = 'v2.9';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -131,6 +131,21 @@ function setArt(el, t){
   else { el.style.backgroundImage = ''; const c = esc(t && t.title).trim().charAt(0); if (c) el.textContent = c.toUpperCase(); else el.innerHTML = IC('music'); }
 }
 
+// covers are painted only when a card comes near the screen (keeps long libraries light)
+const artIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; artIO.unobserve(e.target); const t = e.target._lazy; e.target._lazy = null; if (t && e.target.isConnected) setArt(e.target, t); }), { rootMargin: '400px 0px' }) : null;
+function lazyArt(el, t){
+  if (!artIO || !t || !t.art){ setArt(el, t); return; }
+  setArt(el, { title: t.title }); el._lazy = t; artIO.observe(el);
+}
+// vibration feedback (Settings can turn it off)
+let hapOn = true; try { hapOn = localStorage.getItem('collied_haptic') !== 'off'; } catch (e) {}
+const buzz = ms => { if (hapOn && navigator.vibrate){ try { navigator.vibrate(ms); } catch (e) {} } };
+// a row folds away instead of vanishing
+function foldOut(el, done){
+  if (document.documentElement.classList.contains('noanim')){ el.remove(); if (done) done(); return; }
+  el.style.height = el.offsetHeight + 'px'; el.style.overflow = 'hidden'; void el.offsetHeight; el.classList.add('fold'); el.style.height = '0px';
+  setTimeout(() => { el.remove(); if (done) done(); }, 300);
+}
 const noAnim = () => document.documentElement.classList.contains('noanim');
 // ================= back-button stack =================
 const uiStack = [];
@@ -474,7 +489,7 @@ function toggle(){
 function syncPlay(){
   const p = audio.paused; $('#m-play').innerHTML = IC(p ? 'play' : 'pause'); $('#f-play').innerHTML = IC(p ? 'play' : 'pause');
   $('#full').classList.toggle('paused', p); document.body.classList.toggle('playing', !p);
-  const fp = $('#f-play'); fp.classList.remove('pop'); void fp.offsetWidth; fp.classList.add('pop');
+  for (const b of [$('#f-play'), $('#m-play')]){ b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
   if ('mediaSession' in navigator) navigator.mediaSession.playbackState = p ? 'paused' : 'playing';
 }
 function paintNow(){
@@ -516,7 +531,30 @@ function queueSheet(){
     box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'Up next' }));
     const up = queue.slice(qi + 1);
     if (!up.length) box.appendChild(Object.assign(document.createElement('div'), { className: 'note', textContent: 'Nothing queued after this song.' }));
-    up.forEach((t, i) => { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = '<div class="art"></div><div class="rt"><b></b><span></span></div><button class="more" aria-label="Remove">' + IC('close') + '</button>'; setArt($('.art', r), t); $('b', r).textContent = t.title; $('span', r).textContent = t.artist; $('.more', r).onclick = () => { { const k = queue.indexOf(t, qi + 1); if (k > -1) queue.splice(k, 1); } plan = []; syncNativeQueue(); r.remove(); }; $('.rt', r).onclick = () => { close(); setTimeout(() => playIndex(qi + 1 + i), 280); }; box.appendChild(r); });
+    const rs = [];
+    up.forEach(t => {
+      const r = document.createElement('div'); r.className = 'row qrow'; r.innerHTML = '<div class="art"></div><div class="rt"><b></b><span></span></div><button class="grip" aria-label="Move">' + IC('grip') + '</button><button class="more" aria-label="Remove">' + IC('close') + '</button>';
+      lazyArt($('.art', r), t); $('b', r).textContent = t.title; $('span', r).textContent = t.artist;
+      $('.more', r).onclick = () => { const k = queue.indexOf(t, qi + 1); if (k > -1) queue.splice(k, 1); plan = []; syncNativeQueue(); rs.splice(rs.indexOf(r), 1); foldOut(r); };
+      $('.rt', r).onclick = () => { const n = rs.indexOf(r); close(); setTimeout(() => playIndex(qi + 1 + n), 280); };
+      const g = $('.grip', r);
+      g.addEventListener('pointerdown', e => {
+        e.preventDefault(); e.stopPropagation(); try { g.setPointerCapture(e.pointerId); } catch (x) {}
+        const from = rs.indexOf(r), y0 = e.clientY, hh = r.getBoundingClientRect().height + 8; let to = from; r.classList.add('drag'); buzz(8);
+        const mv = ev => {
+          const dy = ev.clientY - y0; r.style.transform = 'translateY(' + dy + 'px) scale(1.02)'; to = Math.max(0, Math.min(rs.length - 1, from + Math.round(dy / hh)));
+          rs.forEach((x, k) => { if (x === r) return; x.style.transform = from < to && k > from && k <= to ? 'translateY(' + -hh + 'px)' : from > to && k >= to && k < from ? 'translateY(' + hh + 'px)' : ''; });
+        };
+        const up2 = () => {
+          g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up2); g.removeEventListener('pointercancel', up2);
+          r.classList.remove('drag'); rs.forEach(x => { x.style.transform = ''; x.style.transition = 'none'; });
+          if (to !== from){ const a = qi + 1 + from, b = qi + 1 + to; const [m] = queue.splice(a, 1); queue.splice(b, 0, m); plan = []; syncNativeQueue(); rs.splice(from, 1); rs.splice(to, 0, r); rs.forEach(x => box.appendChild(x)); buzz(10); }
+          void box.offsetWidth; rs.forEach(x => { x.style.transition = ''; });
+        };
+        g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up2); g.addEventListener('pointercancel', up2);
+      });
+      rs.push(r); box.appendChild(r);
+    });
   });
 }
 $('#f-q').onclick = queueSheet;
@@ -533,12 +571,13 @@ function sleepPaint(){
   $('#f-sleepbtn').classList.toggle('on', !!l);
   const st = $('#sl-status'); if (st) st.textContent = l || 'Off';
 }
-function sleepOff(){ clearTimeout(sleep.t); clearInterval(sleep.tick); sleep.t = sleep.tick = null; sleep.end = false; sleep.until = 0; sleepPaint(); syncNativeQueue(); }
+function sleepOff(){ clearTimeout(sleep.fadeT); if (sleep.fadeI){ clearInterval(sleep.fadeI); sleep.fadeI = null; audio.volume = 1; } clearTimeout(sleep.t); clearInterval(sleep.tick); sleep.t = sleep.tick = null; sleep.end = false; sleep.until = 0; sleepPaint(); syncNativeQueue(); }
 function sleepSet(min){
   sleepOff(); if (!min) return;
   if (min === 'end'){ sleep.end = true; sleepPaint(); syncNativeQueue(); return; }
   sleep.until = Date.now() + min * 60000;
-  sleep.t = setTimeout(() => { audio.pause(); sleepOff(); toast('Sleep timer: paused'); }, min * 60000);
+  sleep.fadeT = setTimeout(() => { const t0 = Date.now(); sleep.fadeI = setInterval(() => { audio.volume = Math.max(0.03, 1 - 0.97 * Math.min(1, (Date.now() - t0) / 30000)); }, 400); }, Math.max(0, min * 60000 - 30000));   // last 30 s: volume slides down
+  sleep.t = setTimeout(() => { clearInterval(sleep.fadeI); sleep.fadeI = null; rawPause(); audio.volume = 1; sleepOff(); toast('Sleep timer: paused'); }, min * 60000);
   sleep.tick = setInterval(sleepPaint, 1000); sleepPaint();
 }
 
@@ -763,7 +802,7 @@ async function loadLyrics(force){
 function prep(c, t){ return { id: t.id, c, lines: c.synced ? parseLrc(c.synced) : [] }; }
 function drawLyrics(){
   const el = $('#lyr'); el.innerHTML = ''; el.classList.remove('plain'); lyrIdx = -1;
-  const st = (m) => { const d = document.createElement('div'); d.className = 'st'; d.textContent = m; el.appendChild(d); };
+  const st = (m) => { const d = document.createElement('div'); d.className = 'st' + (/^(Loading|Searching)/.test(m) ? ' skel' : ''); d.textContent = m; el.appendChild(d); };
   if (!lyr) { st('Loading…'); return; }
   if (lyr.loading) { st('Searching lrclib…'); return; }
   if (lyr.err) { st('Could not reach lrclib.\nCheck your internet and tap Lyrics again.'); return; }
@@ -885,11 +924,10 @@ $('#lrcfiles').addEventListener('change', async e => {
 let rowTap = { id: null, t: 0 };
 function rowEl(t, list, i){
   const r = document.createElement('div'); r.className = 'row'; r.dataset.id = t.id; r.style.setProperty('--i', Math.min(i, 14));
-  r.innerHTML = '<div class="art"></div><div class="rt"><b></b><span></span></div><div class="rc"></div><button class="more" aria-label="Options">' + IC('more') + '</button>';
-  setArt($('.art', r), t); $('b', r).textContent = t.title; $('span', r).textContent = t.artist;
+  r.innerHTML = '<div class="artw"><div class="art"></div><div class="eq"><i></i><i></i><i></i></div></div><div class="rt"><b></b><span></span></div><div class="rc"></div><button class="more" aria-label="Options">' + IC('more') + '</button>';
+  lazyArt($('.art', r), t); $('b', r).textContent = t.title; $('span', r).textContent = t.artist;
   const S = counts(); const c = S[t.sid] || 0;
   $('.rc', r).innerHTML = (isFav(t) ? '<span class="heart">' + IC('heart') + '</span> ' : '') + fmt(t.dur) + (c ? '<br>' + c + 'x' : '');
-  r.insertAdjacentHTML('beforeend', '<div class="eq"><i></i><i></i><i></i></div>');
   r.onclick = e => {
     if (e.target.closest('.more')) return;
     const now = Date.now();
@@ -910,7 +948,7 @@ function songMenu(t){
     if (view.k === 'pl'){ opt(box, 'Remove from this playlist', async () => { const p = pls.find(x => x.id === view.id); if (p){ p.sids = p.sids.filter(s => s !== t.sid); await savePls(); renderList(); } }); }
     opt(box, 'Edit title & artist…', async () => { const a = await asyncPrompt('Title', t.title); if (a === null) return; const b = await asyncPrompt('Artist', t.artist); if (b === null) return; t.title = a.trim() || t.title; t.artist = b.trim() || t.artist; t.edited = 1; await trPatch(t.id, { title: t.title, artist: t.artist, edited: 1 }); renderList(); });
     opt(box, 'Set cover from a photo…', () => pickCover(t)); opt(box, 'Find cover online', () => onlineCover(t, true));
-    opt(box, 'Remove from Collied', async () => { if (!confirm('Remove "' + t.title + '" from Collied? (Your stats stay.)')) return; await trDel(t.id); await kvDel('lyr:' + t.id); if (loops[t.id]){ delete loops[t.id]; kvSet('loops', loops).catch(() => {}); } delete rates[t.id]; delete starts[t.id]; kvSet('starts', starts).catch(() => {}); saveRates(); tracks = tracks.filter(x => x.id !== t.id); queue = queue.filter(x => x.id !== t.id); renderList(); });
+    opt(box, 'Remove from Collied', async () => { if (!confirm('Remove "' + t.title + '" from Collied? (Your stats stay.)')) return; await trDel(t.id); await kvDel('lyr:' + t.id); if (loops[t.id]){ delete loops[t.id]; kvSet('loops', loops).catch(() => {}); } delete rates[t.id]; delete starts[t.id]; kvSet('starts', starts).catch(() => {}); saveRates(); tracks = tracks.filter(x => x.id !== t.id); queue = queue.filter(x => x.id !== t.id); const rowEl2 = document.querySelector('#list .row[data-id="' + t.id + '"]'); if (rowEl2) foldOut(rowEl2, renderList); else renderList(); });
   });
 }
 function setSub(sub, title){ $('#back').hidden = !sub; $('#title').textContent = title; }
@@ -946,7 +984,7 @@ function renderList(){
     if (!names.length){ emp.hidden = false; emp.textContent = 'No albums found.'; }
     names.forEach((n, i) => {
       const l = m[n], ars = [...new Set(l.map(t => t.artist))], r = document.createElement('div'); r.className = 'alb'; r.style.setProperty('--i', Math.min(i, 14));
-      r.innerHTML = '<div class="art"></div><b></b><span></span>'; setArt($('.art', r), l.find(t => t.art) || { title: n });
+      r.innerHTML = '<div class="art"></div><b></b><span></span>'; lazyArt($('.art', r), l.find(t => t.art) || { title: n });
       $('b', r).textContent = n; $('span', r).textContent = (ars.length === 1 ? ars[0] : 'Various artists') + ' · ' + l.length + (l.length === 1 ? ' song' : ' songs');
       r.onclick = () => openSub({ k: 'album', name: n }); el.appendChild(r);
     });
@@ -973,7 +1011,7 @@ function renderList(){
   $('#libbar label[for=addfiles]').style.display = (view.k === 'artists' || view.k === 'albums' || view.k === 'pl') ? 'none' : '';
   $('#chips').scrollLeft = 0;
 }
-function openSub(v){ const prev = view; view = v; pushUI(() => { view = prev; renderList(); }); renderList(); window.scrollTo(0, 0); }
+function openSub(v){ const prev = view; view = v; pushUI(() => { view = prev; renderList(); }); renderList(); window.scrollTo(0, 0); { const l = $('#list'); l.classList.remove('enter'); void l.offsetWidth; l.classList.add('enter'); } }
 $('#back').onclick = () => popUI();
 function pickForPlaylist(p){
   const have = new Set(p.sids);
@@ -1163,6 +1201,27 @@ function exportBackup(){
   toast('Exported with ' + S.extra.length + ' Collied plays.');
 }
 $('#expbtn').onclick = exportBackup;
+// Collied's own data (playlists, likes, plays, per-song settings, look). Songs themselves are not inside the file.
+const BKEYS = ['favs', 'pls', 'loops', 'rates', 'starts', 'prefs', 'auto', 'local'];
+$('#bkpbtn').onclick = async () => {
+  const kv = {}; for (const k of BKEYS){ try { const v = await kvGet(k); if (v !== undefined && v !== null) kv[k] = v; } catch (e) {} }
+  const ls = {}; try { for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('collied_') && k !== 'collied_repo') ls[k] = localStorage.getItem(k); } } catch (e) {}
+  const d = new Date(), blob = new Blob([JSON.stringify({ app: 'collied', v: 1, at: Date.now(), kv, ls })], { type: 'application/json' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'collied_data_' + dayKey(d).replace(/-/g, '') + '_' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + '.json';
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); toast('Backup saved. Your song files are not inside it.');
+};
+$('#bkpfile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let j; try { j = JSON.parse(await f.text()); } catch (x) { toast('This is not a Collied backup.'); return; }
+  if (!j || j.app !== 'collied' || !j.kv){ toast('This is not a Collied backup.'); return; }
+  if (!confirm('Restore this backup? Playlists, likes, plays and settings in the file replace the ones on this phone.')) return;
+  for (const k of BKEYS) if (j.kv[k] !== undefined) await kvSet(k, j.kv[k]);
+  try { for (const k in (j.ls || {})) if (k.startsWith('collied_')) localStorage.setItem(k, j.ls[k]); } catch (x) {}
+  toast('Restored. Reloading…'); setTimeout(() => location.reload(), 900);
+};
+// storage (the Android player keeps its own copy of each song)
+async function stoPaint(){ const el = $('#stoinfo'); if (!el) return; try { const e = await navigator.storage.estimate(); el.textContent = 'Collied uses about ' + Math.round((e.usage || 0) / 1048576) + ' MB inside the app. On Android the player keeps one more copy of every song, so the real size is close to double.'; } catch (x) { el.textContent = ''; } }
+document.querySelector('#snav button[data-g="lib"]').addEventListener('click', stoPaint);
 $('#rematch').onclick = async () => { const n = await rematch(); renderList(); info(); toast(n + ' songs matched.'); };
 $('#clearlib').onclick = async () => { if (!confirm('Remove all songs from Collied? Stats, playlists and favourites stay.')) return; await trClear(); tracks = []; queue = []; qi = -1; audio.pause(); audio.removeAttribute('src'); $('#mini').hidden = true; renderList(); };
 $('#clearstats').onclick = async () => { if (!confirm('Delete every play recorded in Collied? Imported Rhythm stats stay.')) return; local = []; await kvSet('local', local); renderStats(); renderList(); info(); };
@@ -1179,7 +1238,14 @@ function paintInstall(){
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; paintInstall(); });
 window.addEventListener('appinstalled', () => { deferredInstall = null; paintInstall(); toast('Collied installed'); });
 $('#instbtn').onclick = async () => { if (!deferredInstall) return; deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch (e) {} deferredInstall = null; paintInstall(); };
-$('#animsw').onchange = e => { document.documentElement.classList.toggle('noanim', !e.target.checked); try { localStorage.setItem('collied_anim', e.target.checked ? 'on' : 'off'); } catch (x) {} };
+const animSet = m => {
+  const R = document.documentElement.classList; R.toggle('noanim', m === 'off'); R.toggle('calm', m === 'calm');
+  document.querySelectorAll('#t-anim button').forEach(b => b.classList.toggle('on', b.dataset.a === m));
+  try { localStorage.setItem('collied_anim', m); } catch (x) {}
+};
+document.querySelectorAll('#t-anim button').forEach(b => b.onclick = () => animSet(b.dataset.a));
+$('#savesw').onchange = e => { document.documentElement.classList.toggle('saver', e.target.checked); try { localStorage.setItem('collied_saver', e.target.checked ? 'on' : 'off'); } catch (x) {} if (window.__glow) window.__glow.kick(); };
+$('#hapsw').onchange = e => { hapOn = e.target.checked; try { localStorage.setItem('collied_haptic', hapOn ? 'on' : 'off'); } catch (x) {} buzz(15); };
 
 // ================= tabs + boot =================
 const titles = { 'tab-lib': 'Library', 'tab-stats': 'Stats', 'tab-set': 'Settings' };
@@ -1204,7 +1270,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
 });
 (async function(){
   $('#ver').textContent = 'Collied ' + VERSION + ' · personal use · everything stays on this phone.';
-  $('#animsw').checked = !document.documentElement.classList.contains('noanim');
+  { const R = document.documentElement.classList; document.querySelectorAll('#t-anim button').forEach(b => b.classList.toggle('on', b.dataset.a === (R.contains('noanim') ? 'off' : R.contains('calm') ? 'calm' : 'full'))); $('#savesw').checked = R.contains('saver'); $('#hapsw').checked = hapOn; }
   try {
     backup = (await kvGet('backup')) || null; master = (await kvGet('master')) || null; if (!master && backup) await absorb(backup); local = (await kvGet('local')) || []; pls = (await kvGet('pls')) || []; favs = (await kvGet('favs')) || [];
     prefs = Object.assign(prefs, (await kvGet('prefs')) || {}); auto = Object.assign({ scan: {}, art: {} }, (await kvGet('auto')) || {}); rates = (await kvGet('rates')) || {}; loops = (await kvGet('loops')) || {}; starts = (await kvGet('starts')) || {};
@@ -1260,7 +1326,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   window.__openLpage = openLpage;
   // long press on a line jumps there (same as in the player)
   let lpt = null;
-  lpage.addEventListener('pointerdown', e => { const p = e.target.closest('#lyr p'); clearTimeout(lpt); if (!p || !lyr || !lyr.lines) return; const x0 = e.clientX, y0 = e.clientY; lpage._m = false; lpt = setTimeout(() => { if (lpage._m) return; const i = [...lyrEl.querySelectorAll('p')].indexOf(p), l = lyr.lines[i]; if (l){ audio.currentTime = Math.max(0, l.t - (lyr.c.off || 0)); if (navigator.vibrate) navigator.vibrate(12); toast('Jumped to this line'); } }, 700); });
+  lpage.addEventListener('pointerdown', e => { const p = e.target.closest('#lyr p'); clearTimeout(lpt); if (!p || !lyr || !lyr.lines) return; const x0 = e.clientX, y0 = e.clientY; lpage._m = false; lpt = setTimeout(() => { if (lpage._m) return; const i = [...lyrEl.querySelectorAll('p')].indexOf(p), l = lyr.lines[i]; if (l){ audio.currentTime = Math.max(0, l.t - (lyr.c.off || 0)); buzz(12); toast('Jumped to this line'); } }, 700); });
   lpage.addEventListener('pointermove', () => { lpage._m = true; clearTimeout(lpt); }); lpage.addEventListener('pointerup', () => clearTimeout(lpt)); lpage.addEventListener('pointercancel', () => clearTimeout(lpt));
   // taps on lyric lines no longer jump; a long press does (so a tap can close the lyrics)
   lyrEl.addEventListener('click', e => { if (e.target.closest('.st button')) return; e.stopPropagation(); e.preventDefault(); }, true);
@@ -1271,7 +1337,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
     if (e.target.closest('.st button')) return;
     tap = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId, moved: false, line: !!e.target.closest('#lyr p') }; lpFired = false;
     const p = e.target.closest('#lyr p');
-    clearTimeout(lp); if (p && lyr && lyr.lines && lyr.lines.length){ lp = setTimeout(() => { if (tap && !tap.moved){ const i = [...lyrEl.querySelectorAll('p')].indexOf(p); const l = lyr.lines[i]; if (l){ lpFired = true; audio.currentTime = Math.max(0, l.t - (lyr.c.off || 0)); if (navigator.vibrate) navigator.vibrate(12); toast('Jumped to this line'); } } }, 700); }
+    clearTimeout(lp); if (p && lyr && lyr.lines && lyr.lines.length){ lp = setTimeout(() => { if (tap && !tap.moved){ const i = [...lyrEl.querySelectorAll('p')].indexOf(p); const l = lyr.lines[i]; if (l){ lpFired = true; audio.currentTime = Math.max(0, l.t - (lyr.c.off || 0)); buzz(12); toast('Jumped to this line'); } } }, 700); }
   });
   stage.addEventListener('pointermove', e => { if (tap && (Math.abs(e.clientX - tap.x) > 10 || Math.abs(e.clientY - tap.y) > 10)){ tap.moved = true; clearTimeout(lp); } });
   const endTap = e => {
@@ -1655,7 +1721,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
         if (!(Array.isArray(a) && a.length === N)) throw new Error('bad wave');
         kvSet('wr:' + id, a).catch(() => {});
       }
-      if (wid === id){ rw = a.map(v => v / 100); draw(); if (window.__wantWave) window.__wantWave(); }
+      if (wid === id){ rw = a.map(v => v / 100); draw(); if (window.__paintBig) window.__paintBig(); if (window.__wantWave) window.__wantWave(); }
     } catch (e) { bad[id] = 1; }
   }
   function draw(){
@@ -1703,7 +1769,10 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
     }
     bx.globalAlpha = 1; const px = Math.min(w - 2, p * w); bx.fillStyle = '#fff'; bx.shadowColor = ac; bx.shadowBlur = 8; bx.fillRect(px - 1.5, 1, 3, h - 2); bx.shadowBlur = 0;
   }
-  function bigLoop(){ bl = 0; if (fl.hidden) return; paintBig(); bl = requestAnimationFrame(bigLoop); }
+  function bigLoop(){ bl = 0; if (fl.hidden) return; paintBig(); if (audio.paused && !bdrag) return; bl = requestAnimationFrame(bigLoop); }   // rests while paused
+  window.__paintBig = () => { bkey = ''; if (!fl.hidden) paintBig(); };
+  audio.addEventListener('play', () => { if (!fl.hidden && !bl) bl = requestAnimationFrame(bigLoop); });
+  audio.addEventListener('timeupdate', () => { if (!fl.hidden && audio.paused) paintBig(); });
   new MutationObserver(() => { if (!fl.hidden && !bl){ bkey = ''; bl = requestAnimationFrame(bigLoop); } }).observe(fl, { attributes: true, attributeFilter: ['hidden'] });
   const bseek = e => { const rc = bc.getBoundingClientRect(), v = Math.min(1, Math.max(0, (e.clientX - rc.left) / rc.width)); fsk.value = Math.round(v * 1000); fsk.dispatchEvent(new Event('input', { bubbles: true })); paintBig(); };
   bc.addEventListener('pointerdown', e => { bdrag = true; try { bc.setPointerCapture(e.pointerId); } catch (x) {} bseek(e); });
@@ -1773,7 +1842,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   const fav = $('#f-fav'), hb = $('#f-heart');
   const syncH = () => hb.classList.toggle('on', fav.classList.contains('on'));
   new MutationObserver(syncH).observe(fav, { attributes: true, attributeFilter: ['class'] }); syncH();
-  hb.onclick = e => { e.stopPropagation(); const t = pr(); if (!t) return; const was = hb.classList.contains('on'); toggleFav(t); hb.classList.remove('pop'); void hb.offsetWidth; hb.classList.add('pop'); if (!was && !document.documentElement.classList.contains('noanim')) sparkle(hb); };
+  hb.onclick = e => { e.stopPropagation(); const t = pr(); if (!t) return; const was = hb.classList.contains('on'); toggleFav(t); hb.classList.remove('pop'); void hb.offsetWidth; hb.classList.add('pop'); buzz(was ? 6 : 14); if (!was && !document.documentElement.classList.contains('noanim')) sparkle(hb); };
   $('#f-qtop').onclick = () => queueSheet();
   const fs = $('#f-seek'), pf = () => fs.style.setProperty('--p', (fs.value / 10) + '%');
   fs.addEventListener('input', pf); audio.addEventListener('timeupdate', pf); audio.addEventListener('loadedmetadata', pf); new MutationObserver(pf).observe(fs, { attributes: true }); setInterval(pf, 700); pf();
