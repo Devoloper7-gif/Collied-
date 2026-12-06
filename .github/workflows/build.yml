@@ -34,7 +34,7 @@ jobs:
       - name: Web files into www
         run: |
           mkdir www
-          cp index.html style.css app.js meta.js sw.js manifest.json icon-*.png www/
+          cp index.html style.css app.js meta.js i18n.js sw.js manifest.json icon-*.png www/
           TAG="${GITHUB_REF_NAME}"
           case "$TAG" in v*) ;; *) TAG="v0.0.0-dev" ;; esac
           echo "TAG=$TAG" >> "$GITHUB_ENV"
