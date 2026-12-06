@@ -18,9 +18,14 @@ Collied is built for one person's daily use. It is not a commercial product.
 
 ## Screenshots
 
-| Player | Mini bar | Speed and pitch |
-| --- | --- | --- |
-| ![Player](screenshots/screen-player.jpg) | ![Mini bar](screenshots/ui-mini.jpg) | ![Speed and pitch](screenshots/ui-speed.jpg) |
+<p align="center">
+  <img src="screenshots/library.jpg" alt="Library" width="250" />
+  &nbsp;&nbsp;
+  <img src="screenshots/player.jpg" alt="Now Playing" width="250" />
+  &nbsp;&nbsp;
+  <img src="screenshots/stats.jpg" alt="Stats" width="250" />
+</p>
+
 
 ## What it does
 
