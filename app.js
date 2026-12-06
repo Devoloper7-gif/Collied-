@@ -1,5 +1,6 @@
 'use strict';
-const VERSION = 'v2.9';
+window.LOC = window.LOC || (() => undefined);   // i18n.js adds the real one
+const VERSION = 'v2.11';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -238,7 +239,9 @@ function compute(p){
   if (!p || p === 'all'){
     counts = Object.assign({}, pj(sg.song_play_counts, {})); daily = Object.assign({}, pj(sg.daily_listening_stats, {})); arts = Object.assign({}, pj(sg.weekly_top_artists, {}));
     plays = +sg.songs_played || 0; time = +sg.listening_time || 0;
-    H.extra.forEach(e => { counts[e.songId] = (counts[e.songId] || 0) + 1; const d = dayKey(e.startTimestamp); daily[d] = (daily[d] || 0) + 1; if (e.artistName) arts[e.artistName] = (arts[e.artistName] || 0) + 1; plays++; time += e.listenedMs || e.durationMs || 0; });
+    H.extra.forEach(e => { counts[e.songId] = (counts[e.songId] || 0) + 1; const d = dayKey(e.startTimestamp); daily[d] = (daily[d] || 0) + 1; if (e.artistName) arts[e.artistName] = (arts[e.artistName] || 0) + 1; plays++; time += lisMs(e); });
+    const byArt = {}; Object.keys(counts).forEach(id => { const a = names[id] && names[id].artist; if (a) byArt[a] = (byArt[a] || 0) + counts[id]; });   // all-time artists from the song totals (Rhythm's artist list is only a weekly one)
+    Object.keys(byArt).forEach(a => { arts[a] = Math.max(arts[a] || 0, byArt[a]); });
   } else {
     const cut = Date.now() - (+p) * 864e5; counts = {}; daily = {}; arts = {}; plays = 0; time = 0;
     H.all.filter(e => (e.endTimestamp || e.timestamp || 0) >= cut).forEach(e => {
@@ -247,14 +250,14 @@ function compute(p){
     });
   }
   // a shorter period can never show more listening time than All time
-  if (p && p !== 'all'){ let allT = +sg.listening_time || 0; H.extra.forEach(e => { allT += e.listenedMs || e.durationMs || 0; }); if (allT > 0) time = Math.min(time, allT); }
+  if (p && p !== 'all'){ let allT = +sg.listening_time || 0; H.extra.forEach(e => { allT += lisMs(e); }); if (allT > 0) time = Math.min(time, allT); }
   return { counts, daily, arts, plays, time, names, extra: H.extra, bh: H.bh, hist: H.all, basePlays: +sg.songs_played || 0 };
 }
 function streak(daily){ let n = 0; const d = new Date(); if (!daily[dayKey(d)]) d.setDate(d.getDate() - 1); while (daily[dayKey(d)]){ n++; d.setDate(d.getDate() - 1); } return n; }
 function tween(el, to, dec, suf){
-  if (document.documentElement.classList.contains('noanim')){ el.textContent = to.toLocaleString(undefined, { maximumFractionDigits: dec }) + suf; return; }
+  if (document.documentElement.classList.contains('noanim')){ el.textContent = to.toLocaleString(LOC(), { maximumFractionDigits: dec }) + suf; return; }
   const t0 = performance.now(), D = 800;
-  (function f(t){ const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3); el.textContent = (to * e).toLocaleString(undefined, { minimumFractionDigits: dec, maximumFractionDigits: dec }) + suf; if (k < 1) requestAnimationFrame(f); })(t0);
+  (function f(t){ const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3); el.textContent = (to * e).toLocaleString(LOC(), { minimumFractionDigits: dec, maximumFractionDigits: dec }) + suf; if (k < 1) requestAnimationFrame(f); })(t0);
 }
 function renderStats(){
   if (period === 'day'){ renderDay(); return; }
@@ -268,20 +271,21 @@ function renderStats(){
   const cPct = S.plays && period === 'all' ? Math.round(S.extra.length / S.plays * 100) : 0;
   el.innerHTML =
     '<div class="grid"><div class="kpi" data-kpi="plays"><b data-n="' + S.plays + '" data-d="0" data-s="">0</b><span>Plays</span></div><div class="kpi" data-kpi="time"><b data-n="' + (S.time / 3.6e6) + '" data-d="1" data-s=" h">0</b><span>Listening time</span></div>' +
-    '<div class="kpi" data-kpi="variety"><b>' + Object.keys(S.counts).length + '</b><span>Different songs</span></div><div class="kpi" data-kpi="streak"><b>' + streak(S.daily) + ' d</b><span>Streak (all time) · ' + Object.keys(S.daily).length + ' active days</span></div></div>' +
+    '<div class="kpi" data-kpi="variety"><b>' + Object.keys(S.counts).length + '</b><span>Different songs</span></div><div class="kpi" data-kpi="streak"><b>' + streak(period === 'all' ? S.daily : compute('all').daily) + ' d</b><span>Streak (all time) · ' + Object.keys(S.daily).length + ' active days' + (period === 'all' ? '' : ' here') + '</span></div></div>' +
     '<div class="card"><h3>Last 30 days</h3><div class="bars">' + bars.map((v, i) => '<i data-bd="' + i + '" class="' + (v ? '' : 'z') + '" style="--i:' + i + ';height:' + Math.max(3, Math.round(v / mx * 100)) + '%"></i>').join('') + '</div><div class="axis"><span>30 days ago</span><span>peak ' + mx + '/day</span><span>today</span></div></div>' +
     '<div class="card"><h3>Time of day</h3><div class="bars hr">' + hrs.map((v, i) => '<i data-bh="' + i + '" class="' + (v ? '' : 'z') + '" style="--i:' + i + ';height:' + Math.max(3, Math.round(v / hmx * 100)) + '%"></i>').join('') + '</div><div class="axis"><span>12 am</span><span>' + (S.hist.length ? 'you listen most around ' + (peak % 12 || 12) + (peak < 12 ? ' am' : ' pm') : '') + '</span><span>11 pm</span></div></div>' +
-    (period === 'all' ? '<div class="card"><h3>Where the plays came from</h3><div class="split"><i style="width:' + (100 - cPct) + '%;background:#7c5cff"></i><i style="width:' + cPct + '%;background:var(--ac)"></i></div><div class="note">Rhythm ' + S.basePlays.toLocaleString() + ' · Collied ' + S.extra.length.toLocaleString() + '</div></div>' : '') +
+    (period === 'all' ? '<div class="card"><h3>Where the plays came from</h3><div class="split"><i style="width:' + (100 - cPct) + '%;background:#7c5cff"></i><i style="width:' + cPct + '%;background:var(--ac)"></i></div><div class="note">Rhythm ' + S.basePlays.toLocaleString(LOC()) + ' · Collied ' + S.extra.length.toLocaleString(LOC()) + '</div></div>' : '') +
     '<div class="card"><h3>Top songs</h3>' + rows(S.counts, id => { const n = S.names[id] || {}; return [h(n.title || ('Song ' + id)), h(n.artist || '')]; }, 10, 'song') + '</div>' +
     '<div class="card"><h3>Top artists</h3>' + rows(S.arts, a => [h(a), ''], 10, 'artist') + '</div>';
   el.querySelectorAll('b[data-n]').forEach(b => tween(b, +b.dataset.n, +b.dataset.d, b.dataset.s));
   wireStats(S, el);
 }
 
+const agoMs = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.getTime(); };   // n days ago, safe across daylight-saving changes
 const lisMs = e => e.listenedMs || Math.min(Math.max(0, (e.endTimestamp || 0) - (e.startTimestamp || 0)), e.durationMs || 9e9);
 const clock = ts => { const d = new Date(ts); return ((d.getHours() % 12) || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + (d.getHours() < 12 ? ' am' : ' pm'); };
 const hm = ms => { const m = Math.round(ms / 60000); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' m'; };
-function dayLabel(k){ const t = dayKey(Date.now()), y = dayKey(Date.now() - 864e5); const d = new Date(k + 'T12:00:00'); const s = d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }); return k === t ? 'Today · ' + s : k === y ? 'Yesterday · ' + s : s; }
+function dayLabel(k){ const t = dayKey(Date.now()), y = dayKey(agoMs(1)); const d = new Date(k + 'T12:00:00'); const s = d.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }); return k === t ? 'Today · ' + s : k === y ? 'Yesterday · ' + s : s; }
 function shiftDay(n){ const d = new Date(dayPick + 'T12:00:00'); d.setDate(d.getDate() + n); if (d.getTime() > Date.now() + 864e5) return; dayPick = dayKey(d.getTime()); renderStats(); }
 function renderDay(){
   if (!dayPick) dayPick = dayKey(Date.now());
@@ -290,8 +294,8 @@ function renderDay(){
   const tot = ents.reduce((a, e) => a + lisMs(e), 0), uniq = new Set(ents.map(e => e.songId)).size;
   const hrs = new Array(24).fill(0); ents.forEach(e => { hrs[new Date(e.startTimestamp).getHours()] += lisMs(e); }); const hmx = Math.max(1, ...hrs);
   const mins = {}; S.hist.forEach(e => { const k = dayKey(e.startTimestamp); mins[k] = (mins[k] || 0) + lisMs(e); });
-  let mm = 1; for (let i = 0; i < 14; i++){ const k = dayKey(Date.now() - i * 864e5); mm = Math.max(mm, mins[k] || 0); }
-  let strip = ''; for (let i = 13; i >= 0; i--){ const dt = new Date(Date.now() - i * 864e5), k = dayKey(dt.getTime()); strip += '<button data-d="' + k + '" class="' + (k === dayPick ? 'on' : '') + '"><small>' + dt.toLocaleDateString(undefined, { weekday: 'short' }) + '</small><b>' + dt.getDate() + '</b><i style="height:' + Math.max(3, Math.round((mins[k] || 0) / mm * 18)) + 'px' + ((mins[k] || 0) ? '' : ';opacity:.25') + '"></i></button>'; }
+  let mm = 1; for (let i = 0; i < 14; i++){ const k = dayKey(agoMs(i)); mm = Math.max(mm, mins[k] || 0); }
+  let strip = ''; for (let i = 13; i >= 0; i--){ const dt = new Date(agoMs(i)), k = dayKey(dt.getTime()); strip += '<button data-d="' + k + '" class="' + (k === dayPick ? 'on' : '') + '"><small>' + dt.toLocaleDateString(LOC(), { weekday: 'short' }) + '</small><b>' + dt.getDate() + '</b><i style="height:' + Math.max(3, Math.round((mins[k] || 0) / mm * 18)) + 'px' + ((mins[k] || 0) ? '' : ';opacity:.25') + '"></i></button>'; }
   el.innerHTML =
     '<div class="daynav"><button class="rb" id="dprev" aria-label="Previous day">' + IC('left') + '</button><div class="dlabel"><b>' + h(dayLabel(dayPick)) + '</b><label class="dpick">Pick a date<input type="date" id="dinput" value="' + dayPick + '" max="' + dayKey(Date.now()) + '"></label></div><button class="rb" id="dnext" aria-label="Next day"><svg class="i rt180"><use href="#i-left"/></svg></button></div>' +
     '<div class="daystrip" id="dstrip">' + strip + '</div>' +
@@ -329,7 +333,7 @@ function songIns(id){
   const facts = [['Plays', c + ' (' + pct(c, tot) + ' of all)'], ['Artist', n.artist || 'Unknown']];
   if (ev.length){
     const t = ev.reduce((a, e) => a + lisMs(e), 0), hs = topOf(tally(ev, e => new Date(e.startTimestamp).getHours()), 1)[0], ds = topOf(tally(ev, e => new Date(e.startTimestamp).getDay()), 1)[0], f = ev.reduce((a, e) => Math.min(a, e.startTimestamp), 9e15), l = ev.reduce((a, e) => Math.max(a, e.startTimestamp), 0);
-    facts.push(['Time spent', hm(t)], ['You usually play it', partOf(+hs[0]) + ' (' + hr12(+hs[0]) + ')'], ['Favourite day', DOWS[+ds[0]]], ['First seen', new Date(f).toLocaleDateString()], ['Last played', new Date(l).toLocaleDateString()]);
+    facts.push(['Time spent', hm(t)], ['You usually play it', partOf(+hs[0]) + ' (' + hr12(+hs[0]) + ')'], ['Favourite day', DOWS[+ds[0]]], ['First seen', new Date(f).toLocaleDateString(LOC())], ['Last played', new Date(l).toLocaleDateString(LOC())]);
     const sk = ev.filter(e => e.durationMs && lisMs(e) < e.durationMs * 0.5).length; facts.push(['Skipped early', sk + ' of ' + ev.length + ' (' + pct(sk, ev.length) + ')']);
   }
   const links = []; const tr = tracks.find(t => t.sid === id || String(t.id) === String(id));
@@ -650,7 +654,7 @@ async function infoSheet(t){
   const c = compute('all'), plays = Math.max(es.length, c.counts[t.sid] || 0);
   const first = es.length ? Math.min(...es.map(e => e.startTimestamp || Infinity)) : 0, last = es.length ? Math.max(...es.map(e => e.endTimestamp || e.startTimestamp || 0)) : 0;
   const day = []; for (let i = 6; i >= 0; i--){ const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - i); const a = d.getTime(); day.push(es.filter(e => (e.startTimestamp || 0) >= a && (e.startTimestamp || 0) < a + 864e5).length); }
-  const mx = Math.max(1, ...day), dt = ts => ts ? new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + new Date(ts).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Never';
+  const mx = Math.max(1, ...day), dt = ts => ts ? new Date(ts).toLocaleDateString(LOC(), { day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + new Date(ts).toLocaleTimeString(LOC(), { hour: 'numeric', minute: '2-digit' }) : 'Never';
   const hm = ms2 => { const m = Math.round(ms2 / 60000); return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'; };
   const f = await trGet(t.id).catch(() => null), lyrRow = await kvGet('lyr:' + t.id).catch(() => null);
   const ext = ((t.name || '').match(/\.([a-z0-9]+)$/i) || [])[1], size = f && f.blob ? f.blob.size : 0, ab = loops[t.id];
@@ -1182,7 +1186,7 @@ async function importBackup(file){
 function info(){
   const el = $('#impinfo'); if (!backup){ el.textContent = 'No backup imported yet.'; return; }
   const H = histData();
-  el.textContent = 'Rhythm backup from ' + new Date(backup.timestamp).toLocaleString() + ' · ' + (+backup.stats_rhythm_guard_data.songs_played || 0).toLocaleString() + ' plays · Collied added ' + H.extra.length + ' · ' + tracks.filter(t => !t.sid.startsWith('c')).length + '/' + tracks.length + ' songs matched.';
+  el.textContent = 'Rhythm backup from ' + new Date(backup.timestamp).toLocaleString(LOC()) + ' · ' + (+backup.stats_rhythm_guard_data.songs_played || 0).toLocaleString(LOC()) + ' plays · Collied added ' + H.extra.length + ' · ' + tracks.filter(t => !t.sid.startsWith('c')).length + '/' + tracks.length + ' songs matched.';
 }
 $('#impfile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); });
 function exportBackup(){
@@ -1847,3 +1851,11 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   const fs = $('#f-seek'), pf = () => fs.style.setProperty('--p', (fs.value / 10) + '%');
   fs.addEventListener('input', pf); audio.addEventListener('timeupdate', pf); audio.addEventListener('loadedmetadata', pf); new MutationObserver(pf).observe(fs, { attributes: true }); setInterval(pf, 700); pf();
 })();
+
+
+// ================= v2.11 language: redraw what depends on the language (dates, lists, stats) =================
+window.addEventListener('collied-lang', () => {
+  try { renderList(); } catch (e) {}
+  try { renderStats(); } catch (e) {}
+  try { info(); } catch (e) {}
+});

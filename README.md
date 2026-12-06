@@ -4,6 +4,18 @@ A personal offline music player for Android. Pure black, made for OLED. It plays
 
 Collied is built for one person's daily use. It is not a commercial product.
 
+## v2.11 - Japanese / English language option
+
+- Settings > Look > Language: English or 日本語, switches every screen at once (no restart)
+- Song names, artists and lyrics are never translated
+- Android notification and quick-settings tile text is still English (native side, not changed)
+
+## v2.10 - Frosted glass, Stats fixes, new player dock
+
+- Neutral frosted glass (no red/blue edges), glass switch with press swell
+- Stats: all-time artist/time/streak calculation fixes, day label fixes
+- Big player bottom 4 buttons: one frosted dock
+
 ## Screenshots
 
 | Player | Mini bar | Speed and pitch |
@@ -72,6 +84,7 @@ Collied is built for one person's daily use. It is not a commercial product.
 | `index.html`, `style.css` | Screens and design |
 | `app.js` | Everything the app does |
 | `meta.js` | Reads tags and covers from song files |
+| `i18n.js` | English / Japanese translation layer (phrase table + patterns) |
 | `sw.js`, `manifest.json`, `icon-*.png` | Installable web app (PWA) |
 | `package.json`, `capacitor.config.json` | Android wrapper (Capacitor) |
 | `.github/workflows/build.yml` | Builds the signed APK |
