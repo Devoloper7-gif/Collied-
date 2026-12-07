@@ -1,6 +1,6 @@
 'use strict';
 window.LOC = window.LOC || (() => undefined);   // i18n.js adds the real one
-const VERSION = 'v2.11';
+const VERSION = 'v2.12';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -1366,7 +1366,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   // ---- drag the full player down = shrink into the mini bar ----
   let dg = null;
   full.addEventListener('pointerdown', e => {
-    if (e.target.closest('input,#lyr,#f-wave')) return; if (lyrShown && e.target.closest('.f-stage')) return;
+    if (e.target.closest('input,#lyr,#f-wave')) return; if (e.target.closest('.f-stage')) return;   // v2.12: the cover is for the circle gesture; minimise by dragging the title area or tapping the arrow
     dg = { x: e.clientX, y: e.clientY, t: Date.now(), on: false, id: e.pointerId };
   });
   full.addEventListener('pointermove', e => {
@@ -1381,6 +1381,52 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
     else { full.classList.remove('dragging'); full.style.transform = ''; full.style.opacity = ''; }
   };
   full.addEventListener('pointerup', endDrag); full.addEventListener('pointercancel', endDrag);
+
+  // ---- v2.12: draw a circle on the cover. Clockwise = dim everything (in-app always-on look), anticlockwise = back ----
+  let aod = false, aodCi = null, aodShiftT = 0;
+  const aodOn = () => { try { return localStorage.getItem('collied_aod') !== 'off'; } catch (e) { return true; } };
+  const aodDeg = () => { try { const v = +localStorage.getItem('collied_aoddeg'); return v >= 180 && v <= 400 ? v : 300; } catch (e) { return 300; } };
+  const trail = (() => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.id = 'aodtr'; s.innerHTML = '<polyline points=""/>'; full.appendChild(s); return s.firstChild; })();
+  function aodShift(){ const r = () => Math.round((Math.random() * 2 - 1) * 7) + 'px'; full.style.setProperty('--sx', r()); full.style.setProperty('--sy', r()); }   // moves wave and play button a few pixels every minute (OLED burn-in)
+  function aodSet(on, fromBack){
+    if (on === aod) return; aod = on;
+    full.classList.toggle('aod', on); full.classList.remove('adraw'); full.style.removeProperty('--ap'); trail.setAttribute('points', '');
+    clearInterval(aodShiftT);
+    if (on){ pushUI(() => { aodSet(false, true); }); aodShift(); aodShiftT = setInterval(aodShift, 60000); }
+    else { full.style.removeProperty('--sx'); full.style.removeProperty('--sy'); if (!fromBack) popUI(); }
+    if (window.__awake) window.__awake.apply();
+  }
+  window.__aod = { get on(){ return aod; }, set: aodSet };
+  const aodEnd = () => { if (!aodCi) return; const c = aodCi; aodCi = null; trail.setAttribute('points', ''); if (c.on){ full.classList.remove('adraw'); full.style.removeProperty('--ap'); } };
+  full.addEventListener('pointerdown', e => {
+    if (!aodOn() || full.hidden || full.classList.contains('closing') || e.isPrimary === false) return;
+    if (e.target.closest('button,input,#f-wave,#f-play,#lyr')) return;
+    if (!aod && (!e.target.closest('.f-stage') || lyrShown)) return;
+    aodCi = { id: e.pointerId, pts: [[e.clientX, e.clientY]], ang: 0, h: null, ax: e.clientX, ay: e.clientY, x0: e.clientX, x1: e.clientX, y0: e.clientY, y1: e.clientY, on: false };
+  });
+  full.addEventListener('pointermove', e => {
+    const c = aodCi; if (!c || e.pointerId !== c.id) return;
+    c.pts.push([e.clientX, e.clientY]);
+    // how far the finger has turned: add up the change of direction (a full circle turns 360 degrees; a straight swipe turns about 0)
+    const dx = e.clientX - c.ax, dy = e.clientY - c.ay;
+    if (Math.hypot(dx, dy) >= 9){
+      const h = Math.atan2(dy, dx);
+      if (c.h !== null){ let d = h - c.h; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; c.ang += d * 180 / Math.PI; }
+      c.h = h; c.ax = e.clientX; c.ay = e.clientY;
+      c.x0 = Math.min(c.x0, e.clientX); c.x1 = Math.max(c.x1, e.clientX); c.y0 = Math.min(c.y0, e.clientY); c.y1 = Math.max(c.y1, e.clientY);
+    }
+    const deg = aodDeg();
+    if (!c.on && Math.abs(c.ang) > 70 && Math.min(c.x1 - c.x0, c.y1 - c.y0) > 28 && (aod ? c.ang < 0 : c.ang > 0)){      // it is a circle, not a swipe or a tap: take over from the other gestures
+      c.on = true; tap = null; taps = 0; clearTimeout(tapT); clearTimeout(lp); if (dg){ if (dg.raf) cancelAnimationFrame(dg.raf); dg = null; full.classList.remove('dragging'); full.style.transform = ''; }
+      full.classList.add('adraw'); try { full.setPointerCapture(c.id); } catch (x) {}
+    }
+    if (!c.on) return;
+    const p = aod ? 1 + c.ang / deg : c.ang / deg; full.style.setProperty('--ap', Math.max(0, Math.min(1, p)).toFixed(3));
+    const r = full.getBoundingClientRect(); trail.setAttribute('points', c.pts.map(q => (q[0] - r.left) + ',' + (q[1] - r.top)).join(' '));
+    if ((!aod && c.ang >= deg) || (aod && c.ang <= -deg)){ const to = !aod; aodCi = null; buzz(to ? 18 : 10); aodSet(to); }
+  });
+  full.addEventListener('pointerup', aodEnd); full.addEventListener('pointercancel', aodEnd);
+  full.addEventListener('dragstart', e => e.preventDefault());
 
   // ---- drag the mini bar up = grow into the full player ----
   let mg = null;
@@ -1447,6 +1493,9 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   Object.keys(ACC).forEach(k => { const b = document.createElement('button'); b.textContent = k; b.dataset.v = k; b.style.borderLeft = '4px solid ' + ACC[k][0]; b.onclick = () => { th.ac = k; apply(); }; $('#t-ac').appendChild(b); });
   Object.keys(FNT).forEach(k => { const b = document.createElement('button'); b.textContent = k; b.dataset.v = k; b.style.fontFamily = FNT[k]; b.onclick = () => { th.font = k; apply(); }; $('#t-font').appendChild(b); });
   apply();
+  { const s = $('#aodsw'); if (s){ let on = true; try { on = localStorage.getItem('collied_aod') !== 'off'; } catch (e) {} s.checked = on; s.onchange = () => { try { localStorage.setItem('collied_aod', s.checked ? 'on' : 'off'); } catch (e) {} if (!s.checked && window.__aod && window.__aod.on) window.__aod.set(false); };
+    const paint = () => { let d = 300; try { d = +localStorage.getItem('collied_aoddeg') || 300; } catch (e) {} document.querySelectorAll('#t-aod button').forEach(b => b.classList.toggle('on', +b.dataset.d === d)); }; paint();
+    document.querySelectorAll('#t-aod button').forEach(b => b.onclick = () => { try { localStorage.setItem('collied_aoddeg', b.dataset.d); } catch (e) {} paint(); }); } }
   const fs = $('#fadesw'); fs.checked = fadeOn; fs.onchange = () => { fadeOn = fs.checked; try { localStorage.setItem('collied_fade', fadeOn ? 'on' : 'off'); } catch (e) {} };
 })();
 
@@ -1636,7 +1685,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
 // ---- keep the screen on while the big lyrics page is open
 (function(){
   const pg = $('#lpage'); let lock = null;
-  const want = () => !pg.hidden;
+  const want = () => !pg.hidden || !!(window.__aod && window.__aod.on);
   async function apply(){
     const on = want();
     if (NPM && NPM.keepAwake){ try { NPM.keepAwake({ on }); } catch (e) {} }

@@ -4,6 +4,13 @@ A personal offline music player for Android. Pure black, made for OLED. It plays
 
 Collied is built for one person's daily use. It is not a commercial product.
 
+## v2.12 - Circle to dim (in-app always-on look)
+
+- Big player: draw a circle on the cover. Clockwise dims everything (only dimmed cover, wave and play/pause stay); anticlockwise, or the Back button, brings it back
+- Screen stays on while dimmed; wave and play button shift a few pixels every minute (OLED burn-in)
+- Settings > Player: Circle to dim on/off and Circle size
+- Dragging the cover down no longer minimises the player (use the title area or the arrow)
+
 ## v2.11 - Japanese / English language option
 
 - Settings > Look > Language: English or 日本語, switches every screen at once (no restart)
@@ -18,10 +25,9 @@ Collied is built for one person's daily use. It is not a commercial product.
 
 ## Screenshots
 
-| Library | Now Playing | Stats |
-| :---: | :---: | :---: |
-| <img src="library.jpg" width="250" /> | <img src="player.jpg" width="250" /> | <img src="stats.jpg" width="250" /> |
-
+| Player | Mini bar | Speed and pitch |
+| --- | --- | --- |
+| ![Player](screenshots/screen-player.jpg) | ![Mini bar](screenshots/ui-mini.jpg) | ![Speed and pitch](screenshots/ui-speed.jpg) |
 
 ## What it does
 

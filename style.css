@@ -530,3 +530,21 @@ html.saver #mini,html.saver .sheet .sh-box,html.saver #nav{background:#141418}
 html.surf-soft .sw input,html.surf-flat .sw input{-webkit-backdrop-filter:none;backdrop-filter:none}
 html.saver .f-ext,html.saver .sw input{-webkit-backdrop-filter:none;backdrop-filter:none}
 html.noanim .f-ext button{animation:none}
+
+/* v2.12 in-app always-on look: circle on the cover dims everything, only cover, wave and play stay */
+#aodtr{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:9;animation:none!important;overflow:visible}
+#aodtr polyline{fill:none;stroke:var(--ac);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 6px var(--ac));opacity:.85}
+#full .f-top,#full .f-t,#full .f-times,#full #f-seek,#full .f-ext,#full .f-ctl>button:not(#f-play),#full .f-stage,#full #f-wave,#full #f-play{transition:opacity .45s var(--ease),filter .5s var(--ease),translate .8s var(--ease)}
+#full.aod{background:#000}
+#full.aod .f-top,#full.aod .f-t,#full.aod .f-times,#full.aod #f-seek,#full.aod .f-ext,#full.aod .f-ctl>button:not(#f-play){opacity:0;pointer-events:none}
+#full.aod .f-stage{filter:brightness(.3) grayscale(.35)}
+#full.aod>.glow{opacity:0}
+#full.aod #f-wave{opacity:.6;translate:var(--sx,0) var(--sy,0)}
+#full.aod #f-play{filter:brightness(.5);translate:var(--sx,0) var(--sy,0)}
+/* live scrub while the finger draws (--ap goes 0 to 1) */
+#full.adraw .f-top,#full.adraw .f-t,#full.adraw .f-times,#full.adraw #f-seek,#full.adraw .f-ext,#full.adraw .f-ctl>button:not(#f-play){opacity:calc(1 - var(--ap,0));transition:none}
+#full.adraw .f-stage{filter:brightness(calc(1 - .7 * var(--ap,0))) grayscale(calc(.35 * var(--ap,0)));transition:none}
+#full.adraw #f-wave{opacity:calc(1 - .4 * var(--ap,0));transition:none}
+#full.adraw #f-play{filter:brightness(calc(1 - .5 * var(--ap,0)));transition:none}
+html.noanim #full .f-stage,html.noanim #full #f-wave,html.noanim #full #f-play{transition:none}
+#full{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}

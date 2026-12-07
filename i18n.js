@@ -134,6 +134,8 @@
     'Playback stops in':'再生停止まで','A to B':'A 〜 B','File':'ファイル','Songs played 10+ times':'10回以上再生した曲',
     'Time-based details appear after you play songs in this app.':'時間に関する詳細は、このアプリで曲を再生すると表示されます。','You do not play music at this hour.':'この時間帯には音楽を再生していません。',
     'no (this is the browser version, no system notification here)':'いいえ(ブラウザ版のため、システム通知はありません)',
+    'Circle to dim':'円を描いて暗くする','Draw a circle on the cover: clockwise dims the screen, anticlockwise brings it back':'カバー上で円を描きます。時計回りで画面が暗くなり、反時計回りで元に戻ります',
+    'Circle size':'円の大きさ','Easy':'小さめ','Normal':'標準','How far you turn your finger before the screen dims. The Back button also leaves the dimmed screen.':'画面が暗くなるまでに指を回す量です。戻るボタンでも暗い画面から戻れます。',
     // misc
     'Collied':'Collied','Content-Type':'Content-Type','None ':'なし'
   };
