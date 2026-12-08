@@ -329,6 +329,13 @@ jobs:
               }
 
               @PluginMethod
+              public void setWide(PluginCall call) {
+                  Integer v = call.getInt("v");
+                  NativePlayer.get(getContext()).setWide((v == null ? 0 : v) / 100f);
+                  call.resolve();
+              }
+
+              @PluginMethod
               public void setFx(PluginCall call) {
                   Integer e = call.getInt("e"), r = call.getInt("r");
                   NativePlayer.get(getContext()).setFx((e == null ? 0 : e) / 100f, (r == null ? 0 : r) / 100f);
@@ -1051,12 +1058,69 @@ jobs:
               }
               private final Fx fx = new Fx();
               void setFx(float echo, float rev) { fx.echo = Math.max(0f, Math.min(1f, echo)); fx.rev = Math.max(0f, Math.min(1f, rev)); }
+              /** Wide stereo: bass below 150 Hz is kept mono and centred, everything above gets a wider side signal (mid/side). Pure maths, no Android classes. */
+              static final class WideDsp {
+                  static final double FC = 150.0;
+                  private double[] b0 = new double[2], b1 = new double[2], b2 = new double[2], a1 = new double[2], a2 = new double[2];   // [0] low-pass, [1] high-pass (Butterworth 2nd order; two in a row = Linkwitz-Riley 4th order)
+                  private final double[][] z1 = new double[4][2], z2 = new double[4][2];                                               // [channel*2 + stage][low/high]
+                  float width = 1f, wet = 0f;
+                  void configure(int rate) {
+                      double w = 2 * Math.PI * FC / rate, cs = Math.cos(w), al = Math.sin(w) / (2 * 0.70710678118), a0 = 1 + al;
+                      a1[0] = a1[1] = -2 * cs / a0; a2[0] = a2[1] = (1 - al) / a0;
+                      b0[0] = (1 - cs) / 2 / a0; b1[0] = (1 - cs) / a0; b2[0] = b0[0];
+                      b0[1] = (1 + cs) / 2 / a0; b1[1] = -(1 + cs) / a0; b2[1] = b0[1];
+                      for (double[] a : z1) { a[0] = 0; a[1] = 0; } for (double[] a : z2) { a[0] = 0; a[1] = 0; }
+                  }
+                  private double bq(int k, int t, double x) {                      // k = channel*2+stage, t = 0 low / 1 high
+                      double y = b0[t] * x + z1[k][t]; z1[k][t] = b1[t] * x - a1[t] * y + z2[k][t]; z2[k][t] = b2[t] * x - a2[t] * y; return y;
+                  }
+                  /** One stereo frame in, one out (values -1..1). target = wanted wet amount 0..1, w = wanted width. */
+                  void frame(float l, float r, float target, float w, float[] out) {
+                      width += (w - width) * 0.002f; wet += (target - wet) * 0.002f;
+                      double lowL = bq(1, 0, bq(0, 0, l)), lowR = bq(3, 0, bq(2, 0, r));
+                      double hiL = bq(1, 1, bq(0, 1, l)), hiR = bq(3, 1, bq(2, 1, r));
+                      double low = 0.5 * (lowL + lowR), m = 0.5 * (hiL + hiR), s = 0.5 * (hiL - hiR) * width;
+                      double comp = 1.0 / (1.0 + 0.2 * (width - 1.0));
+                      double ol = (low + m + s) * comp, or = (low + m - s) * comp;
+                      double a = wet, b = 1 - wet;
+                      out[0] = (float) (l * b + ol * a); out[1] = (float) (r * b + or * a);
+                  }
+              }
+              static final class Wide extends BaseAudioProcessor {
+                  volatile float level = 0f;                                        // 0 = off, 0.3 low, 0.6 mid, 0.9 high
+                  private final WideDsp dsp = new WideDsp(); private final float[] o = new float[2];
+                  @Override protected AudioFormat onConfigure(AudioFormat f) {
+                      if (f.encoding != C.ENCODING_PCM_16BIT || f.channelCount != 2) return AudioFormat.NOT_SET;   // mono or other formats: stay out of the way
+                      dsp.configure(f.sampleRate); return f;
+                  }
+                  @Override public void queueInput(ByteBuffer in) {
+                      int n = in.remaining(); if (n == 0) return;
+                      ByteBuffer out = replaceOutputBuffer(n);
+                      float lv = level;
+                      if (lv < 0.01f && dsp.wet < 0.001f) { out.put(in); out.flip(); return; }
+                      float target = lv < 0.01f ? 0f : 1f, w = 1f + lv * 0.9f;
+                      try {
+                          while (in.remaining() >= 4) {
+                              float l = in.getShort() / 32768f, r = in.getShort() / 32768f;
+                              dsp.frame(l, r, target, w, o);
+                              float y = o[0], z = o[1];
+                              if (y > 1f) y = 1f; else if (y < -1f) y = -1f;
+                              if (z > 1f) z = 1f; else if (z < -1f) z = -1f;
+                              out.putShort((short) (y * 32767f)); out.putShort((short) (z * 32767f));
+                          }
+                      } catch (RuntimeException e) { dsp.wet = 0f; level = 0f; }
+                      while (in.remaining() > 0) out.put(in.get());                    // keep any leftover bytes so no audio is lost
+                      out.flip();
+                  }
+              }
+              private final Wide wide = new Wide();
+              void setWide(float v) { wide.level = Math.max(0f, Math.min(1f, v)); }
 
               private ExoPlayer player() {
                   if (p != null) return p;
                   ExoPlayer x = new ExoPlayer.Builder(ctx, new DefaultRenderersFactory(ctx) {
                       @Override protected AudioSink buildAudioSink(Context c, boolean enableFloat, boolean enableParams) {
-                          return new DefaultAudioSink.Builder(c).setEnableFloatOutput(enableFloat).setEnableAudioTrackPlaybackParams(enableParams).setAudioProcessors(new AudioProcessor[] { fx }).build();
+                          return new DefaultAudioSink.Builder(c).setEnableFloatOutput(enableFloat).setEnableAudioTrackPlaybackParams(enableParams).setAudioProcessors(new AudioProcessor[] { fx, wide }).build();
                       }
                   }).build();
                   x.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true);
