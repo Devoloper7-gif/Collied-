@@ -4,6 +4,13 @@ A personal offline music player for Android. Pure black, made for OLED. It plays
 
 Collied is built for one person's daily use. It is not a commercial product.
 
+## v2.13 - Spatial audio
+
+- System sheet: a long Spatial audio button under Echo and Reverb opens a full screen with two modes: Stereo (sound from the left and right ear, animated side waves) and Spatial (360 degree look, rotating rings around the head), plus Low / Mid / High strength
+- Spatial = wide stereo (mid/side). Bass below 150 Hz stays in the centre; above it the side signal is widened. No delay, no crossfeed, mono-safe. It is not HRTF 3D and does not follow your head
+- Android: `Wide` audio processor after Echo/Reverb. Browser/PWA: the same idea with Web Audio, so it also works without installing the APK
+- The maths was tested on its own and the screen in Chromium; the Android build and the sound were not tested on a phone
+
 ## v2.12 - Circle to dim (in-app always-on look)
 
 - Big player: draw a circle on the cover. Clockwise dims everything (only dimmed cover, wave and play/pause stay); anticlockwise, or the Back button, brings it back
@@ -25,9 +32,9 @@ Collied is built for one person's daily use. It is not a commercial product.
 
 ## Screenshots
 
-| Player | Mini bar | Speed and pitch |
+| Player | Stats | Mini player |
 | --- | --- | --- |
-| ![Player](screenshots/screen-player.jpg) | ![Mini bar](screenshots/ui-mini.jpg) | ![Speed and pitch](screenshots/ui-speed.jpg) |
+| ![Player](screenshots/screen-player.jpg) | ![Stats](screenshots/screen-stats.jpg) | ![Mini player](screenshots/ui-miniplayer.jpg) |
 
 ## What it does
 

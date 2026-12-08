@@ -548,3 +548,60 @@ html.noanim .f-ext button{animation:none}
 #full.adraw #f-play{filter:brightness(calc(1 - .5 * var(--ap,0)));transition:none}
 html.noanim #full .f-stage,html.noanim #full #f-wave,html.noanim #full #f-play{transition:none}
 #full{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+
+/* v2.13 Spatial audio screen */
+.spabtn{width:100%;margin-top:12px;display:flex;align-items:center;gap:14px;text-align:left;padding:14px 16px;border-radius:20px}
+.spabtn .spi{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.08);color:var(--tx);flex:none}.spabtn .spi .i{width:20px;height:20px}
+.spabtn b{display:block;font-size:15px}.spabtn small{display:block;font-size:12px;color:var(--mu);margin-top:1px}
+.spabtn .chev{margin-left:auto;width:9px;height:9px;border-right:2px solid var(--mu);border-top:2px solid var(--mu);transform:rotate(45deg);flex:none}
+.spabtn.on .spi{background:rgba(200,255,61,.16);color:var(--ac)}.spabtn.on small{color:var(--ac)}
+#spa{position:fixed;inset:0;z-index:90;background:#000;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 8px) 0 calc(env(safe-area-inset-bottom,0px) + 18px);overflow:auto;opacity:0;transform:translateY(24px) scale(.98);transition:opacity .35s var(--ease),transform .45s var(--spring)}
+#spa[hidden]{display:none}#spa.open{opacity:1;transform:none}#spa.closing{opacity:0;transform:translateY(24px) scale(.98)}
+.spa-top{width:100%;display:flex;align-items:center;gap:6px;padding:6px 10px}
+.spa-top h2{margin:0;font-size:20px;font-weight:700}
+.spa-back{width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--tx);display:grid;place-items:center}.spa-back svg{width:24px;height:24px}.spa-back:active{background:rgba(255,255,255,.1)}
+.spa-stage{position:relative;width:320px;height:320px;max-width:92vw;flex:none;margin-top:4px;--R:130px;--spd:16s}
+#spa[data-lv="30"] .spa-stage{--R:104px;--spd:22s}#spa[data-lv="60"] .spa-stage{--R:130px;--spd:16s}#spa[data-lv="90"] .spa-stage{--R:158px;--spd:11s}
+.spa-halo{position:absolute;left:50%;top:50%;width:220px;height:220px;margin:-110px;border-radius:50%;background:radial-gradient(closest-side,rgba(200,255,61,.22),transparent 70%);opacity:0;transform:scale(.6);transition:opacity .6s,transform .8s var(--spring)}
+#spa[data-m=spatial] .spa-halo{opacity:1;transform:scale(1.25)}
+/* the head (seen from above) with two ears */
+.spa-head{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px;z-index:3}
+.spa-head b{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff,#8a8a8a 70%,#4b4b4b);box-shadow:0 8px 24px rgba(0,0,0,.6)}
+.spa-head .ear{position:absolute;top:50%;width:14px;height:34px;margin-top:-17px;border-radius:9px;background:#d9d9d9;transition:background .4s,box-shadow .4s}
+.spa-head .ear.l{left:-9px}.spa-head .ear.r{right:-9px}
+#spa[data-m=spatial] .spa-head .ear{background:var(--ac);box-shadow:0 0 14px rgba(200,255,61,.7)}
+/* stereo: sound arcs leave the left and right ear */
+.spa-wv{position:absolute;top:50%;width:0;height:0;transition:opacity .45s}
+.spa-wv.l{left:calc(50% - 52px)}.spa-wv.r{left:calc(50% + 52px)}
+.spa-wv i{position:absolute;left:-50px;top:-50px;width:100px;height:100px;border-radius:50%;border:3px solid rgba(255,255,255,.7);opacity:0;animation:spaW 2.4s ease-out infinite}
+.spa-wv.l i{clip-path:inset(0 50% 0 0)}.spa-wv.r i{clip-path:inset(0 0 0 50%)}
+.spa-wv i:nth-child(2){animation-delay:.8s}.spa-wv i:nth-child(3){animation-delay:1.6s}
+@keyframes spaW{0%{transform:scale(.25);opacity:.9}100%{transform:scale(1.7);opacity:0}}
+#spa[data-m=spatial] .spa-wv{opacity:0}
+/* spatial: discs orbit the head in 3D */
+.spa-3d{position:absolute;inset:0;perspective:760px;opacity:0;transform:scale(.35);transition:opacity .6s,transform .9s var(--spring);pointer-events:none}
+#spa[data-m=spatial] .spa-3d{opacity:1;transform:scale(1)}
+.spa-orb{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d;transform:rotateX(-18deg) rotateY(0deg);animation:spaSpin var(--spd) linear infinite}
+@keyframes spaSpin{to{transform:rotateX(-18deg) rotateY(360deg)}}
+.ring{position:absolute;left:-62px;top:-23px;width:124px;height:46px;border-radius:50%;border:2px solid var(--ac);background:radial-gradient(closest-side,rgba(200,255,61,.1),rgba(200,255,61,.02));box-shadow:0 0 18px rgba(200,255,61,.38),inset 0 0 16px rgba(200,255,61,.2);transform:rotateY(var(--a)) translateZ(var(--R)) translateY(var(--y)) rotateX(68deg);animation:spaB 3.2s ease-in-out var(--d) infinite alternate}
+@keyframes spaB{from{opacity:.45}to{opacity:1}}
+/* caption, mode buttons, strength */
+.spa-cap{margin-top:8px;text-align:center;padding:0 24px;min-height:62px}.spa-cap b{display:block;font-size:22px;font-weight:700}.spa-cap span{display:block;color:var(--mu);font-size:13px;line-height:1.45;margin-top:4px}
+.spa-modes{display:flex;gap:34px;margin-top:10px}
+.spa-modes button{border:0;background:none;color:var(--mu);display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.spa-modes button i{width:74px;height:74px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.2);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);transition:transform .4s var(--spring),background .3s,color .3s,box-shadow .3s}
+.spa-modes button i svg{width:36px;height:36px}
+.spa-modes button:active i{transform:scale(.9)}
+.spa-modes button.on{color:var(--ac)}.spa-modes button.on i{background:var(--ac);color:#000;border-color:var(--ac);box-shadow:0 0 26px rgba(200,255,61,.45);transform:scale(1.06)}
+.spa-str{display:flex;gap:4px;margin-top:20px;padding:4px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);transition:opacity .4s}
+.spa-str button{border:0;background:none;color:var(--mu);padding:9px 22px;border-radius:999px;font-weight:600;font-size:13px;transition:background .25s,color .25s,transform .3s var(--spring)}
+.spa-str button.on{background:var(--ac);color:#000}.spa-str button:active:not(:disabled){transform:scale(.93)}.spa-str button:disabled{opacity:.4}
+#spa[data-m=stereo] .spa-str{opacity:.35}
+.spa-note{margin:18px 26px 0;max-width:420px;text-align:center;color:var(--mu);font-size:12px;line-height:1.55}
+#spa.bump .spa-stage{animation:spaBump .5s var(--spring)}
+@keyframes spaBump{0%{transform:scale(.94)}100%{transform:scale(1)}}
+html.noanim #spa,html.noanim #spa *{animation:none!important;transition:none!important}
+html.saver #spa .spa-wv i,html.saver #spa .ring{animation:none;box-shadow:none}
+html.saver #spa .spa-modes button i,html.saver #spa .spa-str{-webkit-backdrop-filter:none;backdrop-filter:none}
+html.calm #spa .ring{animation-duration:6s}
+@media (max-height:700px){.spa-stage{width:260px;height:260px;margin-top:0}.spa-cap{min-height:50px}.spa-modes button i{width:62px;height:62px}.spa-note{margin-top:10px}}

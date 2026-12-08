@@ -1,6 +1,6 @@
 'use strict';
 window.LOC = window.LOC || (() => undefined);   // i18n.js adds the real one
-const VERSION = 'v2.12';
+const VERSION = 'v2.13';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -1647,10 +1647,39 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   const poll = async () => { if (!NPM) return; try { const r = await NPM.audioInfo(); if (r && r.max){ info = r; } } catch (e) {} };
   // echo + reverb: each button goes Off -> Low -> Mid -> High -> Off; remembered
   const LV = [0, 30, 60, 90], LN = ['Off', 'Low', 'Mid', 'High'];
-  const fxv = { echo: 0, reverb: 0 }; try { fxv.echo = +localStorage.getItem('collied_echo') || 0; fxv.reverb = +localStorage.getItem('collied_reverb') || 0; } catch (e) {}
+  const fxv = { echo: 0, reverb: 0, wide: 0 }; try { fxv.echo = +localStorage.getItem('collied_echo') || 0; fxv.reverb = +localStorage.getItem('collied_reverb') || 0; fxv.wide = +localStorage.getItem('collied_wide') || 0; } catch (e) {}
   const sendFx = () => { if (NPM && NPM.setFx) NPM.setFx({ e: fxv.echo, r: fxv.reverb }).catch(() => {}); };
-  const chip = () => $('#f-dev').classList.toggle('on', bass > 0 || fxv.echo > 0 || fxv.reverb > 0);
-  chip(); if (bass > 0){ sendBass(); audio.addEventListener('playing', sendBass); } if (fxv.echo || fxv.reverb){ sendFx(); audio.addEventListener('playing', sendFx); }
+  const sendWide = () => { if (NPM){ if (NPM.setWide) NPM.setWide({ v: fxv.wide }).catch(() => {}); } else webWide(fxv.wide); };   // v2.13: Spatial audio = wide stereo, bass stays centred
+  // ---- browser version of the same effect (Web Audio): same split at 150 Hz, mono bass, widened side
+  let wg = null;
+  function webWide(v){
+    try {
+      if (!wg){
+        if (!v) return;
+        const ctx = new (window.AudioContext || window.webkitAudioContext)(), src = ctx.createMediaElementSource(audio);
+        const g = x => { const n = ctx.createGain(); n.gain.value = x; return n; };
+        const bq = type => { const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = 150; f.Q.value = 0.70710678; return f; };
+        const dry = g(1), wet = g(0), sp = ctx.createChannelSplitter(2), mg = ctx.createChannelMerger(2);
+        src.connect(dry); dry.connect(ctx.destination); src.connect(sp);
+        const chain = (ch, type) => { const x = bq(type), y = bq(type); sp.connect(x, ch); x.connect(y); return y; };   // two in a row = 4th order
+        const lowL = chain(0, 'lowpass'), lowR = chain(1, 'lowpass'), hiL = chain(0, 'highpass'), hiR = chain(1, 'highpass');
+        const lowSum = g(0.5); lowL.connect(lowSum); lowR.connect(lowSum);                                                  // bass: left + right, half each, same in both ears
+        const fL = g(1), fR = g(1); lowSum.connect(fL); lowSum.connect(fR);
+        const hLL = g(1), hRL = g(0), hLR = g(0), hRR = g(1);                                                              // highs: [from][to], set below from the width
+        hiL.connect(hLL); hiR.connect(hRL); hiL.connect(hLR); hiR.connect(hRR);
+        hLL.connect(fL); hRL.connect(fL); hLR.connect(fR); hRR.connect(fR);
+        fL.connect(mg, 0, 0); fR.connect(mg, 0, 1); mg.connect(wet); wet.connect(ctx.destination);
+        wg = { ctx, dry, wet, hLL, hRL, hLR, hRR, fL, fR };
+      }
+      const ctx = wg.ctx; if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      const w = 1 + v / 100 * 0.9, a = (1 + w) / 2, b = (1 - w) / 2, c = 1 / (1 + 0.2 * (w - 1)), t = ctx.currentTime;
+      wg.hLL.gain.setTargetAtTime(a, t, 0.03); wg.hRR.gain.setTargetAtTime(a, t, 0.03); wg.hRL.gain.setTargetAtTime(b, t, 0.03); wg.hLR.gain.setTargetAtTime(b, t, 0.03);
+      wg.fL.gain.setTargetAtTime(c, t, 0.03); wg.fR.gain.setTargetAtTime(c, t, 0.03);
+      wg.wet.gain.setTargetAtTime(v > 0 ? 1 : 0, t, 0.03); wg.dry.gain.setTargetAtTime(v > 0 ? 0 : 1, t, 0.03);
+    } catch (e) {}
+  }
+  const chip = () => $('#f-dev').classList.toggle('on', bass > 0 || fxv.echo > 0 || fxv.reverb > 0 || fxv.wide > 0);
+  chip(); if (bass > 0){ sendBass(); audio.addEventListener('playing', sendBass); } if (fxv.echo || fxv.reverb){ sendFx(); audio.addEventListener('playing', sendFx); } if (fxv.wide){ sendWide(); audio.addEventListener('playing', sendWide); }
   function slider(box, cls, label, icon, get, set, max, fmtv){
     const el = document.createElement('div'); el.className = 'sl2 ' + cls; el.innerHTML = '<i></i><span>' + IC(icon) + label + '</span><b></b>'; box.appendChild(el);
     const paint = () => { const M = typeof max === 'function' ? max() : max, p = get() / M; el.querySelector('i').style.width = (p * 100) + '%'; el.querySelector('b').textContent = fmtv(get()); };
@@ -1658,6 +1687,48 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
     el.addEventListener('pointerdown', e => { on = true; el.classList.add('grip'); try { el.setPointerCapture(e.pointerId); } catch (x) {} mv(e); e.stopPropagation(); });
     el.addEventListener('pointermove', e => { if (on) mv(e); }); const rel = () => { on = false; el.classList.remove('grip'); el.style.setProperty('--ov', '0'); }; el.addEventListener('pointerup', rel); el.addEventListener('pointercancel', rel);
     paint(); el.repaint = paint; return el;
+  }
+  // ---- Spatial audio screen: Stereo (sound from both ears) or Spatial (wide, 360 degree picture). Drives the Wide effect.
+  let spaEl = null;
+  function spaBuild(){
+    const el = document.createElement('div'); el.id = 'spa'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Spatial audio');
+    const ico = {
+      back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      stereo: '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="5" fill="currentColor"/><path d="M12 15a14 14 0 000 18M6 11a21 21 0 000 26M36 15a14 14 0 010 18M42 11a21 21 0 010 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
+      spatial: '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="5" fill="currentColor"/><ellipse cx="24" cy="10" rx="9" ry="3.6" fill="none" stroke="currentColor" stroke-width="2.4"/><ellipse cx="24" cy="38" rx="9" ry="3.6" fill="none" stroke="currentColor" stroke-width="2.4"/><ellipse cx="9" cy="24" rx="3.6" ry="9" fill="none" stroke="currentColor" stroke-width="2.4"/><ellipse cx="39" cy="24" rx="3.6" ry="9" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>'
+    };
+    let rings = ''; for (let i = 0; i < 6; i++) rings += '<i class="ring" style="--a:' + (i * 60) + 'deg;--y:' + (i % 2 ? 46 : -46) + 'px;--d:' + (i * 0.35) + 's"></i>';
+    el.innerHTML =
+      '<div class="spa-top"><button class="spa-back" aria-label="Back">' + ico.back + '</button><h2>Spatial audio</h2></div>' +
+      '<div class="spa-stage"><div class="spa-halo"></div>' +
+        '<div class="spa-wv l"><i></i><i></i><i></i></div><div class="spa-wv r"><i></i><i></i><i></i></div>' +
+        '<div class="spa-3d"><div class="spa-orb">' + rings + '</div></div>' +
+        '<div class="spa-head"><i class="ear l"></i><i class="ear r"></i><b></b></div></div>' +
+      '<div class="spa-cap"><b></b><span></span></div>' +
+      '<div class="spa-modes"><button data-m="stereo"><i>' + ico.stereo + '</i><span>Stereo</span></button><button data-m="spatial"><i>' + ico.spatial + '</i><span>Spatial</span></button></div>' +
+      '<div class="spa-str"><button data-v="30">Low</button><button data-v="60">Mid</button><button data-v="90">High</button></div>' +
+      '<p class="spa-note">Spatial audio here is a wide-stereo effect made by Collied. The bass below 150 Hz stays in the centre; voices and instruments spread around you. Best with headphones. It does not follow your head. If your phone has its own Spatial audio, keep only one of them on.</p>';
+    document.body.appendChild(el); return el;
+  }
+  function spaOpen(onChange){
+    if (!spaEl) spaEl = spaBuild(); const el = spaEl;
+    let last = 60; try { last = +localStorage.getItem('collied_widelv') || 60; } catch (e) {}
+    const paint = () => {
+      const on = fxv.wide > 0; el.dataset.m = on ? 'spatial' : 'stereo'; el.dataset.lv = String(on ? fxv.wide : last);
+      el.querySelectorAll('.spa-modes button').forEach(b => b.classList.toggle('on', b.dataset.m === el.dataset.m));
+      el.querySelectorAll('.spa-str button').forEach(b => { b.classList.toggle('on', on && +b.dataset.v === fxv.wide); b.disabled = !on; });
+      el.querySelector('.spa-cap b').textContent = on ? 'Spatial' : 'Stereo';
+      el.querySelector('.spa-cap span').textContent = on ? 'Sound surrounds you in 360 degrees. The bass stays in the centre.' : 'Sound comes from your left and right ear only.';
+      el.setAttribute('aria-label', 'Spatial audio');
+      if (onChange) onChange();
+    };
+    const apply = v => { fxv.wide = v; sv('collied_wide', String(v)); if (v > 0){ last = v; sv('collied_widelv', String(v)); } chip(); sendWide(); paint(); try { buzz(10); } catch (e) {} el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); };
+    el.querySelectorAll('.spa-modes button').forEach(b => b.onclick = () => { const want = b.dataset.m === 'spatial' ? last : 0; if (want !== fxv.wide) apply(want); });
+    el.querySelectorAll('.spa-str button').forEach(b => b.onclick = () => { if (!b.disabled && +b.dataset.v !== fxv.wide) apply(+b.dataset.v); });
+    paint(); el.hidden = false; el.classList.remove('closing'); void el.offsetWidth; el.classList.add('open');
+    let done = false;
+    const close = () => { if (done) return; done = true; el.classList.remove('open'); if (noAnim()){ el.hidden = true; return; } el.classList.add('closing'); setTimeout(() => { if (!el.classList.contains('open')){ el.hidden = true; el.classList.remove('closing'); } }, 260); };
+    pushUI(close); el.querySelector('.spa-back').onclick = () => popUI();
   }
   $('#f-dev').onclick = () => sheet(box => {
     box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'System' }));
@@ -1675,6 +1746,9 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
       paint();
     });
     box.appendChild(Object.assign(document.createElement('div'), { className: 'note', textContent: NPM ? 'Echo and reverb are made by Collied inside the app (they do not use the phone\'s sound effects). Tap to step Off, Low, Mid, High. Your choice is remembered.' : 'Echo and reverb work in the installed app.' }));
+    const sp = document.createElement('button'); sp.className = 'btn spabtn'; box.appendChild(sp);
+    const spPaint = () => { sp.innerHTML = '<span class="spi">' + IC('wave') + '</span><span><b>Spatial audio</b><small>' + (fxv.wide > 0 ? LN[Math.max(0, LV.indexOf(fxv.wide))] : 'Off') + '</small></span><i class="chev"></i>'; sp.classList.toggle('on', fxv.wide > 0); }; spPaint();
+    sp.onclick = () => spaOpen(spPaint);
     if (!NPM){ vs.classList.add('off'); return; }
     opt(box, 'Switch output device', async () => { const r = await NPM.openOutput().catch(() => null); if (!r || !r.ok) toast('Could not open the output panel'); }, true, { icon: 'speaker' });
     poll().then(() => vs.repaint());
