@@ -487,6 +487,175 @@ jobs:
                   call.resolve();
               }
 
+              // ---------------- v2.15: music folder auto-scan and "Open with" ----------------
+              static String pendingUri, pendingName;
+              private static final String[] AUDIO_EXT = { "mp3", "m4a", "aac", "flac", "ogg", "oga", "opus", "wav", "wma", "mka", "amr", "3gp" };
+
+              private static boolean isAudio(String name, String mime) {
+                  if (mime != null && mime.startsWith("audio/")) return true;
+                  if (name == null) return false;
+                  int d = name.lastIndexOf('.');
+                  if (d < 0) return false;
+                  String e = name.substring(d + 1).toLowerCase(java.util.Locale.ROOT);
+                  for (String x : AUDIO_EXT) if (x.equals(e)) return true;
+                  return false;
+              }
+
+              private static File importDir(Context c) { File d = new File(c.getCacheDir(), "import"); if (!d.exists()) d.mkdirs(); return d; }
+
+              private static String folderName(android.net.Uri tree) {
+                  try {
+                      String id = android.provider.DocumentsContract.getTreeDocumentId(tree);   // primary:Music/Downloads
+                      int i = Math.max(id.lastIndexOf('/'), id.lastIndexOf(':'));
+                      String n = i >= 0 ? id.substring(i + 1) : id;
+                      return n.isEmpty() ? "Storage" : n;
+                  } catch (Exception e) { return "Folder"; }
+              }
+
+              /** Opens Android's folder picker; the permission is kept after restarts */
+              @PluginMethod
+              public void pickFolder(PluginCall call) {
+                  android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE);
+                  i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | android.content.Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+                  startActivityForResult(call, i, "folderPicked");
+              }
+
+              @com.getcapacitor.annotation.ActivityCallback
+              private void folderPicked(PluginCall call, androidx.activity.result.ActivityResult r) {
+                  if (call == null) return;
+                  android.content.Intent d = r.getData();
+                  if (r.getResultCode() != android.app.Activity.RESULT_OK || d == null || d.getData() == null) { call.reject("cancelled"); return; }
+                  android.net.Uri u = d.getData();
+                  try { getContext().getContentResolver().takePersistableUriPermission(u, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
+                  getContext().getSharedPreferences("collied", Context.MODE_PRIVATE).edit().putString("folder", u.toString()).apply();
+                  JSObject o = new JSObject();
+                  o.put("uri", u.toString());
+                  o.put("name", folderName(u));
+                  call.resolve(o);
+              }
+
+              /** The chosen folder (if the permission is still held) */
+              @PluginMethod
+              public void getFolder(PluginCall call) {
+                  JSObject o = new JSObject();
+                  try {
+                      String s = getContext().getSharedPreferences("collied", Context.MODE_PRIVATE).getString("folder", null);
+                      if (s != null) {
+                          android.net.Uri u = android.net.Uri.parse(s);
+                          boolean held = false;
+                          for (android.content.UriPermission p : getContext().getContentResolver().getPersistedUriPermissions()) if (p.getUri().equals(u) && p.isReadPermission()) held = true;
+                          o.put("uri", s); o.put("name", folderName(u)); o.put("held", held);
+                      }
+                  } catch (Exception ignored) { }
+                  call.resolve(o);
+              }
+
+              @PluginMethod
+              public void forgetFolder(PluginCall call) {
+                  try {
+                      android.content.SharedPreferences sp = getContext().getSharedPreferences("collied", Context.MODE_PRIVATE);
+                      String s = sp.getString("folder", null);
+                      if (s != null) { try { getContext().getContentResolver().releasePersistableUriPermission(android.net.Uri.parse(s), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { } }
+                      sp.edit().remove("folder").apply();
+                  } catch (Exception ignored) { }
+                  call.resolve();
+              }
+
+              /** Lists every audio file in the chosen folder and its sub-folders (name, size, uri). Runs on its own thread. */
+              @PluginMethod
+              public void scanFolder(final PluginCall call) {
+                  new Thread(new Runnable() { @Override public void run() {
+                      try {
+                          String s = getContext().getSharedPreferences("collied", Context.MODE_PRIVATE).getString("folder", null);
+                          if (s == null) { call.reject("nofolder"); return; }
+                          android.net.Uri tree = android.net.Uri.parse(s);
+                          boolean held = false;
+                          for (android.content.UriPermission p : getContext().getContentResolver().getPersistedUriPermissions()) if (p.getUri().equals(tree) && p.isReadPermission()) held = true;
+                          if (!held) { call.reject("lost"); return; }
+                          com.getcapacitor.JSArray arr = new com.getcapacitor.JSArray();
+                          walk(getContext().getContentResolver(), tree, android.provider.DocumentsContract.getTreeDocumentId(tree), arr, 0, new int[] { 0 });
+                          JSObject o = new JSObject();
+                          o.put("files", arr);
+                          o.put("name", folderName(tree));
+                          call.resolve(o);
+                      } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+                  } }).start();
+              }
+
+              private static void walk(android.content.ContentResolver cr, android.net.Uri tree, String docId, com.getcapacitor.JSArray out, int depth, int[] cnt) {
+                  if (depth > 8 || cnt[0] > 20000) return;
+                  android.net.Uri kids = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId);
+                  java.util.ArrayList<String> dirs = new java.util.ArrayList<String>();
+                  android.database.Cursor c = null;
+                  try {
+                      c = cr.query(kids, new String[] { android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID, android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME, android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE, android.provider.DocumentsContract.Document.COLUMN_SIZE }, null, null, null);
+                      if (c == null) return;
+                      while (c.moveToNext()) {
+                          String id = c.getString(0), name = c.getString(1), mime = c.getString(2);
+                          if (android.provider.DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) { dirs.add(id); continue; }
+                          if (!isAudio(name, mime)) continue;
+                          JSObject f = new JSObject();
+                          f.put("uri", android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id).toString());
+                          f.put("name", name);
+                          f.put("size", c.getLong(3));
+                          out.put(f);
+                          cnt[0]++;
+                      }
+                  } catch (Exception ignored) { } finally { if (c != null) c.close(); }
+                  for (String d : dirs) walk(cr, tree, d, out, depth + 1, cnt);
+              }
+
+              /** Copies one file (content:// uri) into the app cache so the page can read it. Returns the path. */
+              @PluginMethod
+              public void fetchDoc(final PluginCall call) {
+                  final String us = call.getString("uri");
+                  final String nm = call.getString("name");
+                  new Thread(new Runnable() { @Override public void run() {
+                      try {
+                          String ext = "";
+                          if (nm != null && nm.lastIndexOf('.') >= 0) ext = nm.substring(nm.lastIndexOf('.')).replaceAll("[^A-Za-z0-9.]", "");
+                          File dst = new File(importDir(getContext()), "f" + System.nanoTime() + ext);
+                          java.io.InputStream in = getContext().getContentResolver().openInputStream(android.net.Uri.parse(us));
+                          if (in == null) { call.reject("open"); return; }
+                          java.io.OutputStream out = new java.io.FileOutputStream(dst);
+                          try { byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) out.write(b, 0, n); } finally { try { in.close(); } catch (Exception ignored) { } out.close(); }
+                          JSObject o = new JSObject();
+                          o.put("path", dst.getAbsolutePath());
+                          o.put("size", dst.length());
+                          call.resolve(o);
+                      } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+                  } }).start();
+              }
+
+              /** Deletes the copies made by fetchDoc */
+              @PluginMethod
+              public void dropImport(PluginCall call) {
+                  try { File[] fs = importDir(getContext()).listFiles(); if (fs != null) for (File f : fs) f.delete(); } catch (Exception ignored) { }
+                  call.resolve();
+              }
+
+              /** "Open with" / "Share": remembers the file Android sent us and tells the page */
+              static void openUri(Context c, android.net.Uri u) {
+                  String name = null;
+                  android.database.Cursor q = null;
+                  try {
+                      q = c.getContentResolver().query(u, new String[] { android.provider.OpenableColumns.DISPLAY_NAME }, null, null, null);
+                      if (q != null && q.moveToFirst()) name = q.getString(0);
+                  } catch (Exception ignored) { } finally { if (q != null) q.close(); }
+                  if (name == null) name = u.getLastPathSegment();
+                  pendingUri = u.toString();
+                  pendingName = name;
+                  MediaControlPlugin p = inst;
+                  if (p != null) { try { p.notifyListeners("openfile", new JSObject()); } catch (Exception ignored) { } }
+              }
+
+              @PluginMethod
+              public void takeOpen(PluginCall call) {
+                  JSObject o = new JSObject();
+                  if (pendingUri != null) { o.put("uri", pendingUri); o.put("name", pendingName); pendingUri = null; pendingName = null; }
+                  call.resolve(o);
+              }
+
               /** Numbers for the in-app "Check media notification" button */
               @PluginMethod
               public void status(PluginCall call) {
@@ -1435,6 +1604,29 @@ jobs:
           svc += '<receiver android:name="androidx.media.session.MediaButtonReceiver" android:exported="true"><intent-filter><action android:name="android.intent.action.MEDIA_BUTTON" /></intent-filter></receiver>\n    '
           if '<application' not in m or '</application>' not in m: print('manifest unexpected'); sys.exit(1)
           m = m.replace('<application', perms + '<application', 1).replace('</application>', svc + '</application>', 1)
+          # v2.15: "Open with" for audio files, resizable window (split screen / small window)
+          flt = ('<intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" />'
+                 '<data android:scheme="content" android:mimeType="audio/*" /></intent-filter>\n        '
+                 '<intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" />'
+                 '<data android:scheme="file" android:mimeType="audio/*" /></intent-filter>\n        '
+                 '<intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" />'
+                 '<data android:scheme="content" android:mimeType="application/ogg" /><data android:mimeType="application/x-ogg" /></intent-filter>\n        '
+                 '<intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="audio/*" /></intent-filter>\n        '
+                 '<layout android:defaultWidth="360dp" android:defaultHeight="560dp" android:minWidth="220dp" android:minHeight="200dp" />\n    ')
+          am = re.search(r'<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*>', m)
+          if not am: print('MainActivity tag not found in manifest'); sys.exit(1)
+          tag = am.group(0)
+          cc = re.search(r'android:configChanges="([^"]*)"', tag)
+          need = ['orientation', 'screenSize', 'smallestScreenSize', 'screenLayout', 'keyboardHidden', 'keyboard', 'locale', 'uiMode', 'density']
+          if cc:
+              have = cc.group(1).split('|'); newtag = tag.replace(cc.group(0), 'android:configChanges="' + '|'.join(have + [x for x in need if x not in have]) + '"')
+          else:
+              newtag = tag.replace('<activity', '<activity android:configChanges="' + '|'.join(need) + '"', 1)
+          if 'resizeableActivity' not in newtag: newtag = newtag.replace('<activity', '<activity android:resizeableActivity="true"', 1)
+          m = m.replace(tag, newtag, 1)
+          ei = m.index('</activity>', m.index(newtag))
+          m = m[:ei] + flt + m[ei:]
+          m = m.replace('<application', '<application android:resizeableActivity="true"', 1) if 'resizeableActivity' not in m.split('<activity')[0] else m
           open(mp, 'w').write(m)
           p = 'android/app/build.gradle'; s = open(p).read()
           s, n = re.subn(r'dependencies \{', lambda x: 'dependencies {\n    implementation "androidx.media:media:1.7.0"\n    implementation "androidx.media3:media3-exoplayer:1.5.1"\n    implementation "androidx.media3:media3-common:1.5.1"', s, count=1)
@@ -1448,12 +1640,34 @@ jobs:
                   registerPlugin(MediaControlPlugin.class);
                   super.onCreate(savedInstanceState);
                   try { getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false); } catch (Exception e) { }
+                  grabOpen(getIntent());
                   getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
                       @Override public void handleOnBackPressed() {
                           if (MediaControlPlugin.inst == null) moveTaskToBack(true);
                           else MediaControlPlugin.emit("back");
                       }
                   });
+              }
+
+              @Override
+              public void onNewIntent(android.content.Intent i) {
+                  super.onNewIntent(i);
+                  setIntent(i);
+                  grabOpen(i);
+              }
+
+              /** "Open with" and "Share" from other apps: hands the audio file to the player page */
+              private void grabOpen(android.content.Intent i) {
+                  try {
+                      if (i == null) return;
+                      String a = i.getAction();
+                      android.net.Uri u = null;
+                      if (android.content.Intent.ACTION_VIEW.equals(a)) u = i.getData();
+                      else if (android.content.Intent.ACTION_SEND.equals(a)) u = (android.net.Uri) i.getParcelableExtra(android.content.Intent.EXTRA_STREAM);
+                      if (u == null) return;
+                      i.setAction(null); i.setData(null);   // once only, also after turning the phone
+                      MediaControlPlugin.openUri(this, u);
+                  } catch (Exception ignored) { }
               }
 
               @Override
