@@ -260,6 +260,8 @@ jobs:
                           for (int i = 0; i < arr.length(); i++) list.add(itemOf(arr.getJSONObject(i)));
                       }
                       Integer rp = call.getInt("repeat", 0);
+                      Boolean rs = call.getBoolean("restart", true);
+                      NativePlayer.get(getContext()).setPrevRestart(rs == null || rs);
                       com.getcapacitor.JSObject pv = call.getObject("prev"), cu = call.getObject("cur");
                       NativePlayer.get(getContext()).setQueue(list, rp == null ? 0 : rp, pv == null || !pv.has("id") ? null : itemOf(pv), cu == null || !cu.has("id") ? null : itemOf(cu));
                       call.resolve();
@@ -915,7 +917,10 @@ jobs:
               static final class Item { String id = "", title = "", artist = "", album = "", art = ""; double speed = 1; long start = 0; }
               private final java.util.ArrayList<Item> up = new java.util.ArrayList<>();
 
-              private Item prevItem, curItem;   // the song played before this one, and this one (so Previous works without the page)
+              private Item prevItem, curItem;
+              boolean prevRestart = true;   // Previous restarts the song first when it is past 3 s   // the song played before this one, and this one (so Previous works without the page)
+
+              void setPrevRestart(boolean b) { if (prevRestart == b) return; prevRestart = b; try { ctx.getSharedPreferences("collied", Context.MODE_PRIVATE).edit().putBoolean("prev_restart", b).apply(); } catch (Exception ignored) { } }
 
               void setQueue(final java.util.List<Item> items, final int rep, final Item prev, final Item cur) {
                   run(new Runnable() { @Override public void run() { up.clear(); up.addAll(items); repeat = rep; prevItem = prev; if (cur != null) curItem = cur; } });
@@ -977,7 +982,14 @@ jobs:
 
               int sessionId() { return p == null ? 0 : p.getAudioSessionId(); }
 
-              private NativePlayer(Context c) { ctx = c; }
+              private NativePlayer(Context c) {
+                  ctx = c;
+                  try {   // Echo, Reverb and Spatial audio come back by themselves, even when Android restarted the service without the page
+                      android.content.SharedPreferences sp = c.getSharedPreferences("collied", Context.MODE_PRIVATE);
+                      fx.echo = sp.getFloat("fx_e", 0f); fx.rev = sp.getFloat("fx_r", 0f); wide.level = sp.getFloat("wide", 0f);
+                      prevRestart = sp.getBoolean("prev_restart", true);
+                  } catch (Exception ignored) { }
+              }
 
               private void run(Runnable r) { if (Looper.myLooper() == Looper.getMainLooper()) r.run(); else h.post(r); }
 
@@ -1057,7 +1069,8 @@ jobs:
                   }
               }
               private final Fx fx = new Fx();
-              void setFx(float echo, float rev) { fx.echo = Math.max(0f, Math.min(1f, echo)); fx.rev = Math.max(0f, Math.min(1f, rev)); }
+              void setFx(float echo, float rev) { fx.echo = Math.max(0f, Math.min(1f, echo)); fx.rev = Math.max(0f, Math.min(1f, rev)); keep("fx_e", fx.echo); keep("fx_r", fx.rev); }
+              private void keep(String k, float v) { try { ctx.getSharedPreferences("collied", Context.MODE_PRIVATE).edit().putFloat(k, v).apply(); } catch (Exception ignored) { } }
               /** Wide stereo: bass below 150 Hz is kept mono and centred, everything above gets a wider side signal (mid/side). Pure maths, no Android classes. */
               static final class WideDsp {
                   static final double FC = 150.0;
@@ -1114,7 +1127,7 @@ jobs:
                   }
               }
               private final Wide wide = new Wide();
-              void setWide(float v) { wide.level = Math.max(0f, Math.min(1f, v)); }
+              void setWide(float v) { wide.level = Math.max(0f, Math.min(1f, v)); keep("wide", wide.level); }
 
               private ExoPlayer player() {
                   if (p != null) return p;
@@ -1174,8 +1187,8 @@ jobs:
                   else if (a.equals("seek")) n.seek(arg);
                   else if (a.equals("next")) { if (n.up.isEmpty()) return false; n.run(new Runnable() { @Override public void run() { n.advance(); } }); }
                   else if (a.equals("prev")) {
-                      if (n.p.getCurrentPosition() > 3000) n.seek(0);
-                      else if (n.prevItem != null && MediaControlPlugin.songFile(n.ctx, n.prevItem.id).exists()) n.run(new Runnable() { @Override public void run() { n.goBack(); } });
+                      if (n.prevRestart && n.p.getCurrentPosition() > 3000) n.seek(0);
+                      else if (n.prevItem != null && MediaControlPlugin.songFile(n.ctx, n.prevItem.id).exists()) n.run(new Runnable() { @Override public void run() { if (!n.goBack()) MediaControlPlugin.emit("prev"); } });
                       else return false;
                   }
                   else return false;
@@ -1186,6 +1199,7 @@ jobs:
                   run(new Runnable() { @Override public void run() {
                       ExoPlayer x = player();
                       id = songId; pwr = false;
+                      up.clear(); prevItem = null; curItem = null;   // the page chose this song: old neighbours are stale until it sends fresh ones
                       x.setPlayWhenReady(false);
                       x.setMediaItem(MediaItem.fromUri(Uri.fromFile(f)));
                       x.prepare();
