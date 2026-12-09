@@ -4,6 +4,14 @@ A personal offline music player for Android. Pure black, made for OLED. It plays
 
 Collied is built for one person's daily use. It is not a commercial product.
 
+## v2.15 - Small windows, music folder, Open with
+
+- Split screen / small window / landscape: when the window is short or wide, the Speed, Lyrics, System and More buttons move into a vertical column on the right, so the cover, title, wave and controls always fit. Wide windows put the cover on the left. The Spatial audio screen has a side-by-side layout too
+- Music folder (Settings > Library): choose a folder once; Collied scans it and its sub-folders every time you open the app (and when you come back to it, at most every 30 s) and adds new songs. Songs you removed do not come back. Uses Android's folder permission, no storage permission needed
+- Open with / Share: audio files from other apps (file manager, browser downloads, WhatsApp...) can be opened with Collied. The file is added to your library and starts playing
+- Manifest: resizable window, small minimum size, no restart when the window changes size
+- Native (Java/manifest) changes are built by GitHub Actions and were not run on a phone before release
+
 ## v2.14 - Fixes and polish
 
 - Previous: fast Prev/Next taps no longer leave a different song playing than the one shown (only the newest tap loads). The native player forgets its old "previous song" the moment a new song is chosen, and a second quick Previous tap is passed to the page instead of being lost
@@ -42,7 +50,7 @@ Collied is built for one person's daily use. It is not a commercial product.
 
 | Player | Stats | Mini player |
 | --- | --- | --- |
-| ![Player](screen-player.jpg) | ![Stats](screen-stats.jpg) | ![Mini player](ui-miniplayer.jpg) |
+| ![Player](screenshots/screen-player.jpg) | ![Stats](screenshots/screen-stats.jpg) | ![Mini player](screenshots/ui-miniplayer.jpg) |
 
 ## What it does
 

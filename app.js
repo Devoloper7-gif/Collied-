@@ -1,6 +1,6 @@
 'use strict';
 window.LOC = window.LOC || (() => undefined);   // i18n.js adds the real one
-const VERSION = 'v2.14';
+const VERSION = 'v2.15';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -1714,10 +1714,10 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
         '<div class="spa-wv l"><i></i><i></i><i></i></div><div class="spa-wv r"><i></i><i></i><i></i></div>' +
         '<div class="spa-3d"><div class="spa-orb">' + rings + '</div></div>' +
         '<div class="spa-head"><i class="ear l"></i><i class="ear r"></i><b></b></div></div>' +
-      '<div class="spa-cap"><b></b><span></span></div>' +
+      '<div class="spa-side"><div class="spa-cap"><b></b><span></span></div>' +
       '<div class="spa-modes"><button data-m="stereo"><i>' + ico.stereo + '</i><span>Stereo</span></button><button data-m="spatial"><i>' + ico.spatial + '</i><span>Spatial</span></button></div>' +
       '<div class="spa-str"><button data-v="30">Low</button><button data-v="60">Mid</button><button data-v="90">High</button></div>' +
-      '<p class="spa-note">Spatial audio here is a wide-stereo effect made by Collied. The bass below 150 Hz stays in the centre; voices and instruments spread around you. Best with headphones. It does not follow your head. If your phone has its own Spatial audio, keep only one of them on.</p>';
+      '<p class="spa-note">Spatial audio here is a wide-stereo effect made by Collied. The bass below 150 Hz stays in the centre; voices and instruments spread around you. Best with headphones. It does not follow your head. If your phone has its own Spatial audio, keep only one of them on.</p>' + '</div>';
     document.body.appendChild(el); return el;
   }
   function spaOpen(onChange){
@@ -1992,3 +1992,70 @@ window.addEventListener('collied-lang', () => {
   try { renderStats(); } catch (e) {}
   try { info(); } catch (e) {}
 });
+
+
+/* ================= v2.15: music folder auto-scan + "Open with" (Android app only) ================= */
+(function(){
+  const MC = window.NPM || (() => { try { const C = window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() ? C.Plugins.MediaControl : null; } catch (e) { return null; } })();
+  const isApp = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+  const L = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, S = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const info = $('#fldinfo'); let busy = false, lastScan = 0, folder = null;
+  const seen = new Set((() => { try { return JSON.parse(L('collied_fseen') || '[]'); } catch (e) { return []; } })());
+  const saveSeen = () => S('collied_fseen', JSON.stringify([...seen].slice(-30000)));
+  const fileOf = async (path, name, type) => { const url = (Capacitor.convertFileSrc ? Capacitor.convertFileSrc(path) : path); const r = await fetch(url); if (!r.ok) throw new Error('read'); const b = await r.blob(); return new File([b], name, { type: type || b.type || 'audio/mpeg' }); };
+  const paint = (extra) => {
+    const sw = $('#fldsw'); sw.checked = L('collied_fscan') !== 'off';
+    $('#fldnow').hidden = $('#fldstop').hidden = !folder;
+    if (!isApp || !MC){ info.textContent = 'Folder scan works in the installed Android app.'; $('#fldpick').disabled = true; sw.disabled = true; $('#fldnow').hidden = $('#fldstop').hidden = true; return; }
+    info.textContent = folder ? ('Folder: ' + folder.name + (folder.held === false ? ' - permission lost, choose it again' : '') + (extra ? ' · ' + extra : '')) : 'Pick a folder. New songs you put in it are added every time you open Collied.';
+  };
+  async function scan(manual){
+    if (!MC || !folder || busy) return; if (folder.held === false){ if (manual) toast('Choose the folder again'); return; }
+    busy = true; lastScan = Date.now();
+    try {
+      if (manual) toast('Scanning folder…');
+      const r = await MC.scanFolder(); const files = (r && r.files) || [];
+      const fresh = files.filter(f => { const id = hid(f.name + '|' + f.size); return !seen.has(id) && !tracks.some(t => t.id === id); });
+      files.forEach(f => { const id = hid(f.name + '|' + f.size); if (tracks.some(t => t.id === id)) seen.add(id); });
+      if (!fresh.length){ saveSeen(); paint(files.length + ' songs, nothing new'); if (manual) toast('No new songs'); busy = false; return; }
+      let done = 0;
+      for (let i = 0; i < fresh.length; i += 8){
+        const part = fresh.slice(i, i + 8), got = [];
+        for (const f of part){ try { const d = await MC.fetchDoc({ uri: f.uri, name: f.name }); got.push(await fileOf(d.path, f.name)); } catch (e) {} seen.add(hid(f.name + '|' + f.size)); }
+        await addFilesList(got); done += got.length; try { await MC.dropImport(); } catch (e) {}
+      }
+      saveSeen(); paint(done + ' new added');
+    } catch (e) {
+      const m = String(e && (e.message || e)); if (/lost/.test(m)){ folder.held = false; paint(); } else if (manual) toast('Could not scan the folder');
+    }
+    busy = false;
+  }
+  async function load(){ if (!MC || !MC.getFolder) { paint(); return; } try { const f = await MC.getFolder(); folder = f && f.uri ? f : null; } catch (e) { folder = null; } paint(); }
+  $('#fldpick').onclick = async () => {
+    if (!MC) return; try { const f = await MC.pickFolder(); folder = { uri: f.uri, name: f.name, held: true }; seen.clear(); S('collied_fscan', L('collied_fscan') || 'on'); paint(); scan(true); } catch (e) { if (!/cancel/i.test(String(e && (e.message || e)))) toast('Could not open the folder picker'); }
+  };
+  $('#fldsw').onchange = e => { S('collied_fscan', e.target.checked ? 'on' : 'off'); };
+  $('#fldnow').onclick = () => scan(true);
+  $('#fldstop').onclick = async () => { if (!confirm('Stop watching this folder? Songs already added stay.')) return; try { await MC.forgetFolder(); } catch (e) {} folder = null; seen.clear(); saveSeen(); paint(); toast('Folder removed'); };
+  // every app open (and when you come back to the app, at most every 30 seconds)
+  load().then(() => { if (folder && L('collied_fscan') !== 'off') setTimeout(() => scan(false), 2500); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && folder && L('collied_fscan') !== 'off' && Date.now() - lastScan > 30000) scan(false); });
+
+  // "Open with" / Share from another app: copy it into Collied and play it
+  async function openIncoming(){
+    if (!MC || !MC.takeOpen) return;
+    let o; try { o = await MC.takeOpen(); } catch (e) { return; } if (!o || !o.uri) return;
+    try {
+      const nm = o.name || 'Song.mp3'; toast('Opening ' + nm + '…');
+      const d = await MC.fetchDoc({ uri: o.uri, name: nm }); const f = await fileOf(d.path, nm);
+      try { await MC.dropImport(); } catch (e) {}
+      const id = hid(f.name + '|' + f.size);
+      if (!tracks.some(t => t.id === id)) await addFilesList([f]);
+      seen.add(id); saveSeen();
+      const list = tracks.slice().sort(byTitle), i = list.findIndex(t => t.id === id);
+      if (i >= 0){ playList(list, i); } else toast('Could not add this file');
+    } catch (e) { toast('Could not open this file'); }
+  }
+  if (MC && MC.addListener){ try { MC.addListener('openfile', () => openIncoming()); } catch (e) {} }
+  setTimeout(openIncoming, 1200);
+})();

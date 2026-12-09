@@ -611,3 +611,44 @@ html.calm #spa .ring{animation-duration:6s}
 .slist input[type=range],.gset input[type=range]{display:block;max-width:100%;box-sizing:border-box}
 #glbox,#sobox{max-width:100%;overflow:hidden}
 html.nocnt .rc .cnt{display:none}
+
+/* v2.15 small / short / wide windows: the dock (Speed, Lyrics, System, More) moves to a vertical column on the right */
+@media (max-height:640px),(min-aspect-ratio:1/1){
+  #full{display:grid;grid-template-columns:minmax(0,1fr) 66px;grid-template-rows:minmax(0,1fr) auto auto auto auto;padding:0 0 calc(8px + env(safe-area-inset-bottom))}
+  #full>.glow{grid-area:1/1/-1/-1}
+  #full .f-stage{grid-column:1;grid-row:1;min-height:0}
+  #full .f-t{grid-column:1;grid-row:2;margin-top:-6px}
+  #full #f-wave{grid-column:1;grid-row:3;width:calc(100% - 40px);margin:6px 20px 0;height:44px}
+  #full .f-times{grid-column:1;grid-row:4;padding:0 20px}
+  #full .f-ctl{grid-column:1;grid-row:5;margin-top:2px}
+  #full .f-t{padding:0 6px 0 20px}.f-t b{font-size:22px;-webkit-line-clamp:1}.f-t span{font-size:14px;margin-top:2px}
+  #full .f-ctl button{width:42px;height:42px}.f-ctl button .i{width:21px;height:21px}#full .f-ctl .big{width:58px;height:58px}.f-ctl .big .i{width:26px;height:26px}
+  #full .f-top{right:78px}
+  #full .f-ext{grid-column:2;grid-row:1/-1;display:flex;flex-direction:column;justify-content:space-evenly;gap:4px;width:auto;margin:calc(10px + env(safe-area-inset-top)) 8px 4px 0;padding:6px 3px;border-radius:24px}
+  #full .f-ext button{padding:8px 0 6px;gap:3px;font-size:10px;min-height:0;width:100%}.f-ext button .i{width:21px;height:21px}
+}
+/* wide: the cover moves to the left, the info and controls sit in the middle */
+@media (min-aspect-ratio:1/1){
+  #full{grid-template-columns:clamp(140px,calc(100dvh - 20px),46vw) minmax(0,1fr) 66px;grid-template-rows:1fr auto auto auto auto 1fr;padding:0 0 env(safe-area-inset-bottom)}
+  #full .f-stage{grid-column:1;grid-row:1/-1;margin:10px 0 10px 10px;border-radius:22px;overflow:hidden;height:auto;align-self:center;aspect-ratio:1;width:100%}
+  #full .f-t{grid-column:2;grid-row:2;margin-top:0;padding:0 6px 0 22px}
+  #full #f-wave{grid-column:2;grid-row:3;margin:6px 22px 0;width:calc(100% - 44px)}
+  #full .f-times{grid-column:2;grid-row:4;padding:0 22px}
+  #full .f-ctl{grid-column:2;grid-row:5;padding:0 14px}
+  #full .f-ext{grid-column:3}
+  #full .f-top{left:16px;right:78px;width:auto}
+}
+@media (max-height:300px){#full #f-wave,#full .f-times{display:none}#full .f-t b{font-size:18px}}
+
+/* v2.15 Spatial audio screen in short / wide windows */
+@media (max-height:620px){.spa-stage{scale:.82;margin:-29px 0}.spa-cap{min-height:0}}
+@media (max-height:460px){.spa-stage{scale:.62;margin:-61px 0}.spa-note{display:none}}
+#spa>*,.spa-side>*{flex:none}.spa-side{display:contents}
+@media (min-aspect-ratio:1/1) and (max-height:620px) and (min-width:560px){
+  .spa-stage{zoom:.8;scale:none}.spa-note{display:block}
+  #spa{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;align-items:center;justify-items:center;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+  .spa-top{grid-column:1/-1;grid-row:1}
+  .spa-stage{grid-column:1;grid-row:2;margin:0}
+  .spa-side{grid-column:2;grid-row:2;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;padding-right:10px}
+  .spa-modes{gap:26px;margin-top:6px}.spa-str{margin-top:14px}.spa-note{margin:12px 14px 0}
+}

@@ -99,6 +99,10 @@ r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
       <div class="slist card"><label class="sw"><span><b>Find missing ones on start</b><small>Covers (iTunes) and lyrics (lrclib.net)</small></span><input type="checkbox" id="autosw"></label>
         <button class="btn lk pri" id="getall">Find covers &amp; lyrics now</button><label class="btn lk" for="lrcfiles">Import .lrc files</label><input id="lrcfiles" type="file" accept=".lrc,.txt,text/plain,application/octet-stream" multiple hidden></div>
       <p class="note">Saved cover and lyrics inside the song files are used first. Online lookup only fills what is missing.</p><div id="lyrinfo" class="note"></div>
+      <h4>Music folder</h4><p class="note" id="fldinfo">Pick a folder. New songs you put in it are added every time you open Collied.</p>
+      <div class="slist card"><button class="btn lk pri" id="fldpick">Choose music folder</button>
+        <label class="sw"><span><b>Scan on every app open</b><small>Also when you come back to the app</small></span><input type="checkbox" id="fldsw"></label>
+        <button class="btn lk" id="fldnow">Scan now</button><button class="btn lk danger" id="fldstop">Stop watching this folder</button></div>
       <h4>Data</h4><p class="note" id="stoinfo" style="margin-top:0"></p>
       <div class="slist card"><button class="btn lk" id="bkpbtn">Back up Collied data</button><label class="btn lk" for="bkpfile">Restore Collied data</label><input id="bkpfile" type="file" accept=".json,application/json" hidden>
         <button class="btn lk" id="rematch">Re-match songs with Rhythm</button>

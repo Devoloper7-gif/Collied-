@@ -139,6 +139,8 @@
     'Wide':'ワイド','Wide (beta) makes the stereo picture wider while the bass below 150 Hz stays centred and mono. Best with headphones. If your phone has its own Spatial audio, keep only one of them on.':'ワイド(ベータ)はステレオの広がりを大きくします。150Hz未満の低音は中央のモノラルのままです。ヘッドホン向けです。端末に独自の空間オーディオがある場合は、どちらか一方だけをオンにしてください。','Wide works in the installed app.':'ワイドはインストール版アプリで使えます。',
     'Previous restarts the song':'前へで曲を頭から再生','After 3 seconds, Previous goes to the start of the song first. Turn off to always go to the last song':'3秒を過ぎると、「前へ」はまず曲の最初に戻ります。オフにすると常に前の曲へ移動します',
     'Show play counts':'再生回数を表示','The small 12x under each song in the list':'リストの各曲の下にある小さな「12x」','Repair display':'表示を修復','Display repaired':'表示を修復しました',
+    'Music folder':'ミュージックフォルダ','Pick a folder. New songs you put in it are added every time you open Collied.':'フォルダを選ぶと、Colliedを開くたびに、そこへ入れた新しい曲が追加されます。','Choose music folder':'フォルダを選ぶ','Scan on every app open':'アプリを開くたびにスキャン','Also when you come back to the app':'アプリに戻ったときにも実行','Scan now':'今すぐスキャン','Stop watching this folder':'このフォルダの監視を停止',
+    'Folder scan works in the installed Android app.':'フォルダのスキャンはインストール済みのAndroidアプリで使えます。','Choose the folder again':'フォルダをもう一度選んでください','Scanning folder…':'フォルダをスキャン中…','No new songs':'新しい曲はありません','Could not scan the folder':'フォルダをスキャンできませんでした','Could not open the folder picker':'フォルダ選択を開けませんでした','Stop watching this folder? Songs already added stay.':'このフォルダの監視を停止しますか？追加済みの曲は残ります。','Folder removed':'フォルダを解除しました','Could not add this file':'このファイルを追加できませんでした','Could not open this file':'このファイルを開けませんでした',
     'Spatial audio':'空間オーディオ','Stereo':'ステレオ','Spatial':'空間','Sound comes from your left and right ear only.':'音は左右の耳からだけ聞こえます。','Sound surrounds you in 360 degrees. The bass stays in the centre.':'音があなたを360度包み込みます。低音は中央のままです。',
     'Spatial audio here is a wide-stereo effect made by Collied. The bass below 150 Hz stays in the centre; voices and instruments spread around you. Best with headphones. It does not follow your head. If your phone has its own Spatial audio, keep only one of them on.':'ここでの空間オーディオは、Colliedが作るワイドステレオ効果です。150Hz未満の低音は中央に残り、声や楽器があなたの周りに広がります。ヘッドホン向けで、頭の動きには追従しません。端末に独自の空間オーディオがある場合は、どちらか一方だけをオンにしてください。',
     // misc
@@ -151,6 +153,8 @@
   function ap(h, m){ h = +h; return (m === 'am' ? '午前' : '午後') + h + '時'; }
   var YN = {yes:'はい', no:'いいえ', NO:'いいえ', none:'なし', '-':'-'};
   var P = [
+    [/^Folder: (.+?)( - permission lost, choose it again)?(?: · (.+))?$/, function(a, n, lost, ex){ var e = ''; if (ex){ var m; if ((m = /^(\d+) songs, nothing new$/.exec(ex))) e = ' · ' + m[1] + '曲、新しい曲なし'; else if ((m = /^(\d+) new added$/.exec(ex))) e = ' · 新しく' + m[1] + '曲を追加'; else e = ' · ' + ex; } return 'フォルダ: ' + n + (lost ? ' - 権限が失われました。もう一度選んでください' : '') + e; }],
+    [/^Opening (.+)…$/, function(a, n){ return n + ' を開いています…'; }],
     [/^(.+) · (\d+) plays$/, function(a, x, n){ return (one(x) || x) + ' · ' + n + '回再生'; }],
     [/^(\d+) days?$/, function(a, n){ return n + '日'; }],
     [/^(\d+) \((\d+%)\)$/, function(a, n, p){ return n + '曲(' + p + ')'; }],
