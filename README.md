@@ -4,6 +4,14 @@ A personal offline music player for Android. Pure black, made for OLED. It plays
 
 Collied is built for one person's daily use. It is not a commercial product.
 
+## v2.14 - Fixes and polish
+
+- Previous: fast Prev/Next taps no longer leave a different song playing than the one shown (only the newest tap loads). The native player forgets its old "previous song" the moment a new song is chosen, and a second quick Previous tap is passed to the page instead of being lost
+- New setting: "Previous restarts the song" (on = after 3 s it restarts the song first; off = always goes to the last song)
+- Spatial audio, Echo and Reverb are kept natively too, so they stay the same for every song, also after Android restarts the player
+- Settings: the switch can no longer be squeezed out of its row by long text (Circle to dim); glass sliders no longer stick out; new "Show play counts" switch and a "Repair display" button
+- Removed an unused helper
+
 ## v2.13 - Spatial audio
 
 - System sheet: a long Spatial audio button under Echo and Reverb opens a full screen with two modes: Stereo (sound from the left and right ear, animated side waves) and Spatial (360 degree look, rotating rings around the head), plus Low / Mid / High strength
@@ -34,7 +42,7 @@ Collied is built for one person's daily use. It is not a commercial product.
 
 | Player | Stats | Mini player |
 | --- | --- | --- |
-| ![Player](screen-player.jpg) | ![Stats](screen-stats.jpg) | ![Mini player](ui-miniplayer.jpg) |
+| ![Player](screenshots/screen-player.jpg) | ![Stats](screenshots/screen-stats.jpg) | ![Mini player](screenshots/ui-miniplayer.jpg) |
 
 ## What it does
 

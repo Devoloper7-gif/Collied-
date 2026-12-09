@@ -137,6 +137,8 @@
     'Circle to dim':'円を描いて暗くする','Draw a circle on the cover: clockwise dims the screen, anticlockwise brings it back':'カバー上で円を描きます。時計回りで画面が暗くなり、反時計回りで元に戻ります',
     'Circle size':'円の大きさ','Easy':'小さめ','Normal':'標準','How far you turn your finger before the screen dims. The Back button also leaves the dimmed screen.':'画面が暗くなるまでに指を回す量です。戻るボタンでも暗い画面から戻れます。',
     'Wide':'ワイド','Wide (beta) makes the stereo picture wider while the bass below 150 Hz stays centred and mono. Best with headphones. If your phone has its own Spatial audio, keep only one of them on.':'ワイド(ベータ)はステレオの広がりを大きくします。150Hz未満の低音は中央のモノラルのままです。ヘッドホン向けです。端末に独自の空間オーディオがある場合は、どちらか一方だけをオンにしてください。','Wide works in the installed app.':'ワイドはインストール版アプリで使えます。',
+    'Previous restarts the song':'前へで曲を頭から再生','After 3 seconds, Previous goes to the start of the song first. Turn off to always go to the last song':'3秒を過ぎると、「前へ」はまず曲の最初に戻ります。オフにすると常に前の曲へ移動します',
+    'Show play counts':'再生回数を表示','The small 12x under each song in the list':'リストの各曲の下にある小さな「12x」','Repair display':'表示を修復','Display repaired':'表示を修復しました',
     'Spatial audio':'空間オーディオ','Stereo':'ステレオ','Spatial':'空間','Sound comes from your left and right ear only.':'音は左右の耳からだけ聞こえます。','Sound surrounds you in 360 degrees. The bass stays in the centre.':'音があなたを360度包み込みます。低音は中央のままです。',
     'Spatial audio here is a wide-stereo effect made by Collied. The bass below 150 Hz stays in the centre; voices and instruments spread around you. Best with headphones. It does not follow your head. If your phone has its own Spatial audio, keep only one of them on.':'ここでの空間オーディオは、Colliedが作るワイドステレオ効果です。150Hz未満の低音は中央に残り、声や楽器があなたの周りに広がります。ヘッドホン向けで、頭の動きには追従しません。端末に独自の空間オーディオがある場合は、どちらか一方だけをオンにしてください。',
     // misc

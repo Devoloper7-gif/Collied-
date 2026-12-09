@@ -605,3 +605,9 @@ html.saver #spa .spa-wv i,html.saver #spa .ring{animation:none;box-shadow:none}
 html.saver #spa .spa-modes button i,html.saver #spa .spa-str{-webkit-backdrop-filter:none;backdrop-filter:none}
 html.calm #spa .ring{animation-duration:6s}
 @media (max-height:700px){.spa-stage{width:260px;height:260px;margin-top:0}.spa-cap{min-height:50px}.spa-modes button i{width:62px;height:62px}.spa-note{margin-top:10px}}
+
+/* v2.14 layout fixes: a long label no longer squeezes the switch out of its row */
+.sw input{flex:none}.sw>span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.slist .sw small{overflow-wrap:anywhere}
+.slist input[type=range],.gset input[type=range]{display:block;max-width:100%;box-sizing:border-box}
+#glbox,#sobox{max-width:100%;overflow:hidden}
+html.nocnt .rc .cnt{display:none}

@@ -1,6 +1,6 @@
 'use strict';
 window.LOC = window.LOC || (() => undefined);   // i18n.js adds the real one
-const VERSION = 'v2.13';
+const VERSION = 'v2.14';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -118,7 +118,6 @@ const fmt = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60
 const dayKey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const hid = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const pj = (v, d) => { try { return typeof v === 'string' ? JSON.parse(v) : (v == null ? d : v); } catch (e) { return d; } };
-const ini = s => (esc(s).trim().charAt(0) || '♪').toUpperCase();
 const h = s => esc(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const byTitle = (a, b) => a.title.localeCompare(b.title);
 const trBySid = sid => tracks.find(t => t.sid === sid);
@@ -428,13 +427,17 @@ audio.pause = function(){
 };
 
 // ================= player =================
+let playTok = 0;   // v2.14: only the newest tap may load a song (fast Prev/Next taps used to leave a different song playing than the one shown)
 async function playIndex(i, seek, back){
   if (i < 0 || i >= queue.length) return;
+  const my = ++playTok;
   if (!back && qi >= 0 && qi !== i) pushHist(queue[qi]);
-  await endSess(); if (!audio.paused && fadeOn && !document.hidden) await ramp(0, 150); qi = i; const t = queue[i]; ab = abFor(t); abPaint();
+  qi = i; const t = queue[i]; ab = abFor(t); abPaint();
+  await endSess(); if (my !== playTok) return;
+  if (!audio.paused && fadeOn && !document.hidden) await ramp(0, 150); if (my !== playTok) return;
   prefs.speed = rateOf(t); applySpeed();   // this song's saved speed & pitch, or 1x if never set
-  const full = await trGet(t.id); if (!full){ toast('File missing'); return; }
-  if (audio.isNative){ try { await audio.loadBlob(t.id, full.blob); } catch (e) { toast('Could not load this song'); return; } }
+  const full = await trGet(t.id); if (my !== playTok) return; if (!full){ toast('File missing'); return; }
+  if (audio.isNative){ try { await audio.loadBlob(t.id, full.blob); } catch (e) { if (my === playTok) toast('Could not load this song'); return; } if (my !== playTok) return; }
   else { if (curUrl) URL.revokeObjectURL(curUrl); curUrl = URL.createObjectURL(full.blob); audio.src = curUrl; }
   if (seek) audio.currentTime = seek; else if (starts[t.id] > 0) audio.currentTime = starts[t.id];
   startSess(t);
@@ -464,7 +467,7 @@ function syncNativeQueue(){
     const mk = async t => { if (!t) return null; const f = await trGet(t.id).catch(() => null); if (!f) return null; try { await audio.ensure(t.id, f.blob); } catch (e) { return null; } return { id: t.id, title: t.title, artist: t.artist, album: t.album || 'Collied', art: t.art || '', speed: rateOf(t), start: Math.round((starts[t.id] || 0) * 1000) }; };
     let pv = null; for (let k = hist.length - 1; k >= 0 && !pv; k--){ const t = queue.find(x => x.id === hist[k]); if (t && t.id !== (queue[qi] && queue[qi].id)) pv = await mk(t); }
     const cur = await mk(queue[qi]);
-    try { NPM.npQueue({ items, repeat, prev: pv, cur }); } catch (e) {}
+    try { NPM.npQueue({ items, repeat, prev: pv, cur, restart: prevRestart }); } catch (e) {}
   }, 120);
 }
 function next(auto){
@@ -476,13 +479,15 @@ function next(auto){
 }
 audio.addEventListener('advance', async () => {   // the native player started the next song on its own
   const id = audio.advId, wasBack = audio.advBack; let idx = plan.find(i => queue[i] && queue[i].id === id); if (idx == null) idx = queue.findIndex(t => t.id === id); if (idx < 0) return;
-  await endSess(); if (wasBack){ if (hist[hist.length - 1] === id) hist.pop(); } else if (qi >= 0 && qi !== idx) pushHist(queue[qi]);
+  playTok++; const done = endSess();   // v2.14: state is updated first, the Stats write finishes in the background (a second Previous tap used to see old history)
+  if (wasBack){ if (hist[hist.length - 1] === id) hist.pop(); } else if (qi >= 0 && qi !== idx) pushHist(queue[qi]);
   plan = plan.filter(i => i !== idx); qi = idx; const t = queue[qi]; ab = abFor(t); abPaint();
-  prefs.speed = rateOf(t); startSess(t); paintNow(); setSession(t); markCur(); loadLyrics(false); syncPlay(); syncNativeQueue();
+  prefs.speed = rateOf(t); startSess(t); paintNow(); setSession(t); markCur(); loadLyrics(false); syncPlay(); syncNativeQueue(); await done;
 });
 audio.addEventListener('loop', () => { endSess().then(() => { if (queue[qi]) startSess(queue[qi]); }); });
+let prevRestart = true; try { prevRestart = localStorage.getItem('collied_prevrestart') !== 'off'; } catch (e) {}   // v2.14: setting "Previous restarts the song"
 function prev(){
-  if (audio.currentTime > 4){ audio.currentTime = 0; return; }
+  if (prevRestart && audio.currentTime > 3){ audio.currentTime = 0; return; }
   while (hist.length){ const id = hist.pop(), k = queue.findIndex(t => t.id === id); if (k >= 0 && k !== qi){ playIndex(k, 0, true); return; } }
   playIndex(qi > 0 ? qi - 1 : queue.length - 1, 0, true);
 }
@@ -931,7 +936,7 @@ function rowEl(t, list, i){
   r.innerHTML = '<div class="artw"><div class="art"></div><div class="eq"><i></i><i></i><i></i></div></div><div class="rt"><b></b><span></span></div><div class="rc"></div><button class="more" aria-label="Options">' + IC('more') + '</button>';
   lazyArt($('.art', r), t); $('b', r).textContent = t.title; $('span', r).textContent = t.artist;
   const S = counts(); const c = S[t.sid] || 0;
-  $('.rc', r).innerHTML = (isFav(t) ? '<span class="heart">' + IC('heart') + '</span> ' : '') + fmt(t.dur) + (c ? '<br>' + c + 'x' : '');
+  $('.rc', r).innerHTML = (isFav(t) ? '<span class="heart">' + IC('heart') + '</span> ' : '') + fmt(t.dur) + (c ? '<br><span class="cnt">' + c + 'x</span>' : '');
   r.onclick = e => {
     if (e.target.closest('.more')) return;
     const now = Date.now();
@@ -1249,6 +1254,11 @@ const animSet = m => {
 };
 document.querySelectorAll('#t-anim button').forEach(b => b.onclick = () => animSet(b.dataset.a));
 $('#savesw').onchange = e => { document.documentElement.classList.toggle('saver', e.target.checked); try { localStorage.setItem('collied_saver', e.target.checked ? 'on' : 'off'); } catch (x) {} if (window.__glow) window.__glow.kick(); };
+$('#prevsw').checked = prevRestart;
+$('#prevsw').onchange = e => { prevRestart = e.target.checked; try { localStorage.setItem('collied_prevrestart', prevRestart ? 'on' : 'off'); } catch (x) {} syncNativeQueue(); };
+{ let on = true; try { on = localStorage.getItem('collied_counts') !== 'off'; } catch (x) {} document.documentElement.classList.toggle('nocnt', !on); $('#cntsw').checked = on;
+  $('#cntsw').onchange = e => { document.documentElement.classList.toggle('nocnt', !e.target.checked); try { localStorage.setItem('collied_counts', e.target.checked ? 'on' : 'off'); } catch (x) {} }; }
+$('#fixbtn').onclick = () => { try { ['collied_ap', 'collied_anim', 'collied_saver'].forEach(k => localStorage.removeItem(k)); localStorage.setItem('collied_surf', 'glass'); } catch (e) {} toast('Display repaired'); setTimeout(() => location.reload(), 500); };
 $('#hapsw').onchange = e => { hapOn = e.target.checked; try { localStorage.setItem('collied_haptic', hapOn ? 'on' : 'off'); } catch (x) {} buzz(15); };
 
 // ================= tabs + boot =================
@@ -1679,7 +1689,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
     } catch (e) {}
   }
   const chip = () => $('#f-dev').classList.toggle('on', bass > 0 || fxv.echo > 0 || fxv.reverb > 0 || fxv.wide > 0);
-  chip(); if (bass > 0){ sendBass(); audio.addEventListener('playing', sendBass); } if (fxv.echo || fxv.reverb){ sendFx(); audio.addEventListener('playing', sendFx); } if (fxv.wide){ sendWide(); audio.addEventListener('playing', sendWide); }
+  chip(); if (bass > 0){ sendBass(); audio.addEventListener('playing', sendBass); } sendFx(); audio.addEventListener('playing', () => { if (fxv.echo || fxv.reverb) sendFx(); }); sendWide(); audio.addEventListener('playing', () => { if (fxv.wide) sendWide(); });   // v2.14: same Spatial audio for every song, also after the first set
   function slider(box, cls, label, icon, get, set, max, fmtv){
     const el = document.createElement('div'); el.className = 'sl2 ' + cls; el.innerHTML = '<i></i><span>' + IC(icon) + label + '</span><b></b>'; box.appendChild(el);
     const paint = () => { const M = typeof max === 'function' ? max() : max, p = get() / M; el.querySelector('i').style.width = (p * 100) + '%'; el.querySelector('b').textContent = fmtv(get()); };

@@ -58,6 +58,7 @@ r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
       <label class="sw"><span><b>Lyrics background</b><small>Show the cover behind the lyrics page</small></span><input type="checkbox" id="lpbgsw"></label>
       <label class="sw"><span><b>Remember A-B loop</b><small>Keep the loop for each song</small></span><input type="checkbox" id="abmemsw"></label>
       <label class="sw"><span><b>Headphone autoplay</b><small>Play when headphones connect</small></span><input type="checkbox" id="hpsw"></label>
+      <label class="sw"><span><b>Previous restarts the song</b><small>After 3 seconds, Previous goes to the start of the song first. Turn off to always go to the last song</small></span><input type="checkbox" id="prevsw"></label>
       <label class="sw"><span><b>Circle to dim</b><small>Draw a circle on the cover: clockwise dims the screen, anticlockwise brings it back</small></span><input type="checkbox" id="aodsw"></label>
       <label class="sw"><span><b>Native player</b><small>Android app, recommended</small></span><input type="checkbox" id="nativesw"></label>
     </div>
@@ -80,11 +81,13 @@ r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
         <div id="sobox" hidden><div class="gl">Softness <b id="v-soft"></b></div><input type="range" id="so-int" min="0" max="200" step="5">
         <div class="gl">Roundness <b id="v-rad"></b></div><input type="range" id="so-rad" min="8" max="28" step="1"></div>
         <button class="btn lk" id="surfreset">Reset appearance</button>
+        <button class="btn lk" id="fixbtn">Repair display</button>
         <p class="note">Blur 0 turns the glass blur off (smoother on slow phones).</p></div>
       <div class="slist card col"><div class="gl">Animations</div><div class="pre" id="t-anim"><button data-a="full">Full</button><button data-a="calm">Calm</button><button data-a="off">Off</button></div><p class="note">Calm keeps only quick fades. Off is the lightest.</p></div>
       <div class="slist card">
         <label class="sw"><span><b>Soft fade</b><small>On play, pause and song change</small></span><input type="checkbox" id="fadesw"></label>
         <label class="sw"><span><b>Battery saver look</b><small>No blur or glow. Smoother on slow phones</small></span><input type="checkbox" id="savesw"></label>
+        <label class="sw"><span><b>Show play counts</b><small>The small 12x under each song in the list</small></span><input type="checkbox" id="cntsw"></label>
         <label class="sw"><span><b>Vibration feedback</b><small>Small buzz on likes, drags and presses</small></span><input type="checkbox" id="hapsw"></label>
       </div></div>
     <div class="sgroup" data-g="lib" hidden>
