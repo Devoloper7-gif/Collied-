@@ -1,6 +1,6 @@
 'use strict';
 window.LOC = window.LOC || (() => undefined);   // i18n.js adds the real one
-const VERSION = 'v2.15';
+const VERSION = 'v2.16';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -687,6 +687,7 @@ $('#f-more').onclick = () => sheet(box => {
   opt(box, 'Set cover from a photo…', () => pickCover(t), true, { icon: 'image' });
   opt(box, 'Find cover online', () => onlineCover(t, true), true, { icon: 'search' });
   opt(box, 'Search lyrics manually…', () => lyricSearch(t), true, { icon: 'lyrics' });
+  opt(box, 'Edit lyrics…', () => setTimeout(() => window.__ledOpen && window.__ledOpen(t), 260), true, { icon: 'lyrics' });
   opt(box, 'Loop a part (A-B)…', () => setTimeout(loopSheet, 260), true, { icon: 'repeat' });
   const sp = starts[t.id];
   opt(box, sp > 0 ? 'Start point: ' + fmt(sp) + ' (tap to clear)' : 'Start this song from here (' + fmt(audio.currentTime) + ')', async () => { if (sp > 0){ delete starts[t.id]; toast('Start point cleared'); } else { starts[t.id] = Math.round(audio.currentTime * 10) / 10; toast('Will start at ' + fmt(starts[t.id])); } await kvSet('starts', starts).catch(() => {}); }, true, { icon: 'play' });
@@ -821,7 +822,7 @@ function drawLyrics(){
     lyr.lines.forEach((l, i) => { const p = document.createElement('p'); if (l.text) p.textContent = l.text; else { p.innerHTML = IC('music'); p.className = 'gap'; } p.onclick = () => { audio.currentTime = Math.max(0, l.t - (c.off || 0)); }; el.appendChild(p); });
     const adj = document.createElement('div'); adj.className = 'st'; adj.innerHTML = '<button class="btn lo-m">−0.5 s</button><button class="btn lo-p">+0.5 s</button><button class="btn lo-r">Re-fetch</button>';
     el.appendChild(adj);
-    $('.lo-m', el).onclick = () => shiftLyr(-0.5); $('.lo-p', el).onclick = () => shiftLyr(0.5); $('.lo-r', el).onclick = () => loadLyrics(true);
+    $('.lo-m', el).onclick = () => shiftLyr(-0.5); $('.lo-p', el).onclick = () => shiftLyr(0.5); $('.lo-r', el).onclick = () => { if (lyr && lyr.c && lyr.c.src === 'edit' && !confirm('Replace your edited lyrics with the online ones?')) return; loadLyrics(true); };
     lyrTick(true); return;
   }
   if (c.plain){ el.classList.add('plain'); c.plain.split(/\r?\n/).forEach(l => { const p = document.createElement('p'); p.textContent = l || ' '; el.appendChild(p); }); return; }
@@ -2058,4 +2059,262 @@ window.addEventListener('collied-lang', () => {
   }
   if (MC && MC.addListener){ try { MC.addListener('openfile', () => openIncoming()); } catch (e) {} }
   setTimeout(openIncoming, 1200);
+})();
+
+
+/* ================= v2.16: Lyrics editor (Settings > Advanced, or More > Edit lyrics…) ================= */
+(function(){
+  let el = null, S = null, timer = 0;
+  const q = s => el.querySelector(s);
+  const cs = t => Math.max(0, Math.round(t * 100));
+  const fmtT = t => { if (t == null) return '--:--.--'; const c = cs(t); return Math.floor(c / 6000) + ':' + String(Math.floor(c % 6000 / 100)).padStart(2, '0') + '.' + String(c % 100).padStart(2, '0'); };
+  const tag = t => { const c = cs(t); return '[' + String(Math.floor(c / 6000)).padStart(2, '0') + ':' + String(Math.floor(c % 6000 / 100)).padStart(2, '0') + '.' + String(c % 100).padStart(2, '0') + ']'; };
+  const parseT = s => { const m = /^\s*(?:(\d+):)?(\d+(?:[.,]\d+)?)\s*$/.exec(String(s)); return m ? (m[1] ? +m[1] * 60 : 0) + parseFloat(m[2].replace(',', '.')) : null; };
+  const toLrc = L => L.filter(l => l.t != null).slice().sort((a, b) => a.t - b.t).map(l => tag(l.t) + l.x).join('\n');
+  // lines <-> text
+  function fromText(text){
+    const out = [];
+    String(text || '').split(/\r?\n/).forEach(line => {
+      const tags = [...line.matchAll(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g)], x = line.replace(/\[[^\]]*\]/g, '').trim();
+      if (tags.length) tags.forEach(m => out.push({ t: (+m[1]) * 60 + parseFloat(m[2].replace(':', '.')), x }));
+      else if (x) out.push({ t: null, x });
+    });
+    return out;
+  }
+  const fromStore = c => { if (!c) return []; const off = c.off || 0; if (c.synced) return fromText(c.synced).map(l => ({ t: l.t == null ? null : Math.max(0, l.t - off), x: l.x })); return fromText(c.plain); };
+  const snap = () => { S.undo.push(JSON.stringify(S.L)); if (S.undo.length > 40) S.undo.shift(); S.dirty = true; };
+  const bad = i => { const l = S.L[i]; if (l.t == null) return false; for (let k = i - 1; k >= 0; k--) if (S.L[k].t != null) return S.L[k].t > l.t + 0.0001; return false; };
+
+  function build(){
+    const e = document.createElement('div'); e.id = 'led'; e.hidden = true;
+    e.innerHTML =
+      '<div class="le-top"><button class="le-back" aria-label="Back">' + IC('left') + '</button><div class="le-ti" data-noi18n><b></b><span></span></div><button class="btn pri le-save">Save</button></div>' +
+      '<div class="le-play"><button class="le-b" data-a="m5">-5s</button><button class="le-pp" aria-label="Play or pause"></button><button class="le-b" data-a="p5">+5s</button><span class="le-tm" data-noi18n>0:00.0</span><input type="range" class="le-seek" min="0" max="1000" value="0" aria-label="Position"></div>' +
+      '<div class="le-tools"><button data-a="sync">Sync mode</button><button data-a="undo">Undo</button><button data-a="shift">Shift times</button><button data-a="spread">Spread evenly</button><button data-a="sort">Sort by time</button><button data-a="paste">Paste text</button><button data-a="online">Fetch online</button><button data-a="copy">Copy as .lrc</button><button data-a="follow">Follow</button></div>' +
+      '<div class="le-info"></div><div class="le-list"></div>' +
+      '<div class="le-sync" hidden><div class="le-nx"><small>Next line</small><b data-noi18n></b></div><button class="le-lead"></button><button class="le-stamp">Stamp</button></div>';
+    document.body.appendChild(e); return e;
+  }
+
+  function info(){
+    const n = S.L.length, tm = S.L.filter(l => l.t != null).length, ob = S.L.filter((l, i) => bad(i)).length;
+    const box = q('.le-info');
+    box.innerHTML = '';
+    if (!n){ box.textContent = 'No lyrics yet. Paste the text, add a line or fetch it online.'; return; }
+    const a = document.createElement('span'); a.textContent = n + ' lines · ' + tm + ' with time'; box.appendChild(a);
+    if (n - tm){ const b = document.createElement('span'); b.className = 'w'; b.textContent = (n - tm) + ' lines need a time'; box.appendChild(b); }
+    if (ob){ const b = document.createElement('button'); b.className = 'w'; b.textContent = ob + ' out of order'; b.onclick = () => act('sort'); box.appendChild(b); }
+    q('[data-a=undo]').disabled = !S.undo.length;
+    q('[data-a=sync]').classList.toggle('on', S.sync); q('[data-a=follow]').classList.toggle('on', S.follow);
+    q('.le-sync').hidden = !S.sync;
+    if (S.sync){ const l = S.L[S.cur]; q('.le-nx b').textContent = l ? l.x : '—'; q('.le-lead').textContent = 'Lead ' + S.lead + ' s'; q('.le-stamp').disabled = !l; }
+  }
+
+  function render(keep){
+    const list = q('.le-list'), top = list.scrollTop; list.innerHTML = '';
+    if (!S.L.length){
+      const b = document.createElement('button'); b.className = 'btn lk le-add'; b.innerHTML = IC('plus') + '<span>Add a line</span>'; b.onclick = () => { snap(); S.L.push({ t: null, x: '' }); render(); const t = list.querySelector('.le-x'); if (t) t.focus(); };
+      list.appendChild(b);
+    }
+    S.L.forEach((l, i) => {
+      const r = document.createElement('div'); r.className = 'le-r' + (l.t == null ? ' nt' : '') + (bad(i) ? ' bad' : '') + (S.sync && i === S.cur ? ' cur' : ''); r.dataset.i = i;
+      r.innerHTML = '<button class="le-t" aria-label="Line time"></button><textarea class="le-x" rows="1" spellcheck="false"></textarea><button class="le-m" aria-label="Line options">' + IC('more') + '</button>';
+      r.querySelector('.le-t').textContent = fmtT(l.t); const tx = r.querySelector('.le-x'); tx.value = l.x; tx.placeholder = window.I18N ? I18N.t('Lyric line') : 'Lyric line'; list.appendChild(r);
+    });
+    requestAnimationFrame(() => { list.querySelectorAll('.le-x').forEach(grow); if (keep) list.scrollTop = top; });
+    S.act = -2; info(); tick(true);
+  }
+  const grow = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
+
+  function tick(force){
+    if (!el || el.hidden || !S) return;
+    const c = audio.currentTime || 0, d = audio.duration || 0;
+    q('.le-tm').textContent = fmtT(c).replace(/\d$/, ''); q('.le-pp').innerHTML = IC(audio.paused ? 'play' : 'pause');
+    const sk = q('.le-seek'); if (document.activeElement !== sk && d) sk.value = Math.round(c / d * 1000);
+    let a = -1; S.L.forEach((l, i) => { if (l.t != null && l.t <= c + 0.001 && (a < 0 || l.t >= S.L[a].t)) a = i; });
+    if (a !== S.act || force){
+      S.act = a; const rows = q('.le-list').children;
+      for (const r of rows) if (r.dataset.i != null) r.classList.toggle('act', +r.dataset.i === a);
+      if (S.follow && a >= 0 && !(document.activeElement && document.activeElement.classList.contains('le-x'))){ const r = rows[a + (S.L.length ? 0 : 1)]; if (r && r.scrollIntoView) r.scrollIntoView({ block: 'center', behavior: noAnim() ? 'auto' : 'smooth' }); }
+    }
+  }
+
+  const row = i => q('.le-list').children[i];
+  const setT = (i, t) => { S.L[i].t = t == null ? null : Math.max(0, Math.round(t * 100) / 100); const r = row(i); if (r){ r.querySelector('.le-t').textContent = fmtT(S.L[i].t); r.classList.toggle('nt', S.L[i].t == null); } };
+
+  function act(a){
+    if (a === 'm5') audio.currentTime = Math.max(0, audio.currentTime - 5);
+    else if (a === 'p5') audio.currentTime = Math.min(audio.duration || 1e9, audio.currentTime + 5);
+    else if (a === 'undo'){ if (!S.undo.length) return; S.L = JSON.parse(S.undo.pop()); S.dirty = true; if (S.cur > S.L.length) S.cur = S.L.length; render(true); }
+    else if (a === 'sync'){ S.sync = !S.sync; if (S.sync){ const f = S.L.findIndex(l => l.t == null); S.cur = f >= 0 ? f : 0; } render(true); const r = row(S.cur); if (S.sync && r && r.scrollIntoView) r.scrollIntoView({ block: 'center' }); }
+    else if (a === 'follow'){ S.follow = !S.follow; info(); }
+    else if (a === 'sort'){ snap(); let key = -1; const k = S.L.map((l, i) => { if (l.t != null) key = l.t; return { l, i, key }; }); k.sort((x, y) => x.key - y.key || x.i - y.i); S.L = k.map(x => x.l); render(true); toast('Sorted by time'); }
+    else if (a === 'spread'){
+      snap(); const L = S.L, d = audio.duration || 0; let i = 0, n = 0;
+      while (i < L.length){
+        if (L[i].t != null){ i++; continue; }
+        let j = i; while (j < L.length && L[j].t == null) j++;
+        const lo = i > 0 ? L[i - 1].t : 0, hi = j < L.length ? L[j].t : (d || lo + (j - i) * 4), cnt = j - i;
+        for (let k = 0; k < cnt; k++) L[i + k].t = Math.round((lo + (hi - lo) * (k + 1) / (cnt + 1)) * 100) / 100; n += cnt; i = j;
+      }
+      render(true); toast(n ? n + ' lines spaced' : 'Every line already has a time');
+    }
+    else if (a === 'shift') shiftSheet(-1);
+    else if (a === 'paste') pasteSheet();
+    else if (a === 'copy') copyLrc();
+    else if (a === 'online') online();
+  }
+
+  function shiftSheet(from){
+    sheet((box, close) => {
+      box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'Shift times' }));
+      box.appendChild(Object.assign(document.createElement('div'), { className: 'note', textContent: 'Moves lines by this much. Minus = earlier, plus = later.' }));
+      let scope = 'all';
+      const sc = document.createElement('div'); sc.className = 'pre';
+      const b1 = document.createElement('button'); b1.textContent = 'All lines'; b1.className = 'on';
+      const b2 = document.createElement('button'); b2.textContent = 'From this line on';
+      sc.appendChild(b1); if (from >= 0) sc.appendChild(b2); box.appendChild(sc);
+      b1.onclick = () => { scope = 'all'; b1.classList.add('on'); b2.classList.remove('on'); }; b2.onclick = () => { scope = 'from'; b2.classList.add('on'); b1.classList.remove('on'); };
+      const g = document.createElement('div'); g.className = 'le-st';
+      [-5, -1, -0.5, -0.1, 0.1, 0.5, 1, 5].forEach(d => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = (d > 0 ? '+' : '') + d + ' s'; b.onclick = () => { snap(); S.L.forEach((l, i) => { if (l.t != null && (scope === 'all' || i >= from)) l.t = Math.max(0, Math.round((l.t + d) * 100) / 100); }); render(true); buzz(8); }; g.appendChild(b); });
+      box.appendChild(g);
+      const ok = document.createElement('button'); ok.className = 'btn pri'; ok.textContent = 'Done'; ok.onclick = close; box.appendChild(ok);
+    });
+  }
+
+  function timeSheet(i){
+    sheet((box, close) => {
+      box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'Line time' }));
+      const big = document.createElement('div'); big.className = 'le-big'; big.dataset.noi18n = '1'; box.appendChild(big);
+      const inp = document.createElement('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.placeholder = 'm:ss.xx'; box.appendChild(inp);
+      const paint = () => { big.textContent = fmtT(S.L[i].t); inp.value = S.L[i].t == null ? '' : fmtT(S.L[i].t); };
+      const put = t => { snap(); setT(i, t); paint(); info(); };
+      const g = document.createElement('div'); g.className = 'le-st';
+      [-1, -0.1, 0.1, 1].forEach(d => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = (d > 0 ? '+' : '') + d + ' s'; b.onclick = () => { const t = S.L[i].t == null ? audio.currentTime : S.L[i].t; put(Math.max(0, t + d)); audio.currentTime = Math.max(0, S.L[i].t - 1); }; g.appendChild(b); });
+      box.appendChild(g);
+      const mk = (label, fn, cls) => { const b = document.createElement('button'); b.className = 'btn ' + (cls || ''); b.textContent = label; b.onclick = fn; box.appendChild(b); };
+      mk('Set', () => { const t = parseT(inp.value); if (t == null){ toast('Use m:ss.xx, for example 1:23.40'); return; } put(t); }, 'pri');
+      mk('Set to now', () => put(audio.currentTime));
+      mk('Play from here', () => { if (S.L[i].t != null){ audio.currentTime = Math.max(0, S.L[i].t - 0.5); audio.play(); } });
+      mk('Clear time', () => { put(null); });
+      mk('Done', close);
+      paint();
+    });
+  }
+
+  function rowSheet(i){
+    sheet((box, close) => {
+      box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'Line options' }));
+      opt(box, 'Set time to now', () => { snap(); setT(i, audio.currentTime); info(); }, true, { icon: 'check' });
+      opt(box, 'Play from this line', () => { const l = S.L[i]; if (l.t != null){ audio.currentTime = Math.max(0, l.t - 0.5); audio.play(); } else toast('This line has no time yet'); }, true, { icon: 'play' });
+      opt(box, 'Fine tune time…', () => setTimeout(() => timeSheet(i), 260), true, { icon: 'gauge' });
+      opt(box, 'Shift this and later lines…', () => setTimeout(() => shiftSheet(i), 260), true, { icon: 'gauge' });
+      opt(box, 'Add line above', () => { snap(); S.L.splice(i, 0, { t: null, x: '' }); render(true); focusLine(i); }, true, { icon: 'plus' });
+      opt(box, 'Add line below', () => { snap(); S.L.splice(i + 1, 0, { t: null, x: '' }); render(true); focusLine(i + 1); }, true, { icon: 'plus' });
+      opt(box, 'Duplicate line', () => { snap(); S.L.splice(i + 1, 0, { t: S.L[i].t, x: S.L[i].x }); render(true); }, true, { icon: 'plus' });
+      opt(box, 'Delete line', () => { snap(); S.L.splice(i, 1); if (S.cur > S.L.length) S.cur = S.L.length; render(true); }, true, { icon: 'close' });
+    });
+  }
+  const focusLine = i => setTimeout(() => { const r = row(i); if (r){ const t = r.querySelector('.le-x'); t.focus(); if (r.scrollIntoView) r.scrollIntoView({ block: 'center' }); } }, 60);
+
+  function pasteSheet(){
+    sheet((box, close) => {
+      box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'Paste text' }));
+      box.appendChild(Object.assign(document.createElement('div'), { className: 'note', textContent: 'Paste lyrics here. Lines starting with [mm:ss.xx] keep their time.' }));
+      const ta = document.createElement('textarea'); ta.className = 'le-ta'; ta.rows = 8; ta.spellcheck = false; box.appendChild(ta);
+      const go = (replace) => { const add = fromText(ta.value); if (!add.length){ toast('Nothing to add'); return; } snap(); S.L = replace ? add : S.L.concat(add); close(); render(); };
+      const a = document.createElement('button'); a.className = 'btn pri'; a.textContent = 'Replace all lines'; a.onclick = () => go(true);
+      const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Add at end'; b.onclick = () => go(false);
+      box.append(a, b);
+    });
+  }
+
+  async function copyLrc(){
+    const txt = S.L.some(l => l.t != null) ? toLrc(S.L) : S.L.map(l => l.x).join('\n');
+    try { await navigator.clipboard.writeText(txt); toast('Copied'); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (x) {} ta.remove(); toast(ok ? 'Copied' : 'Could not copy'); }
+  }
+  async function online(){
+    toast('Searching lrclib…');
+    try {
+      const j = await lrFind(S.t); if (!j || !(j.syncedLyrics || j.plainLyrics)){ toast('Nothing found online'); return; }
+      if (S.L.length && !confirm('Replace the lines in the editor with the online lyrics? (You can Undo.)')) return;
+      snap(); S.L = fromText(j.syncedLyrics || j.plainLyrics); render(); toast('Loaded - Save to keep it');
+    } catch (e) { toast('Could not reach lrclib. Check your internet.'); }
+  }
+
+  async function save(){
+    const L = S.L.filter(l => l.t != null || l.x.trim()), miss = L.filter(l => l.t == null).length, timed = L.length - miss;
+    if (timed && miss && !confirm(miss + ' lines have no time and will not show in the synced view. Save anyway?')) return;
+    const c0 = S.c0 || {};
+    const c = { at: Date.now(), synced: timed ? toLrc(L) : '', plain: L.map(l => l.x).filter(x => x.trim()).join('\n'), inst: false, name: c0.name || (S.t.title + ' - ' + S.t.artist), off: 0, src: 'edit' };
+    try { await kvSet('lyr:' + S.id, c); } catch (e) { toast('Could not save'); return; }
+    S.c0 = c; S.L = L; if (timed) act('sort'); else render(true); S.undo = []; S.dirty = false; info();
+    if (queue[qi] && queue[qi].id === S.id){ lyr = prep(c, S.t); drawLyrics(); }
+    toast('Lyrics saved'); buzz(12);
+  }
+
+  async function open(t){
+    if (!t) return;
+    if (!el){
+      el = build();
+      el.querySelector('.le-back').onclick = () => popUI();
+      el.querySelector('.le-save').onclick = save;
+      el.querySelector('.le-pp').onclick = () => toggle();
+      el.querySelector('.le-tools').addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (b) act(b.dataset.a); });
+      el.querySelector('.le-play').addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (b) act(b.dataset.a); });
+      el.querySelector('.le-seek').addEventListener('input', e => { const d = audio.duration || 0; if (d) audio.currentTime = e.target.value / 1000 * d; });
+      el.querySelector('.le-lead').onclick = () => { const v = [0, 0.1, 0.2, 0.3, 0.5]; S.lead = v[(v.indexOf(S.lead) + 1) % v.length]; try { localStorage.setItem('collied_ledlead', String(S.lead)); } catch (x) {} info(); };
+      const st = el.querySelector('.le-stamp');
+      const stamp = () => { if (!S.sync) return; const i = S.cur; if (i >= S.L.length) return; snap(); setT(i, Math.max(0, audio.currentTime - S.lead)); S.cur = i + 1; buzz(10); render(true); const r = row(S.cur) || row(i); if (r && r.scrollIntoView) r.scrollIntoView({ block: 'center', behavior: noAnim() ? 'auto' : 'smooth' }); };
+      st.addEventListener('pointerdown', e => { e.preventDefault(); stamp(); }); st.addEventListener('click', e => { if (e.detail === 0) stamp(); });
+      const list = el.querySelector('.le-list');
+      list.addEventListener('click', e => { const r = e.target.closest('.le-r'); if (!r) return; const i = +r.dataset.i; if (e.target.closest('.le-t')) timeSheet(i); else if (e.target.closest('.le-m')) rowSheet(i); });
+      list.addEventListener('focusin', e => { const r = e.target.closest('.le-r'); if (r && e.target.classList.contains('le-x')){ r._sn = false; if (S.sync){ S.cur = +r.dataset.i; list.querySelectorAll('.le-r').forEach(x => x.classList.toggle('cur', x === r)); info(); } } });
+      list.addEventListener('input', e => { const ta = e.target; if (!ta.classList.contains('le-x')) return; const r = ta.closest('.le-r'); if (!r._sn){ snap(); r._sn = true; } S.L[+r.dataset.i].x = ta.value.replace(/\n/g, ' '); S.dirty = true; grow(ta); });
+      list.addEventListener('keydown', e => {
+        const ta = e.target; if (!ta.classList.contains('le-x') || e.key !== 'Enter') return; e.preventDefault();
+        const i = +ta.closest('.le-r').dataset.i, p = ta.selectionStart, v = ta.value; snap(); S.L[i].x = v.slice(0, p).trimEnd(); S.L.splice(i + 1, 0, { t: null, x: v.slice(p).trimStart() }); render(true); focusLine(i + 1);
+      });
+    }
+    // make sure this song is the one that plays
+    if (!(queue[qi] && queue[qi].id === t.id)){ const all = tracks.slice().sort(byTitle), i = all.findIndex(x => x.id === t.id); if (i < 0){ toast('Song not found'); return; } playList(all, i); }
+    let c = null; try { c = await kvGet('lyr:' + t.id); } catch (e) {}
+    let lead = 0.2; try { const v = parseFloat(localStorage.getItem('collied_ledlead')); if (v >= 0 && v <= 1) lead = v; } catch (e) {}
+    S = { t, id: t.id, c0: c, L: fromStore(c), undo: [], dirty: false, sync: false, follow: false, cur: 0, lead, act: -2 };
+    q('.le-ti b').textContent = t.title; q('.le-ti span').textContent = t.artist || '';
+    el.hidden = false; el.classList.remove('closing'); void el.offsetWidth; el.classList.add('open');
+    render(); clearInterval(timer); timer = setInterval(tick, 120);
+    let done = false;
+    const close = () => {
+      if (done) return;
+      if (S.dirty && !confirm('Discard your changes?')){ pushUI(close); return; }
+      done = true; clearInterval(timer); el.classList.remove('open');
+      if (noAnim()){ el.hidden = true; return; } el.classList.add('closing'); setTimeout(() => { if (!el.classList.contains('open')){ el.hidden = true; el.classList.remove('closing'); } }, 260);
+    };
+    pushUI(close);
+  }
+  window.__ledOpen = open;
+
+  // ---- entry points in Settings > Advanced ----
+  function picker(){
+    sheet((box, close) => {
+      box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'Choose a song' }));
+      const i = document.createElement('input'); i.type = 'text'; i.placeholder = window.I18N ? I18N.t('Search songs') : 'Search songs'; box.appendChild(i);
+      const res = document.createElement('div'); box.appendChild(res);
+      const draw = () => {
+        const w = i.value.trim().toLowerCase(), all = tracks.slice().sort(byTitle).filter(t => !w || (t.title + ' ' + t.artist).toLowerCase().includes(w)).slice(0, 60);
+        res.innerHTML = '';
+        if (!all.length){ res.innerHTML = '<div class="note">Nothing found.</div>'; return; }
+        all.forEach(t => {
+          const b = document.createElement('button'); b.className = 'opt le-pk'; const a = document.createElement('span'); a.dataset.noi18n = '1'; a.textContent = t.title + (t.artist && t.artist !== 'Unknown artist' ? ' — ' + t.artist : ''); const g = document.createElement('small'); b.append(a, g);
+          b.onclick = () => { close(); setTimeout(() => open(t), 280); }; res.appendChild(b);
+          kvGet('lyr:' + t.id).then(c => { g.textContent = c && c.synced ? 'synced' : c && c.plain ? 'text only' : 'no lyrics'; }).catch(() => {});
+        });
+      };
+      i.oninput = draw; draw();
+    });
+  }
+  $('#ledpick').onclick = picker;
+  $('#ledcur').onclick = () => { const t = queue[qi]; if (t) open(t); else toast('Play a song first'); };
 })();

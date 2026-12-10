@@ -52,7 +52,7 @@ r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
   </section>
   <section id="tab-stats" class="tab"><div class="chips" id="pchips"><button data-p="all" class="on">All time</button><button data-p="30">30 days</button><button data-p="7">7 days</button><button data-p="day">Day</button></div><div id="stats"></div></section>
   <section id="tab-set" class="tab">
-    <div class="snav" id="snav"><i class="snav-pill"></i><button data-g="player" class="on">Player</button><button data-g="look">Look</button><button data-g="lib">Library</button><button data-g="about">About</button></div>
+    <div class="snav" id="snav"><i class="snav-pill"></i><button data-g="player" class="on">Player</button><button data-g="look">Look</button><button data-g="lib">Library</button><button data-g="about">About</button><button data-g="advanced">Advanced</button></div>
     <div class="sgroup" data-g="player"><div class="slist card">
       <label class="sw"><span><b>Lyrics glow</b><small>Lyrics pulse with the music</small></span><input type="checkbox" id="lyrglowsw"></label>
       <label class="sw"><span><b>Lyrics background</b><small>Show the cover behind the lyrics page</small></span><input type="checkbox" id="lpbgsw"></label>
@@ -107,6 +107,11 @@ r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
       <div class="slist card"><button class="btn lk" id="bkpbtn">Back up Collied data</button><label class="btn lk" for="bkpfile">Restore Collied data</label><input id="bkpfile" type="file" accept=".json,application/json" hidden>
         <button class="btn lk" id="rematch">Re-match songs with Rhythm</button>
         <button class="btn lk danger" id="clearlib">Remove all songs</button><button class="btn lk danger" id="clearstats">Reset Collied plays</button></div></div>
+    <div class="sgroup" data-g="advanced" hidden>
+      <h4>Lyrics editor</h4>
+      <div class="slist card"><button class="btn lk pri" id="ledpick">Edit lyrics of a song…</button><button class="btn lk" id="ledcur">Edit lyrics of the playing song</button></div>
+      <p class="note">Edit, add or delete every line and fix its time. Play the song, tap Stamp when a line starts, and Collied writes the time. Your edited lyrics are used first and online lookup never replaces them.</p>
+    </div>
     <div class="sgroup" data-g="about" hidden>
       <h4>Updates</h4>
       <div class="slist card"><button class="btn lk pri" id="updbtn">Check for updates</button><button class="btn lk" id="updrepo">Change repo</button></div>

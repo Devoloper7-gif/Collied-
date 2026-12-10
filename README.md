@@ -4,6 +4,13 @@ A personal offline music player for Android. Pure black, made for OLED. It plays
 
 Collied is built for one person's daily use. It is not a commercial product.
 
+## v2.16 - Lyrics editor
+
+- Settings > Advanced > Lyrics editor (also More > Edit lyrics... in the player): edit the text of every line, add, delete, duplicate lines, paste lyrics, fetch them online
+- Time tools: tap a time to fine tune it (+/-0.1 s, +/-1 s, type it, set to now), Sync mode with a big Stamp button (tap when a line starts, with an adjustable lead), shift all lines or only the later ones, spread untimed lines evenly, sort by time, out-of-order warning, Undo, Follow the playing line, Copy as .lrc
+- Saved lyrics are marked as edited: online lookup never replaces them, and "reload" asks first. The old Lyrics offset is baked into the times when you open the editor
+- Works for the song that plays; opening it for another song starts that song
+
 ## v2.15 - Small windows, music folder, Open with
 
 - Split screen / small window / landscape: when the window is short or wide, the Speed, Lyrics, System and More buttons move into a vertical column on the right, so the cover, title, wave and controls always fit. Wide windows put the cover on the left. The Spatial audio screen has a side-by-side layout too
@@ -50,7 +57,7 @@ Collied is built for one person's daily use. It is not a commercial product.
 
 | Player | Stats | Mini player |
 | --- | --- | --- |
-| ![Player](screen-player.jpg) | ![Stats](screen-stats.jpg) | ![Mini player](ui-miniplayer.jpg) |
+| ![Player](screenshots/screen-player.jpg) | ![Stats](screenshots/screen-stats.jpg) | ![Mini player](screenshots/ui-miniplayer.jpg) |
 
 ## What it does
 

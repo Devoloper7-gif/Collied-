@@ -652,3 +652,42 @@ html.nocnt .rc .cnt{display:none}
   .spa-side{grid-column:2;grid-row:2;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;padding-right:10px}
   .spa-modes{gap:26px;margin-top:6px}.spa-str{margin-top:14px}.spa-note{margin:12px 14px 0}
 }
+
+/* v2.16 Lyrics editor */
+.snav button{font-size:13px}
+#led{position:fixed;inset:0;z-index:35;background:#000;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);opacity:0;transform:translateY(24px);transition:opacity .3s var(--ease),transform .4s var(--spring)}
+#led[hidden]{display:none}#led.open{opacity:1;transform:none}#led.closing{opacity:0;transform:translateY(24px)}
+#led>*{flex:none}#led>.le-list{flex:1 1 auto}
+.le-top{display:flex;align-items:center;gap:6px;padding:6px 10px 6px 6px}
+.le-back{width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--tx);display:grid;place-items:center}.le-back .i{width:24px;height:24px}.le-back:active{background:rgba(255,255,255,.1)}
+.le-ti{flex:1;min-width:0}.le-ti b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.le-ti span{display:block;font-size:12px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.le-save{width:auto;margin:0;padding:10px 20px;border-radius:999px}
+.le-play{display:flex;align-items:center;gap:8px;padding:4px 12px 8px}
+.le-b{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:var(--tx);border-radius:999px;padding:9px 12px;font-size:13px;font-weight:600}
+.le-pp{width:48px;height:48px;border:0;border-radius:50%;background:var(--ac);color:#000;display:grid;place-items:center;flex:none}.le-pp .i{width:22px;height:22px}
+.le-tm{font-variant-numeric:tabular-nums;font-size:13px;color:var(--mu);min-width:52px;text-align:center}
+.le-seek{flex:1;min-width:60px;accent-color:var(--ac)}
+.le-tools{display:flex;gap:6px;overflow-x:auto;padding:2px 12px 8px;scrollbar-width:none}.le-tools::-webkit-scrollbar{display:none}
+.le-tools button{flex:none;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:var(--tx);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;white-space:nowrap}
+.le-tools button.on{background:var(--ac);color:#000;border-color:var(--ac)}.le-tools button:disabled{opacity:.35}
+.le-info{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:2px 16px 8px;font-size:12px;color:var(--mu)}
+.le-info .w{color:#ffb454;border:0;background:none;padding:0;font:inherit;font-weight:600}.le-info button.w{text-decoration:underline}
+.le-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 6px 14px}
+.le-r{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:start;padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.06);border-radius:12px}
+.le-t{min-width:74px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:var(--tx);border-radius:10px;padding:9px 6px;font-size:12.5px;font-variant-numeric:tabular-nums;font-weight:600}
+.le-r.nt .le-t{color:var(--mu);border-style:dashed}.le-r.bad .le-t{border-color:#ff5a7a;color:#ff8aa0}
+.le-x{width:100%;box-sizing:border-box;resize:none;overflow:hidden;border:0;border-bottom:1.5px solid transparent;border-radius:6px;background:transparent;color:var(--tx);font:inherit;font-size:16px;line-height:1.35;padding:8px 4px;outline:0;min-height:40px}
+.le-x:focus{border-bottom-color:var(--ac);background:rgba(255,255,255,.04)}
+.le-m{width:38px;height:38px;border:0;border-radius:50%;background:none;color:var(--mu);display:grid;place-items:center}.le-m .i{width:20px;height:20px}.le-m:active{background:rgba(255,255,255,.1)}
+.le-r.act{background:rgba(200,255,61,.1)}.le-r.act .le-t{background:var(--ac);color:#000;border-color:var(--ac)}
+.le-r.cur{box-shadow:inset 3px 0 0 var(--ac)}
+.le-add{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 20px);margin:14px 10px}.le-add .i{width:18px;height:18px}
+.le-sync{display:flex;align-items:center;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(255,255,255,.1);background:#0b0b0b}
+.le-nx{flex:1;min-width:0}.le-nx small{display:block;font-size:11px;color:var(--mu)}.le-nx b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.le-lead{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:var(--tx);border-radius:999px;padding:8px 12px;font-size:12px;font-weight:600;flex:none}
+.le-stamp{border:0;background:var(--ac);color:#000;font-weight:800;font-size:16px;border-radius:20px;min-width:104px;height:56px;flex:none;box-shadow:0 0 22px rgba(200,255,61,.35);transition:transform .15s var(--spring)}.le-stamp:active{transform:scale(.93)}.le-stamp:disabled{opacity:.4;box-shadow:none}
+.le-st{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.le-st .btn{margin:0;padding:12px 0;width:auto}
+.le-big{text-align:center;font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;margin:6px 0 10px}
+.le-ta{width:100%;box-sizing:border-box;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--tx);font:inherit;font-size:15px;padding:12px;margin:10px 0;resize:vertical;min-height:140px}
+.le-pk{display:block;text-align:left}.le-pk small{display:block;font-size:11px;color:var(--mu);margin-top:2px}
+html.noanim #led{transition:none}
