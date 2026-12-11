@@ -691,3 +691,24 @@ html.nocnt .rc .cnt{display:none}
 .le-ta{width:100%;box-sizing:border-box;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--tx);font:inherit;font-size:15px;padding:12px;margin:10px 0;resize:vertical;min-height:140px}
 .le-pk{display:block;text-align:left}.le-pk small{display:block;font-size:11px;color:var(--mu);margin-top:2px}
 html.noanim #led{transition:none}
+
+/* v2.17 manual + editor help */
+#man{position:fixed;inset:0;z-index:36;background:#000;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);opacity:0;transform:translateY(24px);transition:opacity .3s var(--ease),transform .4s var(--spring)}
+#man[hidden]{display:none}#man.open{opacity:1;transform:none}#man.closing{opacity:0;transform:translateY(24px)}
+#man>*{flex:none}#man>.mn-body{flex:1 1 auto}
+.mn-top{display:flex;align-items:center;gap:6px;padding:6px 10px 6px 6px}.mn-t{font-size:18px}
+.mn-chips{display:flex;gap:6px;overflow-x:auto;padding:2px 12px 10px;scrollbar-width:none}.mn-chips::-webkit-scrollbar{display:none}
+.mn-c{flex:none;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:var(--tx);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600;white-space:nowrap}
+.mn-c.on{background:var(--ac);color:#000;border-color:var(--ac)}
+.mn-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 14px calc(24px + env(safe-area-inset-bottom,0px))}
+.mn-s{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:14px 16px;margin-bottom:12px}
+.mn-s.key{border-color:var(--ac)}
+.mn-s h3{margin:0 0 8px;font-size:16px}
+.mn-s ul,.mn-s ol{margin:0;padding-left:22px}.mn-s li{margin:0 0 8px;line-height:1.5;font-size:15px;overflow-wrap:anywhere}
+.mn-n{margin:6px 0 0;color:var(--mu);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+html.noanim #man{transition:none}
+.le-hint{padding:8px 14px;font-size:13px;color:var(--ac);background:#0b0b0b;text-align:center}.le-hint[hidden]{display:none}
+.le-prev{width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:var(--tx);display:grid;place-items:center;flex:none}.le-prev .i{width:22px;height:22px}
+.le-help .i{width:22px;height:22px}
+#led>.le-hint{flex:none}
+@media (max-height:440px){.le-hint{display:none!important}}

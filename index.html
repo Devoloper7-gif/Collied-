@@ -110,6 +110,7 @@ r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
     <div class="sgroup" data-g="advanced" hidden>
       <h4>Lyrics editor</h4>
       <div class="slist card"><button class="btn lk pri" id="ledpick">Edit lyrics of a song…</button><button class="btn lk" id="ledcur">Edit lyrics of the playing song</button></div>
+      <div class="slist card"><button class="btn lk manbtn" data-sec="sync">How to match lyrics to time (User manual)</button></div>
       <p class="note">Edit, add or delete every line and fix its time. Play the song, tap Stamp when a line starts, and Collied writes the time. Your edited lyrics are used first and online lookup never replaces them.</p>
     </div>
     <div class="sgroup" data-g="about" hidden>
@@ -117,6 +118,7 @@ r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
       <div class="slist card"><button class="btn lk pri" id="updbtn">Check for updates</button><button class="btn lk" id="updrepo">Change repo</button></div>
       <p class="note">Looks at your GitHub Releases for a newer APK.</p><div id="updinfo" class="note"></div>
       <h4>Install app</h4><p class="note" id="instinfo"></p><div class="slist card"><button class="btn lk pri" id="instbtn" hidden><svg class="i"><use href="#i-download"/></svg>Install app</button></div>
+      <h4>User manual</h4><div class="slist card"><button class="btn lk manbtn">Open user manual</button></div><p class="note">Bangla, Hindi, English, Russian, Japanese, French, Spanish, Traditional Chinese.</p>
       <h4>About</h4><p class="note" id="ver"></p></div>
   </section>
 </main>
@@ -143,5 +145,5 @@ r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
 <nav id="nav"><button data-t="tab-lib" class="on">Library</button><button data-t="tab-stats">Stats</button></nav>
 
 <div id="toast"></div>
-<script src="i18n.js"></script><script src="meta.js"></script><script src="app.js"></script>
+<script src="i18n.js"></script><script src="manual.js"></script><script src="meta.js"></script><script src="app.js"></script>
 </body></html>

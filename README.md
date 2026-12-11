@@ -122,6 +122,7 @@ Collied is built for one person's daily use. It is not a commercial product.
 | `app.js` | Everything the app does |
 | `meta.js` | Reads tags and covers from song files |
 | `i18n.js` | English / Japanese translation layer (phrase table + patterns) |
+| `manual.js` | User manual text in 8 languages (Bangla, Hindi, English, Russian, Japanese, French, Spanish, Traditional Chinese) |
 | `sw.js`, `manifest.json`, `icon-*.png` | Installable web app (PWA) |
 | `package.json`, `capacitor.config.json` | Android wrapper (Capacitor) |
 | `.github/workflows/build.yml` | Builds the signed APK |
@@ -173,3 +174,7 @@ In the app, open Backup, Updates, tap Change repo and enter `yourname/yourrepo`,
 ## Privacy
 
 Everything stays on your phone. The only network calls are the cover search (iTunes), the lyrics search (lrclib.net) and the update check (GitHub). Nothing about you is sent anywhere else. This repo is public, so never put keys or passwords in it.
+
+## v2.17: User manual + easier lyric syncing
+- **User manual** in 8 languages (Settings > About, Settings > Advanced, and the (i) button in the lyrics editor). The app UI stays English / Japanese.
+- Editor: hint line in Sync mode, a **previous line** button next to Stamp (goes back one line and replays it), "How to sync?" link when lines have no time, (i) button that opens the sync steps.

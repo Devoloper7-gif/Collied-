@@ -1,6 +1,6 @@
 'use strict';
 window.LOC = window.LOC || (() => undefined);   // i18n.js adds the real one
-const VERSION = 'v2.16';
+const VERSION = 'v2.17';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -2088,11 +2088,11 @@ window.addEventListener('collied-lang', () => {
   function build(){
     const e = document.createElement('div'); e.id = 'led'; e.hidden = true;
     e.innerHTML =
-      '<div class="le-top"><button class="le-back" aria-label="Back">' + IC('left') + '</button><div class="le-ti" data-noi18n><b></b><span></span></div><button class="btn pri le-save">Save</button></div>' +
+      '<div class="le-top"><button class="le-back" aria-label="Back">' + IC('left') + '</button><div class="le-ti" data-noi18n><b></b><span></span></div><button class="le-back le-help" aria-label="How to sync (manual)">' + IC('info') + '</button><button class="btn pri le-save">Save</button></div>' +
       '<div class="le-play"><button class="le-b" data-a="m5">-5s</button><button class="le-pp" aria-label="Play or pause"></button><button class="le-b" data-a="p5">+5s</button><span class="le-tm" data-noi18n>0:00.0</span><input type="range" class="le-seek" min="0" max="1000" value="0" aria-label="Position"></div>' +
       '<div class="le-tools"><button data-a="sync">Sync mode</button><button data-a="undo">Undo</button><button data-a="shift">Shift times</button><button data-a="spread">Spread evenly</button><button data-a="sort">Sort by time</button><button data-a="paste">Paste text</button><button data-a="online">Fetch online</button><button data-a="copy">Copy as .lrc</button><button data-a="follow">Follow</button></div>' +
       '<div class="le-info"></div><div class="le-list"></div>' +
-      '<div class="le-sync" hidden><div class="le-nx"><small>Next line</small><b data-noi18n></b></div><button class="le-lead"></button><button class="le-stamp">Stamp</button></div>';
+      '<div class="le-hint" hidden>Play the song. Tap Stamp the moment the next line starts.</div><div class="le-sync" hidden><button class="le-prev" aria-label="Previous line">' + IC('left') + '</button><div class="le-nx"><small>Next line</small><b data-noi18n></b></div><button class="le-lead"></button><button class="le-stamp">Stamp</button></div>';
     document.body.appendChild(e); return e;
   }
 
@@ -2106,7 +2106,8 @@ window.addEventListener('collied-lang', () => {
     if (ob){ const b = document.createElement('button'); b.className = 'w'; b.textContent = ob + ' out of order'; b.onclick = () => act('sort'); box.appendChild(b); }
     q('[data-a=undo]').disabled = !S.undo.length;
     q('[data-a=sync]').classList.toggle('on', S.sync); q('[data-a=follow]').classList.toggle('on', S.follow);
-    q('.le-sync').hidden = !S.sync;
+    q('.le-sync').hidden = !S.sync; q('.le-hint').hidden = !S.sync;
+    if (!S.sync && n && n - tm){ const b = document.createElement('button'); b.className = 'w'; b.textContent = 'How to sync?'; b.onclick = () => window.__manOpen && window.__manOpen('sync'); box.appendChild(b); }
     if (S.sync){ const l = S.L[S.cur]; q('.le-nx b').textContent = l ? l.x : '—'; q('.le-lead').textContent = 'Lead ' + S.lead + ' s'; q('.le-stamp').disabled = !l; }
   }
 
@@ -2146,7 +2147,7 @@ window.addEventListener('collied-lang', () => {
     if (a === 'm5') audio.currentTime = Math.max(0, audio.currentTime - 5);
     else if (a === 'p5') audio.currentTime = Math.min(audio.duration || 1e9, audio.currentTime + 5);
     else if (a === 'undo'){ if (!S.undo.length) return; S.L = JSON.parse(S.undo.pop()); S.dirty = true; if (S.cur > S.L.length) S.cur = S.L.length; render(true); }
-    else if (a === 'sync'){ S.sync = !S.sync; if (S.sync){ const f = S.L.findIndex(l => l.t == null); S.cur = f >= 0 ? f : 0; } render(true); const r = row(S.cur); if (S.sync && r && r.scrollIntoView) r.scrollIntoView({ block: 'center' }); }
+    else if (a === 'sync'){ S.sync = !S.sync; if (S.sync){ const f = S.L.findIndex(l => l.t == null); S.cur = f >= 0 ? f : 0; if (audio.paused) toast('Press play, then tap Stamp when the line starts'); } render(true); const r = row(S.cur); if (S.sync && r && r.scrollIntoView) r.scrollIntoView({ block: 'center' }); }
     else if (a === 'follow'){ S.follow = !S.follow; info(); }
     else if (a === 'sort'){ snap(); let key = -1; const k = S.L.map((l, i) => { if (l.t != null) key = l.t; return { l, i, key }; }); k.sort((x, y) => x.key - y.key || x.i - y.i); S.L = k.map(x => x.l); render(true); toast('Sorted by time'); }
     else if (a === 'spread'){
@@ -2260,6 +2261,12 @@ window.addEventListener('collied-lang', () => {
       el = build();
       el.querySelector('.le-back').onclick = () => popUI();
       el.querySelector('.le-save').onclick = save;
+      el.querySelector('.le-help').onclick = () => window.__manOpen && window.__manOpen('sync');
+      el.querySelector('.le-prev').onclick = () => {
+        if (!S.sync || S.cur <= 0) return; S.cur = Math.min(S.cur, S.L.length) - 1; const t0 = S.L[S.cur].t;
+        audio.currentTime = Math.max(0, t0 != null ? t0 - 1 : audio.currentTime - 4); buzz(10); render(true);
+        const r = row(S.cur); if (r && r.scrollIntoView) r.scrollIntoView({ block: 'center', behavior: noAnim() ? 'auto' : 'smooth' });
+      };
       el.querySelector('.le-pp').onclick = () => toggle();
       el.querySelector('.le-tools').addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (b) act(b.dataset.a); });
       el.querySelector('.le-play').addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (b) act(b.dataset.a); });
@@ -2317,4 +2324,47 @@ window.addEventListener('collied-lang', () => {
   }
   $('#ledpick').onclick = picker;
   $('#ledcur').onclick = () => { const t = queue[qi]; if (t) open(t); else toast('Play a song first'); };
+})();
+
+/* v2.17 User manual (8 languages) */
+(function(){
+  const M = window.MANUAL; let el = null, lang = null;
+  const MAP = { bn: 'bn', hi: 'hi', ru: 'ru', ja: 'ja', fr: 'fr', es: 'es', en: 'en', zh: 'zh' };
+  function pick(){
+    try { const v = localStorage.getItem('collied_manlang'); if (v && M.langs[v]) return v; } catch (e) {}
+    if (window.I18N && I18N.lang === 'ja') return 'ja';
+    const n = (navigator.language || 'en').toLowerCase(); if (n.startsWith('zh')) return 'zh';
+    return MAP[n.slice(0, 2)] || 'en';
+  }
+  function draw(sec){
+    const L = M.langs[lang]; el.lang = lang === 'zh' ? 'zh-Hant' : lang;
+    el.querySelector('.mn-t').textContent = L.title; el.querySelector('.mn-back').setAttribute('aria-label', L.back);
+    el.querySelectorAll('.mn-c').forEach(b => b.classList.toggle('on', b.dataset.l === lang));
+    const body = el.querySelector('.mn-body'); body.innerHTML = '';
+    L.secs.forEach(s => {
+      const c = document.createElement('section'); c.className = 'mn-s' + (s.id === 'sync' ? ' key' : ''); c.id = 'mn-' + s.id;
+      const h3 = document.createElement('h3'); h3.textContent = s.t; c.appendChild(h3);
+      const list = document.createElement(s.ol ? 'ol' : 'ul'); s.i.forEach(x => { const li = document.createElement('li'); li.textContent = x; list.appendChild(li); }); c.appendChild(list);
+      if (s.n){ const p = document.createElement('p'); p.className = 'mn-n'; p.textContent = s.n; c.appendChild(p); }
+      body.appendChild(c);
+    });
+    if (sec){ const t = body.querySelector('#mn-' + sec); if (t) requestAnimationFrame(() => { body.scrollTop = t.offsetTop - 8; }); } else body.scrollTop = 0;
+  }
+  function build(){
+    const e = document.createElement('div'); e.id = 'man'; e.hidden = true; e.setAttribute('data-noi18n', '');
+    e.innerHTML = '<div class="mn-top"><button class="le-back mn-back">' + IC('left') + '</button><b class="mn-t"></b></div><div class="mn-chips"></div><div class="mn-body"></div>';
+    const ch = e.querySelector('.mn-chips');
+    M.order.forEach(k => { const b = document.createElement('button'); b.className = 'mn-c'; b.dataset.l = k; b.textContent = M.langs[k].name; b.onclick = () => { lang = k; try { localStorage.setItem('collied_manlang', k); } catch (x) {} draw(); }; ch.appendChild(b); });
+    document.body.appendChild(e); return e;
+  }
+  function open(sec){
+    if (!el) el = build(); lang = lang || pick(); draw(sec);
+    el.hidden = false; el.classList.remove('closing'); void el.offsetWidth; el.classList.add('open');
+    let done = false;
+    const close = () => { if (done) return; done = true; el.classList.remove('open'); if (noAnim()){ el.hidden = true; return; } el.classList.add('closing'); setTimeout(() => { if (!el.classList.contains('open')){ el.hidden = true; el.classList.remove('closing'); } }, 260); };
+    el.querySelector('.mn-back').onclick = () => history.back();
+    pushUI(close);
+  }
+  window.__manOpen = open;
+  document.querySelectorAll('.manbtn').forEach(b => b.onclick = () => open(b.dataset.sec || null));
 })();
