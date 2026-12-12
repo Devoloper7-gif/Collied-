@@ -160,6 +160,8 @@
   function ap(h, m){ h = +h; return (m === 'am' ? '午前' : '午後') + h + '時'; }
   var YN = {yes:'はい', no:'いいえ', NO:'いいえ', none:'なし', '-':'-'};
   var P = [
+    [/^Plays \(time covers (\d+)\)$/, function(a, n){ return '再生回数(時間は' + n + '回分)'; }],
+    [/^Plays counts every play, but time and average use only the (\d+) plays that have a history entry\. (.*)$/, function(a, n, rest){ return '再生回数はすべての再生を数えますが、時間と平均は履歴のある' + n + '回分のみです。' + (window.I18N.t(rest)); }],
     [/^(\d+) lines · (\d+) with time$/, function(a, n, t){ return n + '行 · ' + t + '行に時間あり'; }],
     [/^(\d+) lines need a time$/, function(a, n){ return n + '行に時間が必要'; }],
     [/^(\d+) out of order$/, function(a, n){ return n + '行が順番違い'; }],

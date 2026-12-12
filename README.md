@@ -178,3 +178,9 @@ Everything stays on your phone. The only network calls are the cover search (iTu
 ## v2.17: User manual + easier lyric syncing
 - **User manual** in 8 languages (Settings > About, Settings > Advanced, and the (i) button in the lyrics editor). The app UI stays English / Japanese.
 - Editor: hint line in Sync mode, a **previous line** button next to Stamp (goes back one line and replays it), "How to sync?" link when lines have no time, (i) button that opens the sync steps.
+
+## v2.18: fixes only
+- Android: if Android stops the music by itself (another app takes the audio and lets go), Collied starts again when nobody else is playing. If you pause from the app, notification, control panel, headset or sleep timer, it stays paused.
+- Lyrics open/close: the level meter is now only switched off instead of freed and rebuilt each time.
+- Stats: Song info, Stats and Daily use one time formula and the same song matching; notes show when plays have no history entry.
+- Removed unused code and CSS.

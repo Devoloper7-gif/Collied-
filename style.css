@@ -117,7 +117,6 @@ html.surf-flat .f-ext button.on{background:none;box-shadow:none}
 .pre{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}
 .pre button{flex:1;min-width:48px;padding:10px 6px;border-radius:12px;border:0;background:var(--s2);font-weight:600;font-size:13.5px;transition:background .2s,transform .15s}.pre button:active{transform:scale(.94)}
 .pre button.on{background:var(--ac);color:#0a0a0a}
-.sep{height:1px;background:#24242c;margin:16px 0 14px}
 .slcustom{display:flex;gap:8px;margin-top:10px;align-items:center}
 .slcustom input{flex:1;min-width:0;background:var(--s2);border:1px solid #2a2a33;border-radius:12px;padding:11px 14px;outline:0}
 .slcustom .btn{margin:0}
@@ -245,10 +244,6 @@ html,body,button,input,select,textarea{font-family:var(--font,system-ui,-apple-s
 .glow{opacity:0}.glow.on{opacity:var(--gb,1)}
 .glow i:nth-child(2){background:radial-gradient(ellipse 60% 100% at 50% 100%,color-mix(in srgb,var(--ac) 50%,transparent),color-mix(in srgb,var(--ac) 14%,transparent) 45%,transparent 72%)}
 #lyr p.on{text-shadow:0 0 calc(4px + var(--ll,0) * 28px) color-mix(in srgb,var(--ac) calc(20% + var(--ll,0) * 70%),transparent)}
-.gset .gl{margin:12px 0 6px;color:var(--mu);font-size:13px;font-weight:600;display:flex;justify-content:space-between}
-.gset .gl b{color:var(--tx)}
-.gset input[type=range]{width:100%;accent-color:var(--ac)}
-.gset .pre{flex-wrap:wrap}
 #lyr p.on{animation:none}
 
 body.fullopen #nav,body.fullopen #mini,body.fullopen header#top{visibility:hidden}
@@ -310,7 +305,6 @@ html.noanim #lpage.black #lyr p{animation:none}
 .osub{padding-left:10px;border-left:2px solid rgba(255,255,255,.1);margin-left:4px}.osub .orow{padding:6px 0}
 .orow .ot{cursor:pointer}
 
-.vrow{display:flex;align-items:center;gap:12px;margin:10px 0}.vrow input[type=range]{flex:1}
 .top.tap,.kpi[data-kpi],.bars i[data-bh],.bars i[data-bd]{cursor:pointer}.top.tap:active{opacity:.6}
 .bars i{min-width:3px}
 
@@ -608,7 +602,7 @@ html.calm #spa .ring{animation-duration:6s}
 
 /* v2.14 layout fixes: a long label no longer squeezes the switch out of its row */
 .sw input{flex:none}.sw>span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.slist .sw small{overflow-wrap:anywhere}
-.slist input[type=range],.gset input[type=range]{display:block;max-width:100%;box-sizing:border-box}
+.slist input[type=range]{display:block;max-width:100%;box-sizing:border-box}
 #glbox,#sobox{max-width:100%;overflow:hidden}
 html.nocnt .rc .cnt{display:none}
 

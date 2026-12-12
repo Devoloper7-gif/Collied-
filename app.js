@@ -1,6 +1,6 @@
 'use strict';
 window.LOC = window.LOC || (() => undefined);   // i18n.js adds the real one
-const VERSION = 'v2.17';
+const VERSION = 'v2.18';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -298,7 +298,7 @@ function renderDay(){
   el.innerHTML =
     '<div class="daynav"><button class="rb" id="dprev" aria-label="Previous day">' + IC('left') + '</button><div class="dlabel"><b>' + h(dayLabel(dayPick)) + '</b><label class="dpick">Pick a date<input type="date" id="dinput" value="' + dayPick + '" max="' + dayKey(Date.now()) + '"></label></div><button class="rb" id="dnext" aria-label="Next day"><svg class="i rt180"><use href="#i-left"/></svg></button></div>' +
     '<div class="daystrip" id="dstrip">' + strip + '</div>' +
-    '<div class="grid"><div class="kpi"><b>' + (tot ? hm(tot) : '0 min') + '</b><span>Listening time</span></div><div class="kpi"><b>' + ents.length + '</b><span>Plays</span></div>' +
+    '<div class="grid"><div class="kpi"><b>' + (tot ? hm(tot) : '0 min') + '</b><span>Listening time</span></div><div class="kpi"><b>' + Math.max(ents.length, S.daily[dayPick] || 0) + '</b><span>Plays' + ((S.daily[dayPick] || 0) > ents.length ? ' (time covers ' + ents.length + ')' : '') + '</span></div>' +
     '<div class="kpi"><b>' + uniq + '</b><span>Different songs</span></div><div class="kpi"><b>' + (ents.length ? clock(ents[0].startTimestamp) : '-') + '</b><span>' + (ents.length ? 'First play · last ' + clock(ents[ents.length - 1].startTimestamp) : 'First play') + '</span></div></div>' +
     (ents.length ? '<div class="card"><h3>Through the day</h3><div class="bars hr">' + hrs.map((v, i) => '<i class="' + (v ? '' : 'z') + '" style="--i:' + i + ';height:' + Math.max(3, Math.round(v / hmx * 100)) + '%"></i>').join('') + '</div><div class="axis"><span>12 am</span><span>12 pm</span><span>11 pm</span></div></div>' +
       '<div class="card"><h3>What you played</h3>' + ents.slice().reverse().slice(0, 300).map((e, i) => { const n = S.names[e.songId] || {}; return '<div class="top dayrow tap" data-k="song" data-v="' + h(String(e.songId)) + '" style="--i:' + Math.min(i, 12) + '"><span class="tm">' + clock(e.startTimestamp) + '</span><div class="rt"><b>' + h(n.title || e.songTitle || ('Song ' + e.songId)) + '</b><span>' + h(n.artist || e.artistName || '') + (e.src === 'collied' ? ' · Collied' : '') + '</span></div><div class="rc">' + fmt(lisMs(e) / 1000) + '</div></div>'; }).join('') + '</div>'
@@ -652,10 +652,9 @@ $('#f-tune').onclick = tuneSheet; $('#f-sleepbtn').onclick = sleepSheet; $('#f-s
 // ---- Song info (everything the app knows about this song)
 async function infoSheet(t){
   if (!t) return;
-  const H = histData(), id = x => x === t.sid || x === t.id;
+  const H = histData(), id = x => String(x) === String(t.sid) || String(x) === String(t.id);
   const es = H.all.filter(e => id(e.songId)), ms = t.dur ? t.dur * 1000 : 0;
-  const lis = e => e.listenedMs || Math.min(Math.max(0, (e.endTimestamp || 0) - (e.startTimestamp || 0)), e.durationMs || ms || 9e9);
-  let tot = 0, fin = 0; es.forEach(e => { const l = lis(e); tot += l; if (ms && l >= ms * 0.9) fin++; });
+  let tot = 0, fin = 0; es.forEach(e => { const l = lisMs(e); tot += l; if (ms && l >= ms * 0.9) fin++; });   // lisMs: the one time formula used by Stats, Daily and Song info
   const c = compute('all'), plays = Math.max(es.length, c.counts[t.sid] || 0);
   const first = es.length ? Math.min(...es.map(e => e.startTimestamp || Infinity)) : 0, last = es.length ? Math.max(...es.map(e => e.endTimestamp || e.startTimestamp || 0)) : 0;
   const day = []; for (let i = 6; i >= 0; i--){ const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - i); const a = d.getTime(); day.push(es.filter(e => (e.startTimestamp || 0) >= a && (e.startTimestamp || 0) < a + 864e5).length); }
@@ -674,7 +673,7 @@ async function infoSheet(t){
     sec('History', [['First played', dt(first)], ['Last played', dt(last)]]);
     sec('Your settings for this song', [['Speed', rateOf(t).toFixed(2) + 'x'], ['Start point', starts[t.id] > 0 ? fmt(starts[t.id]) : 'Beginning'], ['Saved A-B loop', ab && ab.b != null ? fmt(ab.a) + ' - ' + fmt(ab.b) : 'None'], ['Synced lyrics', lyrRow ? 'Saved' : 'Not saved yet']]);
     sec('File', [['Format', ext ? ext.toUpperCase() : 'Unknown'], ['Size', size ? (size / 1048576).toFixed(1) + ' MB' : 'Unknown'], ['Length', t.dur ? fmt(t.dur) : 'Unknown'], ['Bitrate (estimated)', size && t.dur ? Math.round(size * 8 / t.dur / 1000) + ' kbps' : 'Unknown']]);
-    const n = document.createElement('div'); n.className = 'note'; n.textContent = 'Plays and time come from your history (Rhythm backup plus what Collied logged), so they can differ a little from what you actually listened to.'; box.appendChild(n);
+    const n = document.createElement('div'); n.className = 'note'; n.textContent = (plays > es.length ? 'Plays counts every play, but time and average use only the ' + es.length + ' plays that have a history entry. ' : '') + 'Plays and time come from your history (Rhythm backup plus what Collied logged), so they can differ a little from what you actually listened to.'; box.appendChild(n);
   });
 }
 $('#f-more').onclick = () => sheet(box => {
@@ -1747,7 +1746,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
     const vs = slider(box, sysOn ? '' : 'off', 'Volume', 'speaker', () => info.vol || 0, v => { info.vol = v; if (NPM) NPM.setVolume({ v }).catch(() => {}); }, () => info.max || 15, v => Math.round(v / (info.max || 15) * 100) + '%');
     row.querySelector('.tg2').onclick = e => { sysOn = !sysOn; sv('collied_sysvol', sysOn ? 'on' : 'off'); e.currentTarget.classList.toggle('on', sysOn); vs.classList.toggle('off', !sysOn || !NPM); };
     box.appendChild(Object.assign(document.createElement('div'), { className: 'bgap', textContent: 'Bass' }));
-    const bs = slider(box, 'bass' + (NPM ? '' : ' off'), 'Bass', 'wave', () => bass, v => { bass = v; sv('collied_bass', String(v)); chip(); sendBass(); }, 100, v => v + '%');
+    slider(box, 'bass' + (NPM ? '' : ' off'), 'Bass', 'wave', () => bass, v => { bass = v; sv('collied_bass', String(v)); chip(); sendBass(); }, 100, v => v + '%');
     box.appendChild(Object.assign(document.createElement('div'), { className: 'note', textContent: NPM ? 'Only a bass boost, kept far from the volume bar. It uses the phone\'s own bass effect and some phones do not support it. 0% leaves your phone\'s sound untouched (keep it at 0% if you use Dolby).' : 'Volume and bass work in the installed app. In the browser, use the phone volume keys.' }));
     const fr = document.createElement('div'); fr.className = 'fxrow'; box.appendChild(fr);
     [['echo', 'Echo'], ['reverb', 'Reverb']].forEach(([k, n]) => {
