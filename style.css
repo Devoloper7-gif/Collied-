@@ -706,3 +706,21 @@ html.noanim #man{transition:none}
 .le-help .i{width:22px;height:22px}
 #led>.le-hint{flex:none}
 @media (max-height:440px){.le-hint{display:none!important}}
+
+/* v2.20 Remix */
+#rmx{position:fixed;inset:0;z-index:37;background:#000;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);opacity:0;transform:translateY(24px);transition:opacity .3s var(--ease),transform .4s var(--spring)}
+#rmx[hidden]{display:none}#rmx.open{opacity:1;transform:none}#rmx.closing{opacity:0;transform:translateY(24px)}html.noanim #rmx{transition:none}
+#rmx>*{flex:none}#rmx>.rx-body{flex:1 1 auto}
+.rx-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 14px calc(28px + env(safe-area-inset-bottom,0px))}
+.rx-card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:12px 14px;margin-bottom:12px}
+.rx-card h4{margin:0 0 8px;font-size:14px;color:var(--mu)}
+.rx-pick{width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;min-height:44px}
+.rx-two{display:flex;gap:10px;margin-top:10px}.rx-two>*{flex:1 1 0;min-width:0}
+.rx-two label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu)}.rx-two input{width:100%;min-width:0}
+.rx-modes{display:flex;gap:8px;margin-bottom:10px}.rx-modes button{flex:1;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:var(--tx);border-radius:999px;padding:10px;font-weight:600}
+.rx-modes button.on{background:var(--ac);color:#000;border-color:var(--ac)}
+.rx-sl{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;font-size:14px;margin:8px 0}.rx-sl input{grid-column:1/-1;width:100%;max-width:100%}.rx-sl b{font-weight:600}
+.rx-fade[hidden],.rx-over[hidden]{display:none}
+.rx-go{width:100%;margin:6px 0 10px}.rx-res audio{width:100%;margin-bottom:10px}.rx-res .rx-name{width:100%;margin-bottom:10px}
+#rmx input[type=text]{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:11px 14px;color:var(--tx);outline:0;font:inherit;box-sizing:border-box}
+#rmx input[type=range]{accent-color:var(--ac)}

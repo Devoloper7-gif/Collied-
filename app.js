@@ -1,6 +1,6 @@
 'use strict';
 window.LOC = window.LOC || (() => undefined);   // i18n.js adds the real one
-const VERSION = 'v2.19';
+const VERSION = 'v2.20';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -689,6 +689,7 @@ $('#f-more').onclick = () => sheet(box => {
   opt(box, 'Find cover online', () => onlineCover(t, true), true, { icon: 'search' });
   opt(box, 'Search lyrics manually…', () => lyricSearch(t), true, { icon: 'lyrics' });
   opt(box, 'Edit lyrics…', () => setTimeout(() => window.__ledOpen && window.__ledOpen(t), 260), true, { icon: 'lyrics' });
+  opt(box, 'Remix with another song…', () => setTimeout(() => window.__rmxOpen && window.__rmxOpen(t), 260), true, { icon: 'shuffle' });
   opt(box, 'Loop a part (A-B)…', () => setTimeout(loopSheet, 260), true, { icon: 'repeat' });
   const sp = starts[t.id];
   opt(box, sp > 0 ? 'Start point: ' + fmt(sp) + ' (tap to clear)' : 'Start this song from here (' + fmt(audio.currentTime) + ')', async () => { if (sp > 0){ delete starts[t.id]; toast('Start point cleared'); } else { starts[t.id] = Math.round(audio.currentTime * 10) / 10; toast('Will start at ' + fmt(starts[t.id])); } await kvSet('starts', starts).catch(() => {}); }, true, { icon: 'play' });
@@ -966,7 +967,7 @@ function setSub(sub, title){ $('#back').hidden = !sub; $('#title').textContent =
 function renderList(){
   const el = $('#list'), q = norm($('#q').value), sa = $('#subact'), emp = $('#empty');
   sa.hidden = true; sa.innerHTML = ''; emp.hidden = true; el.innerHTML = '';
-  $('#libbar').hidden = !(view.k === 'songs' || view.k === 'favs' || view.k === 'artist' || view.k === 'pl' || view.k === 'album' || view.k === 'albums');
+  $('#libbar').hidden = !(view.k === 'songs' || view.k === 'remix' || view.k === 'favs' || view.k === 'artist' || view.k === 'pl' || view.k === 'album' || view.k === 'albums');
   el.classList.toggle('agrid', view.k === 'albums'); el.classList.toggle('avrow', view.k === 'artists');
   document.querySelectorAll('#chips button').forEach(b => b.classList.toggle('on', b.dataset.v === (view.k === 'pl' ? 'pls' : view.k === 'artist' ? 'artists' : view.k === 'album' ? 'albums' : view.k)));
   $('#chips').hidden = view.k === 'pl' || view.k === 'artist' || view.k === 'album';
@@ -976,6 +977,10 @@ function renderList(){
     setSub(false, 'Library');
     if (!tracks.length){ emp.hidden = false; emp.innerHTML = 'No songs yet.<br>Tap <b>Add songs</b> and pick files from your phone.'; return; }
     songs(tracks.slice().sort(byTitle));
+  } else if (view.k === 'remix'){
+    setSub(false, 'Library'); const l = tracks.filter(t => t.remix).sort(byTitle);
+    if (!l.length){ emp.hidden = false; emp.innerHTML = 'No remixes yet.<br>Open <b>Settings > Advanced > Remix</b> to mix two songs.'; return; }
+    songs(l);
   } else if (view.k === 'favs'){
     setSub(false, 'Library'); const l = favs.map(trBySid).filter(Boolean);
     if (!l.length){ emp.hidden = false; emp.innerHTML = 'No favourites yet.<br>Open a song\'s menu and choose <b>Add to favourites</b>.'; return; }
@@ -2382,4 +2387,122 @@ window.addEventListener('collied-lang', () => {
   const paint = async () => { try { const r = await NPM.batteryState(); b.classList.toggle('pri', !(r && r.free)); n.textContent = r && r.free ? 'Collied is already free from the battery limit. If it still closes, also lock it in the recent apps list and allow Autostart.' : 'Some phones close music apps to save battery. Tap the button, find Collied and set it to Unrestricted or Don\'t optimise. Also lock Collied in the recent apps list.'; } catch (e) {} };
   b.onclick = async () => { try { await NPM.openBattery(); } catch (e) { toast('Could not open the battery settings'); } };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) paint(); }); paint();
+})();
+
+/* v2.20 Remix: mix two songs (crossfade or overlay) into one new file saved in the Remix list. Done with Web Audio, no download, no network. */
+(function(){
+  const MAXS = 480, SR = 44100;
+  let el = null, S = { a: null, b: null, as: 0, al: 0, bs: 0, bl: 0, mode: 'fade', fade: 6, delay: 0, va: 100, vb: 100 }, out = null, busy = false;
+  const q = x => el.querySelector(x), nm = t => t ? t.title + (t.artist && t.artist !== 'Unknown artist' ? ' — ' + t.artist : '') : 'Choose a song';
+  const num = v => Math.max(0, +String(v).replace(',', '.') || 0);
+  const saveDraft = () => { kvSet('rmxdraft', { a: S.a && S.a.id, b: S.b && S.b.id, as: S.as, al: S.al, bs: S.bs, bl: S.bl, mode: S.mode, fade: S.fade, delay: S.delay, va: S.va, vb: S.vb }).catch(() => {}); };
+  const span = (t, st, len) => { const d = t ? t.dur || 0 : 0; const a = Math.min(st, Math.max(0, d - 1)); const l = len > 0 ? Math.min(len, d - a) : d - a; return { a, l: Math.max(0, l) }; };
+  function plan(){
+    const A = span(S.a, S.as, S.al), B = span(S.b, S.bs, S.bl); let total = 0, f = 0;
+    if (S.mode === 'fade'){ f = Math.min(S.fade, A.l, B.l); total = A.l + B.l - f; } else total = Math.max(A.l, S.delay + B.l);
+    return { A, B, f, total };
+  }
+  function info(){
+    const p = plan(); const ok = S.a && S.b && p.total > 0, big = p.total > MAXS;
+    q('.rx-info').textContent = !S.a || !S.b ? 'Choose two songs.' : big ? 'Too long: ' + fmt(p.total) + '. The limit is ' + fmt(MAXS) + '. Use the Start and Use boxes to take a shorter part.' : 'Result: about ' + fmt(p.total) + ', about ' + Math.round(p.total * SR * 4 / 1048576) + ' MB.';
+    q('.rx-go').disabled = !ok || big || busy; q('.rx-fade').hidden = S.mode !== 'fade'; q('.rx-over').hidden = S.mode !== 'over';
+    q('.rx-modes').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === S.mode));
+  }
+  function draw(){
+    q('.rx-a .rx-pick').textContent = nm(S.a); q('.rx-b .rx-pick').textContent = nm(S.b);
+    q('.rx-a .as').value = S.as || ''; q('.rx-a .al').value = S.al || ''; q('.rx-b .bs').value = S.bs || ''; q('.rx-b .bl').value = S.bl || '';
+    [['fade', S.fade, v => v + ' s'], ['delay', S.delay, v => v + ' s'], ['va', S.va, v => v + '%'], ['vb', S.vb, v => v + '%']].forEach(([k, v, f]) => { const r = q('.s-' + k); r.value = v; r.nextElementSibling.textContent = f(v); });
+    info();
+  }
+  function choose(which){
+    sheet((box, close) => {
+      box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'Choose a song' }));
+      const i = document.createElement('input'); i.type = 'text'; i.placeholder = window.I18N ? I18N.t('Search songs') : 'Search songs'; box.appendChild(i);
+      const res = document.createElement('div'); box.appendChild(res);
+      const d = () => {
+        const w = i.value.trim().toLowerCase(), all = tracks.slice().sort(byTitle).filter(t => !w || (t.title + ' ' + t.artist).toLowerCase().includes(w)).slice(0, 60); res.innerHTML = '';
+        if (!all.length){ res.innerHTML = '<div class="note">Nothing found.</div>'; return; }
+        all.forEach(t => { const b = document.createElement('button'); b.className = 'opt le-pk'; const a = document.createElement('span'); a.dataset.noi18n = '1'; a.textContent = t.title + (t.artist && t.artist !== 'Unknown artist' ? ' — ' + t.artist : ''); b.appendChild(a);
+          b.onclick = () => { S[which] = t; if (which === 'a'){ S.as = 0; S.al = 0; } else { S.bs = 0; S.bl = 0; } out = null; q('.rx-res').hidden = true; saveDraft(); close(); setTimeout(draw, 0); }; res.appendChild(b); });
+      }; i.oninput = d; d();
+    });
+  }
+  async function decode(t){
+    const r = await trGet(t.id); if (!r || !r.blob) throw new Error('missing file');
+    const ab = await r.blob.arrayBuffer(); return await new OfflineAudioContext(2, 1, SR).decodeAudioData(ab);
+  }
+  const curve = (up) => { const n = 64, c = new Float32Array(n); for (let i = 0; i < n; i++){ const x = i / (n - 1); c[i] = up ? Math.sin(x * Math.PI / 2) : Math.cos(x * Math.PI / 2); } return c; };   // equal-power fade
+  function wav(buf){
+    const ch = 2, n = buf.length, data = new DataView(new ArrayBuffer(44 + n * ch * 2)), L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
+    let pk = 0; for (let i = 0; i < n; i++){ const a = Math.abs(L[i]), b = Math.abs(R[i]); if (a > pk) pk = a; if (b > pk) pk = b; }
+    const g = pk > 0.98 ? 0.98 / pk : 1;   // only turned down when the two songs added together would clip
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) data.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); data.setUint32(4, 36 + n * ch * 2, true); w(8, 'WAVE'); w(12, 'fmt '); data.setUint32(16, 16, true); data.setUint16(20, 1, true); data.setUint16(22, ch, true); data.setUint32(24, SR, true); data.setUint32(28, SR * ch * 2, true); data.setUint16(32, ch * 2, true); data.setUint16(34, 16, true); w(36, 'data'); data.setUint32(40, n * ch * 2, true);
+    let o = 44; for (let i = 0; i < n; i++){ data.setInt16(o, Math.max(-1, Math.min(1, L[i] * g)) * 32767, true); data.setInt16(o + 2, Math.max(-1, Math.min(1, R[i] * g)) * 32767, true); o += 4; }
+    return new Blob([data], { type: 'audio/wav' });
+  }
+  async function make(){
+    if (busy) return; const p = plan(); if (!S.a || !S.b || p.total <= 0 || p.total > MAXS) return;
+    busy = true; q('.rx-go').disabled = true; const st = q('.rx-state'); st.hidden = false; st.textContent = 'Reading the songs…'; q('.rx-res').hidden = true;
+    try {
+      const [ba, bb] = [await decode(S.a), await decode(S.b)]; st.textContent = 'Mixing…'; await new Promise(r => setTimeout(r, 30));
+      const oc = new OfflineAudioContext(2, Math.ceil(p.total * SR), SR);
+      const mk = (buf, when, off, dur, gainFn) => { const src = oc.createBufferSource(); src.buffer = buf; const g = oc.createGain(); src.connect(g); g.connect(oc.destination); gainFn(g.gain); src.start(when, off, dur); };
+      if (S.mode === 'fade'){
+        mk(ba, 0, p.A.a, p.A.l, g => { g.setValueAtTime(1, 0); if (p.f > 0) g.setValueCurveAtTime(curve(false), p.A.l - p.f, p.f); });
+        mk(bb, p.A.l - p.f, p.B.a, p.B.l, g => { if (p.f > 0){ g.setValueAtTime(0, 0); g.setValueCurveAtTime(curve(true), p.A.l - p.f, p.f); } else g.setValueAtTime(1, 0); });
+      } else {
+        mk(ba, 0, p.A.a, p.A.l, g => g.setValueAtTime(S.va / 100 * 0.8, 0));
+        mk(bb, S.delay, p.B.a, p.B.l, g => g.setValueAtTime(S.vb / 100 * 0.8, 0));
+      }
+      const mixed = await oc.startRendering(); st.textContent = 'Saving the file…'; await new Promise(r => setTimeout(r, 30));
+      const blob = wav(mixed); if (out && out.url) URL.revokeObjectURL(out.url); out = { blob, url: URL.createObjectURL(blob), dur: p.total };
+      const au = q('.rx-pv'); au.src = out.url; q('.rx-name').value = (S.a.title + ' x ' + S.b.title + ' (Remix)').slice(0, 80);
+      st.hidden = true; q('.rx-res').hidden = false; toast('Remix is ready');
+    } catch (e) { st.textContent = 'Could not make the remix: ' + (e && e.message || e) + '. Try shorter parts.'; }
+    busy = false; info();
+  }
+  async function save(){
+    if (!out) return; let name = (q('.rx-name').value || 'Remix').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Remix', t = null, k = 1;
+    const file = () => new File([out.blob], name + '.wav', { type: 'audio/wav' });
+    while (tracks.some(x => x.id === hid(name + '.wav|' + out.blob.size))) name = name.replace(/ \d+$/, '') + ' ' + (++k);
+    const f = file(); await addFilesList([f]); t = tracks.find(x => x.id === hid(f.name + '|' + f.size));
+    if (!t){ toast('Could not save the remix'); return; }
+    t.remix = true; t.album = 'Remix'; t.artist = 'Remix'; t.title = name; t.dur = t.dur || out.dur;
+    try { const r = await trGet(t.id); await trPut(Object.assign({}, r, t)); } catch (e) {}
+    out = null; q('.rx-res').hidden = true; q('.rx-pv').removeAttribute('src'); popUI(); view = { k: 'remix' }; renderList(); toast('Saved in the Remix list');
+  }
+  function build(){
+    const e = document.createElement('div'); e.id = 'rmx'; e.hidden = true;
+    const song = (c, a, b, label) => '<div class="rx-card ' + c + '"><h4>' + label + '</h4><button class="btn rx-pick"></button><div class="rx-two"><label>Start (s)<input type="text" inputmode="decimal" class="' + a + '" placeholder="0"></label><label>Use (s)<input type="text" inputmode="decimal" class="' + b + '" placeholder="all"></label></div></div>';
+    const sl = (cls, lab, mn, mx, st) => '<label class="rx-sl">' + lab + '<input type="range" class="s-' + cls + '" min="' + mn + '" max="' + mx + '" step="' + st + '"><b></b></label>';
+    e.innerHTML = '<div class="le-top"><button class="le-back rx-back" aria-label="Back">' + IC('left') + '</button><div class="le-ti"><b>Remix</b><span>Mix two songs into one</span></div></div><div class="rx-body">' +
+      song('rx-a', 'as', 'al', 'Song A') + song('rx-b', 'bs', 'bl', 'Song B') +
+      '<div class="rx-card"><h4>How to mix</h4><div class="rx-modes"><button data-m="fade">Crossfade</button><button data-m="over">Overlay</button></div>' +
+      '<div class="rx-fade">' + sl('fade', 'Fade length', 1, 15, 1) + '<p class="note">Song A plays, then fades into song B.</p></div>' +
+      '<div class="rx-over">' + sl('delay', 'Song B starts after', 0, 60, 1) + sl('va', 'Volume A', 10, 100, 5) + sl('vb', 'Volume B', 10, 100, 5) + '<p class="note">Both songs play together. Songs with a different speed will not line up by themselves.</p></div></div>' +
+      '<p class="note rx-info"></p><button class="btn pri rx-go">Make remix</button><p class="note rx-state" hidden></p>' +
+      '<div class="rx-card rx-res" hidden><h4>Your remix</h4><audio class="rx-pv" controls></audio><input type="text" class="rx-name" maxlength="80"><div class="rx-two"><button class="btn pri rx-save">Save to Remix</button><button class="btn rx-drop">Discard</button></div></div></div>';
+    document.body.appendChild(e);
+    e.querySelector('.rx-a .rx-pick').onclick = () => choose('a'); e.querySelector('.rx-b .rx-pick').onclick = () => choose('b');
+    const nb = (sel, k) => e.querySelector(sel).oninput = ev => { S[k] = num(ev.target.value); out = null; saveDraft(); info(); };
+    nb('.as', 'as'); nb('.al', 'al'); nb('.bs', 'bs'); nb('.bl', 'bl');
+    [['fade', v => v + ' s'], ['delay', v => v + ' s'], ['va', v => v + '%'], ['vb', v => v + '%']].forEach(([k, f]) => { const r = e.querySelector('.s-' + k); r.oninput = () => { S[k] = +r.value; r.nextElementSibling.textContent = f(S[k]); saveDraft(); info(); }; });
+    e.querySelectorAll('.rx-modes button').forEach(b => b.onclick = () => { S.mode = b.dataset.m; saveDraft(); info(); });
+    e.querySelector('.rx-go').onclick = make; e.querySelector('.rx-save').onclick = save;
+    e.querySelector('.rx-drop').onclick = () => { out = null; e.querySelector('.rx-res').hidden = true; e.querySelector('.rx-pv').removeAttribute('src'); };
+    e.querySelector('.rx-pv').addEventListener('play', () => { try { if (!audio.paused) audio.pause(); } catch (x) {} });
+    document.body.appendChild(e); return e;
+  }
+  async function open(first){
+    if (!el) el = build();
+    try { const d = await kvGet('rmxdraft'); if (d && !S._loaded){ S._loaded = true; S.a = tracks.find(t => t.id === d.a) || null; S.b = tracks.find(t => t.id === d.b) || null; ['as', 'al', 'bs', 'bl', 'mode', 'fade', 'delay', 'va', 'vb'].forEach(k => { if (d[k] != null) S[k] = d[k]; }); } } catch (e) {}   // the last remix setup comes back next time
+    if (first && first.id){ S.a = first; S.as = 0; S.al = 0; out = null; el.querySelector('.rx-res').hidden = true; saveDraft(); }
+    draw(); el.hidden = false; el.classList.remove('closing'); void el.offsetWidth; el.classList.add('open');
+    let done = false;
+    const close = () => { if (done) return; done = true; el.classList.remove('open'); try { el.querySelector('.rx-pv').pause(); } catch (x) {} if (noAnim()){ el.hidden = true; return; } el.classList.add('closing'); setTimeout(() => { if (!el.classList.contains('open')){ el.hidden = true; el.classList.remove('closing'); } }, 260); };
+    el.querySelector('.rx-back').onclick = () => history.back(); pushUI(close);
+  }
+  window.__rmxOpen = open;
+  const ob = $('#rmxopen'); if (ob) ob.onclick = () => open();
 })();

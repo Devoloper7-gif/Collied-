@@ -189,3 +189,8 @@ Everything stays on your phone. The only network calls are the cover search (iTu
 - Bass, Echo, Reverb and Spatial audio are remembered per song (like speed and pitch). A song with nothing saved plays clean.
 - Shuffle and repeat are one setting for every song and come back after the app was closed.
 - Settings > Advanced > "Keep playing in the background": opens the phone's battery list (installed app only).
+
+## v2.20: Remix
+- Settings > Advanced > **Remix** (also More > "Remix with another song…"): pick song A and B, choose **Crossfade** (A fades into B) or **Overlay** (both together, B can start later), set Start/Use seconds, then Make remix, preview and Save.
+- Saved remixes go to a new **Remix** chip in the Library (album and artist "Remix"). The last setup is remembered.
+- Made with Web Audio on the phone, saved as a 16-bit WAV (about 10 MB per minute). Limit 8 minutes. No beat matching.

@@ -8,6 +8,37 @@
 
   // ---------- exact phrases ----------
   var D = {
+    'Remix':'リミックス',
+    'Make a remix from two songs':'2曲からリミックスを作る',
+    'Crossfade one song into another, or play both together. The result is saved as a new song in the Remix list. Songs must already be in your library.':'1曲をもう1曲へクロスフェードするか、2曲を同時に再生します。結果は新しい曲としてリミックス一覧に保存されます。曲は先にライブラリに入っている必要があります。',
+    'Mix two songs into one':'2曲を1曲にミックス',
+    'Song A':'曲A',
+    'Song B':'曲B',
+    'Start (s)':'開始(秒)',
+    'Use (s)':'使う長さ(秒)',
+    'How to mix':'ミックス方法',
+    'Crossfade':'クロスフェード',
+    'Overlay':'オーバーレイ',
+    'Fade length':'フェードの長さ',
+    'Song A plays, then fades into song B.':'曲Aが流れ、曲Bへフェードします。',
+    'Song B starts after':'曲Bの開始まで',
+    'Volume A':'音量A',
+    'Volume B':'音量B',
+    'Both songs play together. Songs with a different speed will not line up by themselves.':'2曲が同時に流れます。速さが違う曲は自動では合いません。',
+    'Make remix':'リミックスを作る',
+    'Your remix':'あなたのリミックス',
+    'Save to Remix':'リミックスに保存',
+    'Discard':'破棄',
+    'Choose two songs.':'2曲を選んでください。',
+    'Reading the songs…':'曲を読み込み中…',
+    'Mixing…':'ミックス中…',
+    'Saving the file…':'ファイルを作成中…',
+    'Remix is ready':'リミックスができました',
+    'Could not save the remix':'リミックスを保存できませんでした',
+    'Saved in the Remix list':'リミックス一覧に保存しました',
+    'Remix with another song…':'別の曲とリミックス…',
+    'No remixes yet.<br>Open <b>Settings > Advanced > Remix</b> to mix two songs.':'リミックスはまだありません。<br><b>設定 > 詳細設定 > リミックス</b>で2曲をミックスできます。',
+
     // tabs / chips / header
     'Library':'ライブラリ','Songs':'曲','Favourites':'お気に入り','Albums':'アルバム','Playlists':'プレイリスト','Artists':'アーティスト',
     'Stats':'統計','Settings':'設定','Back':'戻る','Close':'閉じる','Search':'検索','Add songs':'曲を追加','Online':'オンライン',
@@ -164,6 +195,9 @@
   function ap(h, m){ h = +h; return (m === 'am' ? '午前' : '午後') + h + '時'; }
   var YN = {yes:'はい', no:'いいえ', NO:'いいえ', none:'なし', '-':'-'};
   var P = [
+    [/^Result: about (\S+), about (\d+) MB\.$/, function(a, t, m){ return '結果: 約' + t + '、約' + m + ' MB。'; }],
+    [/^Too long: (\S+)\. The limit is (\S+)\. Use the Start and Use boxes to take a shorter part\.$/, function(a, t, l){ return '長すぎます: ' + t + '。上限は' + l + 'です。「開始」と「使う長さ」で短い部分を選んでください。'; }],
+    [/^Could not make the remix: (.*)\. Try shorter parts\.$/, function(a, e){ return 'リミックスを作れませんでした: ' + e + '。もっと短い部分で試してください。'; }],
     [/^Plays \(time covers (\d+)\)$/, function(a, n){ return '再生回数(時間は' + n + '回分)'; }],
     [/^Plays counts every play, but time and average use only the (\d+) plays that have a history entry\. (.*)$/, function(a, n, rest){ return '再生回数はすべての再生を数えますが、時間と平均は履歴のある' + n + '回分のみです。' + (window.I18N.t(rest)); }],
     [/^(\d+) lines · (\d+) with time$/, function(a, n, t){ return n + '行 · ' + t + '行に時間あり'; }],
