@@ -535,6 +535,35 @@ jobs:
               }
 
               /** The chosen folder (if the permission is still held) */
+              /** Is Collied free from the phone's battery limits? */
+              @PluginMethod
+              public void batteryState(PluginCall call) {
+                  JSObject o = new JSObject();
+                  try {
+                      android.os.PowerManager pm = (android.os.PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+                      o.put("free", pm != null && pm.isIgnoringBatteryOptimizations(getContext().getPackageName()));
+                  } catch (Exception e) { o.put("free", false); }
+                  call.resolve(o);
+              }
+
+              /** Opens Android's battery-optimization list so the user can set Collied to Unrestricted (needs no special permission) */
+              @PluginMethod
+              public void openBattery(PluginCall call) {
+                  try {
+                      Intent i = new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                      getContext().startActivity(i);
+                      call.resolve();
+                  } catch (Exception e) {
+                      try {
+                          Intent j = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + getContext().getPackageName()));
+                          j.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                          getContext().startActivity(j);
+                          call.resolve();
+                      } catch (Exception e2) { call.reject("battery: " + e2); }
+                  }
+              }
+
               @PluginMethod
               public void getFolder(PluginCall call) {
                   JSObject o = new JSObject();
