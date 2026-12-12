@@ -1,6 +1,6 @@
 'use strict';
 window.LOC = window.LOC || (() => undefined);   // i18n.js adds the real one
-const VERSION = 'v2.18';
+const VERSION = 'v2.19';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -526,8 +526,10 @@ function closeFull(){ const f = $('#full'); if (f.hidden) return;
 function openFull(){ const f = $('#full'); if (!f.hidden && !f.classList.contains('closing')) return; f.classList.remove('closing', 'dragging'); f.style.transform = ''; f.style.opacity = ''; if (lyrShown){ lyrShown = false; f.classList.remove('lyr-on'); $('#f-lyr').classList.remove('on'); } f.hidden = false; f.classList.remove('settled'); f.classList.add('moving'); setTimeout(() => f.classList.remove('moving'), 520); clearTimeout(f._st); f._st = setTimeout(() => f.classList.add('settled'), 1000); pushUI(closeFull); }
 $('#f-close').onclick = () => popUI();
 $('#f-play').onclick = toggle; $('#f-next').onclick = () => next(false); $('#f-prev').onclick = prev;
-$('#f-shuf').onclick = e => { shuffle = !shuffle; plan = []; syncNativeQueue(); e.currentTarget.classList.toggle('on', shuffle); toast(shuffle ? 'Shuffle on' : 'Shuffle off'); };
-$('#f-rep').onclick = e => { repeat = (repeat + 1) % 3; syncNativeQueue(); e.currentTarget.classList.toggle('on', repeat > 0); e.currentTarget.innerHTML = IC(repeat === 2 ? 'repeat1' : 'repeat'); toast(['Repeat off', 'Repeat all', 'Repeat one'][repeat]); };
+const savePM = () => { try { localStorage.setItem('collied_shuf', shuffle ? 'on' : 'off'); localStorage.setItem('collied_rep', String(repeat)); } catch (e) {} };   // shuffle and repeat are one setting for every song and survive closing the app
+$('#f-shuf').onclick = e => { shuffle = !shuffle; savePM(); plan = []; syncNativeQueue(); e.currentTarget.classList.toggle('on', shuffle); toast(shuffle ? 'Shuffle on' : 'Shuffle off'); };
+$('#f-rep').onclick = e => { repeat = (repeat + 1) % 3; savePM(); syncNativeQueue(); e.currentTarget.classList.toggle('on', repeat > 0); e.currentTarget.innerHTML = IC(repeat === 2 ? 'repeat1' : 'repeat'); toast(['Repeat off', 'Repeat all', 'Repeat one'][repeat]); };
+(function(){ try { shuffle = localStorage.getItem('collied_shuf') === 'on'; repeat = Math.max(0, Math.min(2, +localStorage.getItem('collied_rep') || 0)); } catch (e) {} $('#f-shuf').classList.toggle('on', shuffle); $('#f-rep').classList.toggle('on', repeat > 0); $('#f-rep').innerHTML = IC(repeat === 2 ? 'repeat1' : 'repeat'); })();
 let seeking = false;
 $('#f-seek').addEventListener('input', e => { seeking = true; if (audio.duration) $('#f-cur').textContent = fmt(audio.duration * e.target.value / 1000); });
 $('#f-seek').addEventListener('change', e => { if (audio.duration) audio.currentTime = audio.duration * e.target.value / 1000; seeking = false; });
@@ -1010,7 +1012,7 @@ function renderList(){
     const p = pls.find(x => x.id === view.id); if (!p){ view = { k: 'pls' }; return renderList(); }
     setSub(true, p.name); const l = p.sids.map(trBySid).filter(Boolean);
     const play = document.createElement('button'); play.className = 'btn pri'; play.innerHTML = IC('play') + 'Play'; play.onclick = () => l.length && playList(l, 0);
-    const sh = document.createElement('button'); sh.className = 'btn'; sh.innerHTML = IC('shuffle') + 'Shuffle'; sh.onclick = () => { if (!l.length) return; shuffle = true; $('#f-shuf').classList.add('on'); playList(l, Math.floor(Math.random() * l.length)); };
+    const sh = document.createElement('button'); sh.className = 'btn'; sh.innerHTML = IC('shuffle') + 'Shuffle'; sh.onclick = () => { if (!l.length) return; shuffle = true; savePM(); $('#f-shuf').classList.add('on'); playList(l, Math.floor(Math.random() * l.length)); };
     const ad = document.createElement('button'); ad.className = 'btn'; ad.innerHTML = IC('plus') + 'Add songs'; ad.onclick = () => pickForPlaylist(p);
     sa.hidden = false; sa.appendChild(play); sa.appendChild(sh); sa.appendChild(ad);
     if (!l.length){ emp.hidden = false; emp.textContent = tracks.length ? 'No songs here yet. Tap Add songs to pick from your library.' : 'No songs on this phone yet. Add songs in Library first.'; } else songs(l);
@@ -1651,13 +1653,15 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
 
 // ---- v2.6 System sheet: phone volume + a bass bar (no equalizer, no other effects)
 (function(){
-  let sysOn = true, bass = 0, info = { vol: 0, max: 15 }; try { sysOn = localStorage.getItem('collied_sysvol') !== 'off'; bass = Math.max(0, Math.min(100, +localStorage.getItem('collied_bass') || 0)); } catch (e) {}
+  let sysOn = true, bass = 0, info = { vol: 0, max: 15 }; try { sysOn = localStorage.getItem('collied_sysvol') !== 'off'; } catch (e) {}   // v2.19: bass, echo, reverb and spatial are remembered per song (like speed), not globally
   const sv = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   let bt = 0; const sendBass = () => { clearTimeout(bt); bt = setTimeout(() => { if (NPM && NPM.setBass) NPM.setBass({ v: bass }).catch(() => {}); }, 60); };
   const poll = async () => { if (!NPM) return; try { const r = await NPM.audioInfo(); if (r && r.max){ info = r; } } catch (e) {} };
   // echo + reverb: each button goes Off -> Low -> Mid -> High -> Off; remembered
   const LV = [0, 30, 60, 90], LN = ['Off', 'Low', 'Mid', 'High'];
-  const fxv = { echo: 0, reverb: 0, wide: 0 }; try { fxv.echo = +localStorage.getItem('collied_echo') || 0; fxv.reverb = +localStorage.getItem('collied_reverb') || 0; fxv.wide = +localStorage.getItem('collied_wide') || 0; } catch (e) {}
+  const fxv = { echo: 0, reverb: 0, wide: 0 };
+  let fxs = {}, fxFor = null;
+  const saveFx = () => { const t = queue[qi]; if (!t) return; const e = { b: bass, e: fxv.echo, r: fxv.reverb, w: fxv.wide }; if (!(e.b || e.e || e.r || e.w)) delete fxs[t.id]; else fxs[t.id] = e; kvSet('fxs', fxs).catch(() => {}); };
   const sendFx = () => { if (NPM && NPM.setFx) NPM.setFx({ e: fxv.echo, r: fxv.reverb }).catch(() => {}); };
   const sendWide = () => { if (NPM){ if (NPM.setWide) NPM.setWide({ v: fxv.wide }).catch(() => {}); } else webWide(fxv.wide); };   // v2.13: Spatial audio = wide stereo, bass stays centred
   // ---- browser version of the same effect (Web Audio): same split at 150 Hz, mono bass, widened side
@@ -1689,7 +1693,10 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
     } catch (e) {}
   }
   const chip = () => $('#f-dev').classList.toggle('on', bass > 0 || fxv.echo > 0 || fxv.reverb > 0 || fxv.wide > 0);
-  chip(); if (bass > 0){ sendBass(); audio.addEventListener('playing', sendBass); } sendFx(); audio.addEventListener('playing', () => { if (fxv.echo || fxv.reverb) sendFx(); }); sendWide(); audio.addEventListener('playing', () => { if (fxv.wide) sendWide(); });   // v2.14: same Spatial audio for every song, also after the first set
+  chip(); if (bass > 0){ sendBass(); audio.addEventListener('playing', sendBass); } sendFx(); audio.addEventListener('playing', () => { if (fxv.echo || fxv.reverb) sendFx(); }); sendWide(); audio.addEventListener('playing', () => { if (fxv.wide) sendWide(); });
+  const applyFx = () => { const t = queue[qi], id = t ? t.id : null; if (id === fxFor) return; fxFor = id; const e = (t && fxs[t.id]) || {}; bass = e.b || 0; fxv.echo = e.e || 0; fxv.reverb = e.r || 0; fxv.wide = e.w || 0; chip(); sendBass(); sendFx(); sendWide(); };   // a song with nothing saved plays clean
+  kvGet('fxs').then(v => { fxs = v || {}; fxFor = null; applyFx(); }).catch(() => {});
+  audio.addEventListener('loadstart', applyFx); audio.addEventListener('advance', () => setTimeout(applyFx, 0));   // v2.14: same Spatial audio for every song, also after the first set
   function slider(box, cls, label, icon, get, set, max, fmtv){
     const el = document.createElement('div'); el.className = 'sl2 ' + cls; el.innerHTML = '<i></i><span>' + IC(icon) + label + '</span><b></b>'; box.appendChild(el);
     const paint = () => { const M = typeof max === 'function' ? max() : max, p = get() / M; el.querySelector('i').style.width = (p * 100) + '%'; el.querySelector('b').textContent = fmtv(get()); };
@@ -1732,7 +1739,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
       el.setAttribute('aria-label', 'Spatial audio');
       if (onChange) onChange();
     };
-    const apply = v => { fxv.wide = v; sv('collied_wide', String(v)); if (v > 0){ last = v; sv('collied_widelv', String(v)); } chip(); sendWide(); paint(); try { buzz(10); } catch (e) {} el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); };
+    const apply = v => { fxv.wide = v; saveFx(); if (v > 0){ last = v; sv('collied_widelv', String(v)); } chip(); sendWide(); paint(); try { buzz(10); } catch (e) {} el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); };
     el.querySelectorAll('.spa-modes button').forEach(b => b.onclick = () => { const want = b.dataset.m === 'spatial' ? last : 0; if (want !== fxv.wide) apply(want); });
     el.querySelectorAll('.spa-str button').forEach(b => b.onclick = () => { if (!b.disabled && +b.dataset.v !== fxv.wide) apply(+b.dataset.v); });
     paint(); el.hidden = false; el.classList.remove('closing'); void el.offsetWidth; el.classList.add('open');
@@ -1746,13 +1753,13 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
     const vs = slider(box, sysOn ? '' : 'off', 'Volume', 'speaker', () => info.vol || 0, v => { info.vol = v; if (NPM) NPM.setVolume({ v }).catch(() => {}); }, () => info.max || 15, v => Math.round(v / (info.max || 15) * 100) + '%');
     row.querySelector('.tg2').onclick = e => { sysOn = !sysOn; sv('collied_sysvol', sysOn ? 'on' : 'off'); e.currentTarget.classList.toggle('on', sysOn); vs.classList.toggle('off', !sysOn || !NPM); };
     box.appendChild(Object.assign(document.createElement('div'), { className: 'bgap', textContent: 'Bass' }));
-    slider(box, 'bass' + (NPM ? '' : ' off'), 'Bass', 'wave', () => bass, v => { bass = v; sv('collied_bass', String(v)); chip(); sendBass(); }, 100, v => v + '%');
+    slider(box, 'bass' + (NPM ? '' : ' off'), 'Bass', 'wave', () => bass, v => { bass = v; chip(); sendBass(); saveFx(); }, 100, v => v + '%');
     box.appendChild(Object.assign(document.createElement('div'), { className: 'note', textContent: NPM ? 'Only a bass boost, kept far from the volume bar. It uses the phone\'s own bass effect and some phones do not support it. 0% leaves your phone\'s sound untouched (keep it at 0% if you use Dolby).' : 'Volume and bass work in the installed app. In the browser, use the phone volume keys.' }));
     const fr = document.createElement('div'); fr.className = 'fxrow'; box.appendChild(fr);
     [['echo', 'Echo'], ['reverb', 'Reverb']].forEach(([k, n]) => {
       const b = document.createElement('button'); b.className = 'btn fxb'; fr.appendChild(b); b.disabled = !NPM;
       const paint = () => { const i = Math.max(0, LV.indexOf(fxv[k])); b.innerHTML = '<b>' + n + '</b><small>' + LN[i] + '</small>'; b.classList.toggle('on', i > 0); };
-      b.onclick = () => { const i = (Math.max(0, LV.indexOf(fxv[k])) + 1) % 4; fxv[k] = LV[i]; sv('collied_' + k, String(LV[i])); paint(); chip(); sendFx(); };
+      b.onclick = () => { const i = (Math.max(0, LV.indexOf(fxv[k])) + 1) % 4; fxv[k] = LV[i]; saveFx(); paint(); chip(); sendFx(); };
       paint();
     });
     box.appendChild(Object.assign(document.createElement('div'), { className: 'note', textContent: NPM ? 'Echo and reverb are made by Collied inside the app (they do not use the phone\'s sound effects). Tap to step Off, Low, Mid, High. Your choice is remembered.' : 'Echo and reverb work in the installed app.' }));
@@ -2366,4 +2373,13 @@ window.addEventListener('collied-lang', () => {
   }
   window.__manOpen = open;
   document.querySelectorAll('.manbtn').forEach(b => b.onclick = () => open(b.dataset.sec || null));
+})();
+
+/* v2.19 Battery: lets the user take Collied out of the phone's battery limits */
+(function(){
+  const b = $('#batbtn'), n = $('#batinfo'); if (!b) return;
+  if (!NPM || !NPM.openBattery){ b.disabled = true; n.textContent = 'Works in the installed Android app.'; return; }
+  const paint = async () => { try { const r = await NPM.batteryState(); b.classList.toggle('pri', !(r && r.free)); n.textContent = r && r.free ? 'Collied is already free from the battery limit. If it still closes, also lock it in the recent apps list and allow Autostart.' : 'Some phones close music apps to save battery. Tap the button, find Collied and set it to Unrestricted or Don\'t optimise. Also lock Collied in the recent apps list.'; } catch (e) {} };
+  b.onclick = async () => { try { await NPM.openBattery(); } catch (e) { toast('Could not open the battery settings'); } };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) paint(); }); paint();
 })();

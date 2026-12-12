@@ -184,3 +184,8 @@ Everything stays on your phone. The only network calls are the cover search (iTu
 - Lyrics open/close: the level meter is now only switched off instead of freed and rebuilt each time.
 - Stats: Song info, Stats and Daily use one time formula and the same song matching; notes show when plays have no history entry.
 - Removed unused code and CSS.
+
+## v2.19
+- Bass, Echo, Reverb and Spatial audio are remembered per song (like speed and pitch). A song with nothing saved plays clean.
+- Shuffle and repeat are one setting for every song and come back after the app was closed.
+- Settings > Advanced > "Keep playing in the background": opens the phone's battery list (installed app only).
