@@ -1080,6 +1080,10 @@ jobs:
               private boolean levelsOn = false, ticking = false;
               String id = "";
               boolean pwr = false;
+              /** true = the user (app button, notification, control panel, headset, sleep timer) paused it, so it must stay paused */
+              private boolean userPaused = false;
+              private int resumeTries = 0;
+              int lastPause = -1;
               int repeat = 0;   // 0 off, 1 all, 2 one (the page decides, the native player follows it)
 
               /** A song that plays after the current one. The page sends the next few; Android moves on by itself even if the page is asleep. */
@@ -1127,6 +1131,7 @@ jobs:
                   x.setPlaybackParameters(new PlaybackParameters((float) it.speed, (float) it.speed));
                   x.prepare();
                   if (it.start > 0) x.seekTo(it.start);
+                  userPaused = false; resumeTries = 0;
                   x.setPlayWhenReady(true);
                   f.setLastModified(System.currentTimeMillis());
                   JSObject o = new JSObject(); o.put("ev", "advance"); o.put("id", it.id); o.put("back", back);
@@ -1330,14 +1335,19 @@ jobs:
                               if (p != null) p.setPlayWhenReady(false);
                           }
                       }
-                      @Override public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) { pwr = playWhenReady; pushState(); }
+                      @Override public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+                          pwr = playWhenReady; pushState();
+                          if (playWhenReady) { resumeTries = 0; h.removeCallbacks(resumeJob); return; }
+                          lastPause = reason;
+                          if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS && !userPaused) { h.removeCallbacks(resumeJob); h.postDelayed(resumeJob, 1200); }
+                      }
                       @Override public void onIsPlayingChanged(boolean isPlaying) { if (isPlaying) startTick(); else stopTick(); pushState(); }   // every play, pause and focus change refreshes the media session
                       @Override public void onPlayerError(PlaybackException e) {
                           lastErr = String.valueOf(e.getErrorCodeName());
                           JSObject o = new JSObject(); o.put("ev", "error"); o.put("msg", lastErr);
                           MediaControlPlugin.emitNp(o);
                       }
-                      @Override public void onAudioSessionIdChanged(int sid) { if (levelsOn) { levels(false); levels(true); } }
+                      @Override public void onAudioSessionIdChanged(int sid) { dropViz(); if (levelsOn) levels(true); }
                   });
                   p = x;
                   return x;
@@ -1379,12 +1389,26 @@ jobs:
                   run(new Runnable() { @Override public void run() {
                       ExoPlayer x = player();
                       if (x.getPlaybackState() == Player.STATE_ENDED) x.seekTo(0);
+                      userPaused = false; resumeTries = 0;
                       x.setPlayWhenReady(true);
                       MediaService.ensure(ctx);
                   } });
               }
 
-              void pause() { run(new Runnable() { @Override public void run() { if (p != null) p.setPlayWhenReady(false); } }); }
+              void pause() { run(new Runnable() { @Override public void run() { userPaused = true; h.removeCallbacks(resumeJob); if (p != null) p.setPlayWhenReady(false); } }); }
+
+              /** Android (not the user) stopped the music, for example another app took the audio and then let go: start again unless someone else is really playing. */
+              private final Runnable resumeJob = new Runnable() { @Override public void run() {
+                  if (p == null || userPaused || p.getPlayWhenReady() || id.isEmpty()) return;
+                  int st = p.getPlaybackState();
+                  if (st == Player.STATE_ENDED || st == Player.STATE_IDLE) return;
+                  if (resumeTries >= 4) return;
+                  resumeTries++;
+                  android.media.AudioManager am = (android.media.AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                  if (am != null && am.isMusicActive()) { h.postDelayed(resumeJob, 2500); return; }
+                  p.setPlayWhenReady(true);
+                  MediaService.ensure(ctx);
+              } };
 
               void toggle() { run(new Runnable() { @Override public void run() { if (p == null) return; if (p.getPlayWhenReady()) pause(); else play(); } }); }
 
@@ -1421,10 +1445,11 @@ jobs:
 
               private void levels(boolean on) {
                   if (!on) {
-                      if (viz != null) { try { viz.setEnabled(false); viz.release(); } catch (Exception ignored) { } viz = null; }
+                      if (viz != null) { try { viz.setEnabled(false); } catch (Exception ignored) { } }   // only switched off, not released: making and freeing it again on every lyrics open/close can upset the audio session
                       return;
                   }
-                  if (viz != null || p == null) return;
+                  if (viz != null) { try { viz.setEnabled(true); } catch (Exception ignored) { } return; }
+                  if (p == null) return;
                   if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return;
                   try {
                       Visualizer v = new Visualizer(p.getAudioSessionId());
@@ -1444,6 +1469,8 @@ jobs:
                       viz = v;
                   } catch (Exception e) { viz = null; lastErr = "viz: " + e; }
               }
+
+              private void dropViz() { if (viz != null) { try { viz.setEnabled(false); viz.release(); } catch (Exception ignored) { } viz = null; } }
 
               private static double band(byte[] f, int a, int b) {
                   double s = 0; int n = 0;
