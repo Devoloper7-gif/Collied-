@@ -4,7 +4,7 @@
   window.addEventListener('unhandledrejection', e => put('promise: ' + ((e.reason && (e.reason.stack || e.reason.message)) || e.reason))); })();
 'use strict';
 window.LOC = window.LOC || (() => undefined);   // i18n.js adds the real one
-const VERSION = 'v2.30';
+const VERSION = 'v2.31';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -183,12 +183,83 @@ function backAction(){
 window.addEventListener('popstate', () => { const c = uiStack.pop(); if (c) c(); });
 
 // ================= sheet =================
+(function(){
+  const sh = $('#sheet'), box = $('.sh-box', sh), bg = $('.sh-bg', sh);
+  if (!sh || !box || !bg) return;
+  let d = null;
+  const skip = el => !!(el && el.closest && el.closest('input[type=range],.sl2,.grip,textarea,select'));
+  box.addEventListener('pointerdown', e => {
+    if (sh.hidden || sh.classList.contains('closing') || e.isPrimary === false || skip(e.target)) return;
+    const fromGrab = !!(e.target && e.target.closest && e.target.closest('.sh-grab,h3'));
+    if (!fromGrab && box.scrollTop > 0) return;
+    d = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId, on: false, dy: 0, fromGrab };
+  });
+  box.addEventListener('touchmove', e => {
+    if (!d || e.touches.length !== 1) return;
+    const ty = e.touches[0].clientY - d.y;
+    if (d.on || (ty > 6 && (d.fromGrab || box.scrollTop <= 0))) e.preventDefault();
+  }, { passive: false });
+  box.addEventListener('pointermove', e => {
+    if (!d || e.pointerId !== d.id) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.on){
+      if (dy > 10 && dy > Math.abs(dx) * 1.2 && (d.fromGrab || box.scrollTop <= 0)){
+        d.on = true; sh.classList.add('dragging', 'settled');
+        box.style.transition = ''; bg.style.transition = '';
+        try { box.setPointerCapture(d.id); } catch (x) {}
+      } else if (Math.abs(dx) > 10 || dy < -10){ d = null; return; }
+      else return;
+    }
+    d.dy = Math.max(0, dy);
+    box.style.transform = 'translate3d(0,' + d.dy + 'px,0)';
+    bg.style.opacity = String(Math.max(0, 1 - d.dy / Math.max(220, box.offsetHeight || 300)));
+  });
+  const end = () => {
+    if (!d) return; const c = d; d = null;
+    if (!c.on) return;
+    const v = c.dy / Math.max(1, Date.now() - c.t), lim = Math.min(100, (box.offsetHeight || 320) * 0.25);
+    if (c.dy > lim || v > 0.5){
+      sh.dataset.drop = '1'; sh.classList.remove('dragging');
+      if (noAnim()){ popUI(); return; }
+      box.style.transition = 'transform .22s cubic-bezier(.3,.8,.3,1)';
+      box.style.transform = 'translate3d(0,100%,0)';
+      bg.style.transition = 'opacity .22s ease'; bg.style.opacity = '0';
+      popUI();
+    } else {
+      sh.classList.remove('dragging');
+      if (noAnim()){ box.style.transform = ''; bg.style.opacity = ''; return; }
+      box.style.transition = 'transform .26s cubic-bezier(.22,1,.36,1)';
+      box.style.transform = 'translate3d(0,0,0)';
+      bg.style.transition = 'opacity .24s ease'; bg.style.opacity = '';
+      clearTimeout(sh._rt);
+      sh._rt = setTimeout(() => { box.style.transition = ''; box.style.transform = ''; bg.style.transition = ''; }, 270);
+    }
+  };
+  box.addEventListener('pointerup', end);
+  box.addEventListener('pointercancel', end);
+})();
 function sheet(build){
-  const sh = $('#sheet'), box = $('.sh-box', sh); box.innerHTML = ''; sh.hidden = false;
-  let closed = false; clearTimeout(sh._t); sh.classList.remove('closing');
-  const close = () => { if (closed) return; closed = true; if (noAnim()){ sh.hidden = true; return; } sh.classList.add('closing'); sh._t = setTimeout(() => { sh.hidden = true; sh.classList.remove('closing'); }, 230); };
+  const sh = $('#sheet'), box = $('.sh-box', sh), bg = $('.sh-bg', sh);
+  clearTimeout(sh._t); clearTimeout(sh._st); clearTimeout(sh._rt);
+  sh.classList.remove('closing', 'dragging', 'settled'); delete sh.dataset.drop;
+  box.style.transition = ''; box.style.transform = ''; bg.style.transition = ''; bg.style.opacity = '';
+  box.innerHTML = '<div class="sh-grab" aria-hidden="true"><i></i></div>';
+  sh.hidden = false;
+  sh._st = setTimeout(() => sh.classList.add('settled'), 420);
+  let closed = false;
+  const close = () => {
+    if (closed) return; closed = true; clearTimeout(sh._st);
+    if (sh.dataset.drop){
+      delete sh.dataset.drop;
+      if (noAnim()){ sh.hidden = true; sh.classList.remove('closing', 'dragging', 'settled'); box.style.transition = ''; box.style.transform = ''; bg.style.transition = ''; bg.style.opacity = ''; return; }
+      sh._t = setTimeout(() => { sh.hidden = true; sh.classList.remove('closing', 'dragging', 'settled'); box.style.transition = ''; box.style.transform = ''; bg.style.transition = ''; bg.style.opacity = ''; }, 230);
+      return;
+    }
+    if (noAnim()){ sh.hidden = true; sh.classList.remove('settled'); return; }
+    sh.classList.add('closing'); sh._t = setTimeout(() => { sh.hidden = true; sh.classList.remove('closing', 'settled'); }, 230);
+  };
   pushUI(close);
-  $('.sh-bg', sh).onclick = () => popUI();
+  bg.onclick = () => popUI();
   build(box, () => popUI());
   box.scrollTop = 0;
 }
@@ -703,48 +774,42 @@ const fmtSt = v => { const st = 12 * Math.log2(v); return (st > 0.05 ? '+' : '')
 function tuneSheet(){
   sheet(box => {
     box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'Speed & pitch' }));
-    const native = !!audio.isNative, PRE = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
-    const sec = (k, name) =>
-      '<div class="tn-sec" data-k="' + k + '"><div class="trow"><span class="tl">' + IC('gauge') + name + '</span><b class="tv"></b><button class="tn-rs">' + IC('reset') + 'Reset</button></div>' + (k === 'p' ? '<div class="tsub"></div>' : '') +
-      '<div class="stp"><button class="rb tn-m" aria-label="Lower">' + IC('minus') + '</button><input type="range" min="0.5" max="3" step="0.01"><button class="rb tn-p" aria-label="Higher">' + IC('plus') + '</button></div>' +
-      '<div class="tn-fine"><button data-d="-0.01">-0.01</button><button data-d="-0.001">-0.001</button><button data-d="0.001">+0.001</button><button data-d="0.01">+0.01</button></div><div class="pre tn-pre"></div></div>';
+    const native = !!audio.isNative, PRE = [0.75, 1, 1.25, 1.5, 2];
+    const card = (k, name, ico, chips) =>
+      '<div class="tcard tn-card" data-k="' + k + '"><div class="trow"><span class="tl">' + IC(ico) + name + (k === 'p' ? '<small class="tn-st"></small>' : '') + '</span><b class="tv"></b></div>' +
+      '<input type="range" class="tn-range" min="0.5" max="3" step="0.05" aria-label="' + name + '">' +
+      (chips ? '<div class="tn-chips"></div>' : '') + '</div>';
     const wrap = document.createElement('div'); wrap.className = 'tn-wrap';
-    wrap.innerHTML = '<label class="sw tn-sync"><i class="tn-ic">' + IC('shuffle') + '</i><span><b>Sync speed &amp; pitch</b><small>Mirror changes across both</small></span><input type="checkbox" id="tn-sync"></label>' +
-      '<div class="tn-mood"><button data-sp="0.72">Super Slowed</button><button data-sp="0.85">Slowed</button><button data-sp="1">Normal</button><button data-sp="1.22">Nightcore</button></div>' +
-      '<button class="btn tn-sr" id="tn-sr">' + IC('moon') + '<span>Slowed + Reverb</span><small>0.85x · Mid Reverb</small></button>' +
-      sec('s', 'Speed') + sec('p', 'Pitch') + '<p class="note tn-note"></p><div class="tn-foot"><button class="btn" id="tn-reset">Reset</button><button class="btn pri" id="tn-apply">Apply</button></div>';
+    wrap.innerHTML =
+      '<label class="sw tn-sync"><i class="tn-ic">' + IC('shuffle') + '</i><span><b>Sync speed &amp; pitch</b><small>Both move together</small></span><input type="checkbox" id="tn-sync"></label>' +
+      card('s', 'Speed', 'gauge', true) + card('p', 'Pitch', 'wave', false) + '<p class="note tn-note"></p>';
     box.appendChild(wrap);
-    const q = s => wrap.querySelector(s), S = k => wrap.querySelector('.tn-sec[data-k=' + k + ']'), val = k => k === 's' ? prefs.speed : (prefs.pitch || prefs.speed);
+    const q = s => wrap.querySelector(s), S = k => wrap.querySelector('.tn-card[data-k=' + k + ']'), val = k => k === 's' ? prefs.speed : (prefs.pitch || prefs.speed);
     function paint(bump){
       ['s', 'p'].forEach(k => {
-        const e = S(k), v = val(k), tv = e.querySelector('.tv'); tv.textContent = fmtSp(v); e.querySelector('input[type=range]').value = v;
-        if (k === 'p') e.querySelector('.tsub').textContent = fmtSt(v);
-        e.querySelectorAll('.tn-pre button').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.v - v) < 0.0005));
+        const e = S(k), v = val(k), tv = e.querySelector('.tv'), rg = e.querySelector('.tn-range');
+        tv.textContent = fmtSp(v); rg.value = v;
+        rg.style.setProperty('--p', ((v - 0.5) / 2.5 * 100).toFixed(2) + '%');
+        if (k === 'p') e.querySelector('.tn-st').textContent = ' · ' + fmtSt(v);
+        if (k === 's') e.querySelectorAll('.tn-chips button').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.v - v) < 0.005));
         if (bump === k){ tv.classList.remove('bump'); void tv.offsetWidth; tv.classList.add('bump'); }
       });
-      q('.tn-note').textContent = native ? 'With Sync off, Speed and Pitch move on their own. Each song remembers its own setting.' : 'In the browser, pitch can only follow the speed or stay at 1.00x. Separate pitch works in the installed app.';
-      const srOn = Math.abs(prefs.speed - 0.85) < 0.02 && window.__fxBridge && window.__fxBridge.reverb > 0;
-      const srBtn = q('#tn-sr'); if (srBtn) srBtn.classList.toggle('on', !!srOn);
-      wrap.querySelectorAll('.tn-mood button').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.sp - prefs.speed) < 0.015));
+      q('.tn-note').textContent = native ? 'Saved per song.' : 'In the browser, pitch can only follow the speed or stay at 1.00x. Separate pitch works in the installed app.';
     }
     ['s', 'p'].forEach(k => {
       const e = S(k), set = v => { moveTune(k, v); paint(k); };
-      e.querySelector('input[type=range]').oninput = ev => set(+ev.target.value);
-      e.querySelector('.tn-m').onclick = () => set(val(k) - 0.05); e.querySelector('.tn-p').onclick = () => set(val(k) + 0.05);
-      e.querySelectorAll('.tn-fine button').forEach(b => b.onclick = () => set(val(k) + (+b.dataset.d)));
-      PRE.forEach(v => { const b = document.createElement('button'); b.textContent = v + 'x'; b.dataset.v = v; b.onclick = () => set(v); e.querySelector('.tn-pre').appendChild(b); });
-      e.querySelector('.tn-rs').onclick = () => { if (tsyncOn()){ prefs.speed = 1; prefs.pitch = 1; saveTune(); applySpeed(); paint(k); } else set(1); };
+      e.querySelector('.tn-range').oninput = ev => set(+ev.target.value);
+      if (k === 's'){
+        const ch = e.querySelector('.tn-chips');
+        PRE.forEach(v => {
+          const b = document.createElement('button'); b.textContent = v + 'x'; b.dataset.v = v;
+          b.onclick = () => { if (v === 1 && tsyncOn()){ prefs.speed = 1; prefs.pitch = 1; saveTune(); applySpeed(); paint('s'); } else set(v); buzz(8); };
+          ch.appendChild(b);
+        });
+      }
     });
-    const sw = q('#tn-sync'); sw.checked = tsyncOn(); sw.onchange = () => { try { localStorage.setItem('collied_tsync', sw.checked ? 'on' : 'off'); } catch (e) {} toast(sw.checked ? 'Sync on: both move together' : 'Sync off: speed and pitch move on their own'); };
-    wrap.querySelectorAll('.tn-mood button').forEach(b => b.onclick = () => { const v = +b.dataset.sp; prefs.speed = v; prefs.pitch = v; saveTune(); applySpeed(); paint('s'); buzz(8); });
-    q('#tn-sr').onclick = () => {
-      const active = Math.abs(prefs.speed - 0.85) < 0.02 && window.__fxBridge && window.__fxBridge.reverb > 0;
-      if (active){ prefs.speed = 1; prefs.pitch = 1; if (window.__fxBridge) window.__fxBridge.setReverb(0); toast('Slowed + Reverb off'); }
-      else { prefs.speed = 0.85; prefs.pitch = 0.85; if (window.__fxBridge) window.__fxBridge.setReverb(60); toast('Slowed + Reverb on'); }
-      saveTune(); applySpeed(); paint('s'); buzz(12);
-    };
-    q('#tn-reset').onclick = () => { prefs.speed = 1; prefs.pitch = 1; if (window.__fxBridge && window.__fxBridge.reverb > 0) window.__fxBridge.setReverb(0); saveTune(); applySpeed(); paint(); toast('Back to 1.00x'); };
-    q('#tn-apply').onclick = () => { toast('Applied: speed ' + fmtSp(prefs.speed) + ', pitch ' + fmtSp(prefs.pitch || prefs.speed)); popUI(); };
+    const sw = q('#tn-sync'); sw.checked = tsyncOn();
+    sw.onchange = () => { try { localStorage.setItem('collied_tsync', sw.checked ? 'on' : 'off'); } catch (e) {} toast(sw.checked ? 'Sync on: both move together' : 'Sync off: speed and pitch move on their own'); };
     paint();
   });
 }
@@ -1815,10 +1880,6 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   const saveFx = () => { const t = queue[qi]; if (!t) return; const e = { b: bass, e: fxv.echo, r: fxv.reverb, w: fxv.wide }; if (!(e.b || e.e || e.r || e.w)) delete fxs[t.id]; else fxs[t.id] = e; kvSet('fxs', fxs).catch(() => {}); };
   const sendFx = () => { if (NPM && NPM.setFx) NPM.setFx({ e: fxv.echo, r: fxv.reverb }).catch(() => {}); else webDsp(); };
   const sendWide = () => { if (NPM){ if (NPM.setWide) NPM.setWide({ v: fxv.wide }).catch(() => {}); } else webDsp(); };
-  window.__fxBridge = {
-    get reverb(){ return fxv.reverb; },
-    setReverb(v){ fxv.reverb = v; saveFx(); chip(); sendFx(); }
-  };
   // ---- v2.30 unified browser Web Audio DSP: Bass Boost + Echo + Convolver Reverb + 150Hz Linkwitz-Riley Spatial Audio ----
   let wg = null;
   function makeIR(ctx){

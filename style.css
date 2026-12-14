@@ -725,34 +725,42 @@ html.noanim #man{transition:none}
 #rmx input[type=text]{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:11px 14px;color:var(--tx);outline:0;font:inherit;box-sizing:border-box}
 #rmx input[type=range]{accent-color:var(--ac)}
 
-.tn-sync{width:100%;margin:2px 0 10px}.tn-sync.on{background:var(--ac);color:#000;border-color:var(--ac)}.tn-gap{margin-top:14px}
 #prbtxt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:220px;overflow:auto;user-select:text;-webkit-user-select:text}
-
-/* v2.21.1 Speed & pitch sheet like Rhythm */
-.tn-wrap{display:flex;flex-direction:column;gap:14px}
-.tn-sync{display:flex;align-items:center;gap:14px;background:rgba(255,255,255,.06);border-radius:22px;padding:14px 16px}
-.tn-sync>span{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}.tn-sync small{color:var(--mu);font-size:13px}
-.tn-ic{flex:none;width:44px;height:44px;border-radius:50%;background:var(--ac);color:#000;display:grid;place-items:center;font-style:normal}.tn-ic .i{width:22px;height:22px}
-.tn-sync input{flex:none}
-.tn-sec .trow{display:flex;align-items:center;gap:10px}.tn-sec .trow .tl{flex:1 1 auto}.tn-sec .tv{flex:none}
-.tn-rs{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.22);background:none;color:var(--tx);border-radius:999px;padding:8px 14px;font-size:14px}.tn-rs .i{width:16px;height:16px}
-.tn-fine{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
-.tn-fine button{border:0;border-radius:16px;background:rgba(255,255,255,.1);color:var(--tx);padding:12px 0;font-size:15px}.tn-fine button:active{background:rgba(255,255,255,.2)}
-.tn-pre{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;margin-top:10px;scrollbar-width:none}.tn-pre::-webkit-scrollbar{display:none}.tn-pre button{flex:none}
-.tn-foot{display:flex;gap:10px}.tn-foot .btn{flex:1 1 0}
 pre.lic{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;line-height:1.45;max-height:50vh;overflow:auto;user-select:text;-webkit-user-select:text;background:rgba(255,255,255,.05);border-radius:12px;padding:10px}
 
-
-/* ===== v2.30: Dynamic Aura, Mood Presets, Listening DNA ===== */
+/* ===== v2.30: Dynamic Aura & Listening DNA ===== */
 html.dyn-ac #full::before{content:"";position:absolute;inset:0 0 auto;height:44%;background:radial-gradient(ellipse 85% 70% at 50% 0%,color-mix(in srgb,var(--aura,var(--ac)) 24%,transparent),transparent 75%);pointer-events:none;z-index:1;transition:background .6s ease}
-.tn-mood{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.tn-mood button{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--tx);border-radius:14px;padding:10px 4px;font-size:12px;font-weight:700;transition:background .2s,color .2s,border-color .2s}
-.tn-mood button.on{background:var(--ac);color:#0a0a0a;border-color:var(--ac)}
-.tn-sr{width:100%;margin:0;display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);gap:10px}
-.tn-sr span{flex:1;text-align:left;font-weight:700;font-size:14.5px}
-.tn-sr small{color:var(--mu);font-size:12px;font-weight:600}
-.tn-sr.on{background:color-mix(in srgb,var(--ac) 18%,#000);border-color:var(--ac);color:var(--ac)}
-.tn-sr.on small{color:var(--ac)}
+
+/* ===== v2.31: Swipe-down sheets & clean Speed/Pitch ===== */
+.sh-box{padding-top:6px;overscroll-behavior:contain}
+.sh-grab{display:flex;justify-content:center;padding:4px 0 10px;touch-action:none;cursor:grab;animation:none!important}
+.sh-grab i{display:block;width:38px;height:4px;border-radius:999px;background:rgba(255,255,255,.28)}
+.sh-box>h3{touch-action:none}
+#sheet.settled .sh-box,#sheet.settled .sh-bg,#sheet.settled .sh-box>*{animation:none!important}
+#sheet.dragging,#sheet.dragging .sh-box,#sheet.dragging .sh-bg{animation:none!important;transition:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#sheet.dragging .sh-box{will-change:transform}
+.tn-wrap{display:flex;flex-direction:column;gap:10px}
+.tn-sync{width:100%;margin:0;display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:11px 14px}
+.tn-sync>span{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}.tn-sync b{font-size:15px}.tn-sync small{color:var(--mu);font-size:12.5px}
+.tn-ic{flex:none;width:36px;height:36px;border-radius:50%;background:color-mix(in srgb,var(--ac) 18%,#000);color:var(--ac);display:grid;place-items:center;font-style:normal}.tn-ic .i{width:18px;height:18px}
+.tn-sync input{flex:none}
+html.surf-soft .tn-sync{background:var(--sb);border:0;box-shadow:5px 5px 12px rgba(0,0,0,.9),-3px -3px 10px rgba(255,255,255,calc(.04 * var(--so)))}
+html.surf-flat .tn-sync{background:#121216;border:1px solid #23232b}
+.tn-card{margin:0;padding:13px 14px}
+.tn-card .trow{margin-bottom:8px}.tn-card .tv{font-size:17px}
+.tn-st{color:var(--mu);font-weight:500;font-size:12.5px}
+.tn-range{-webkit-appearance:none;appearance:none;width:100%;height:34px;margin:2px 0;background:transparent;touch-action:pan-x;outline:0;cursor:pointer}
+.tn-range::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:linear-gradient(to right,var(--ac) var(--p,20%),rgba(255,255,255,.15) var(--p,20%))}
+.tn-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:2.5px solid var(--ac);box-shadow:0 2px 10px rgba(0,0,0,.65);margin-top:-8px;transition:transform .15s var(--spring)}
+.tn-range:active::-webkit-slider-thumb{transform:scale(1.18)}
+.tn-range::-moz-range-track{height:6px;border-radius:999px;background:rgba(255,255,255,.15)}
+.tn-range::-moz-range-progress{height:6px;border-radius:999px;background:var(--ac)}
+.tn-range::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:2.5px solid var(--ac);box-shadow:0 2px 10px rgba(0,0,0,.65)}
+.tn-chips{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
+.tn-chips button{border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:var(--tx);border-radius:12px;padding:9px 0;font-weight:600;font-size:13px;transition:background .2s,color .2s,border-color .2s,transform .15s}
+.tn-chips button.on{background:var(--ac);color:#0a0a0a;border-color:var(--ac)}
+.tn-chips button:active{transform:scale(.94)}
+.tn-note{margin:2px 4px 0}
 .dna-card{border-color:color-mix(in srgb,var(--ac) 28%,rgba(255,255,255,.14))}
 .dna-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .dna-head h3{margin:0}

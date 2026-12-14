@@ -9,6 +9,8 @@
   // ---------- exact phrases ----------
   var D = {
     'Sync speed & pitch':'速度とピッチを同期',
+    'Both move together':'両方が一緒に動きます',
+    'Saved per song.':'曲ごとに記憶されます。',
     'Mirror changes across both':'片方を変えると両方に反映',
     'Apply':'適用',
     'Reset':'リセット',
