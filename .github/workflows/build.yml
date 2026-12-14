@@ -271,7 +271,7 @@ jobs:
               private static NativePlayer.Item itemOf(org.json.JSONObject j) {
                   NativePlayer.Item it = new NativePlayer.Item();
                   it.id = j.optString("id"); it.title = j.optString("title"); it.artist = j.optString("artist"); it.album = j.optString("album");
-                  it.art = j.optString("art"); it.speed = j.optDouble("speed", 1.0); it.start = j.optLong("start", 0);
+                  it.art = j.optString("art"); it.speed = j.optDouble("speed", 1.0); it.pitch = j.optDouble("pitch", it.speed); it.start = j.optLong("start", 0);
                   return it;
               }
 
@@ -535,6 +535,40 @@ jobs:
               }
 
               /** The chosen folder (if the permission is still held) */
+              /** Why did Android end Collied the last times (crash, low memory, killed by the phone's power manager...)? Android 11 and newer. */
+              @PluginMethod
+              public void lastExit(PluginCall call) {
+                  JSObject o = new JSObject();
+                  try {
+                      if (android.os.Build.VERSION.SDK_INT >= 30) {
+                          android.app.ActivityManager am = (android.app.ActivityManager) getContext().getSystemService(Context.ACTIVITY_SERVICE);
+                          java.util.List<android.app.ApplicationExitInfo> l = am.getHistoricalProcessExitReasons(getContext().getPackageName(), 0, 6);
+                          org.json.JSONArray a = new org.json.JSONArray();
+                          for (android.app.ApplicationExitInfo x : l) {
+                              org.json.JSONObject j = new org.json.JSONObject();
+                              j.put("t", x.getTimestamp()); j.put("r", x.getReason()); j.put("d", x.getDescription() == null ? "" : x.getDescription());
+                              a.put(j);
+                          }
+                          o.put("list", a.toString());
+                      }
+                  } catch (Exception e) { }
+                  call.resolve(o);
+              }
+
+              /** The last crash inside the app, saved by MainActivity's crash catcher */
+              @PluginMethod
+              public void lastCrash(PluginCall call) {
+                  JSObject o = new JSObject();
+                  o.put("crash", getContext().getSharedPreferences("collied", 0).getString("crash", ""));
+                  call.resolve(o);
+              }
+
+              @PluginMethod
+              public void clearCrash(PluginCall call) {
+                  getContext().getSharedPreferences("collied", 0).edit().remove("crash").apply();
+                  call.resolve();
+              }
+
               /** Is Collied free from the phone's battery limits? */
               @PluginMethod
               public void batteryState(PluginCall call) {
@@ -1116,7 +1150,7 @@ jobs:
               int repeat = 0;   // 0 off, 1 all, 2 one (the page decides, the native player follows it)
 
               /** A song that plays after the current one. The page sends the next few; Android moves on by itself even if the page is asleep. */
-              static final class Item { String id = "", title = "", artist = "", album = "", art = ""; double speed = 1; long start = 0; }
+              static final class Item { String id = "", title = "", artist = "", album = "", art = ""; double speed = 1; double pitch = 1; long start = 0; }
               private final java.util.ArrayList<Item> up = new java.util.ArrayList<>();
 
               private Item prevItem, curItem;
@@ -1157,7 +1191,7 @@ jobs:
                   MediaService.title = it.title; MediaService.artist = it.artist; MediaService.album = it.album;
                   MediaService.art = MediaControlPlugin.decode(it.art); MediaService.durMs = 0; MediaService.posMs = it.start;
                   x.setMediaItem(MediaItem.fromUri(Uri.fromFile(f)));
-                  x.setPlaybackParameters(new PlaybackParameters((float) it.speed, (float) it.speed));
+                  x.setPlaybackParameters(new PlaybackParameters((float) it.speed, (float) it.pitch));
                   x.prepare();
                   if (it.start > 0) x.seekTo(it.start);
                   userPaused = false; resumeTries = 0;
@@ -1693,6 +1727,22 @@ jobs:
           body = '''extends BridgeActivity {
               @Override
               public void onCreate(android.os.Bundle savedInstanceState) {
+                  try {
+                      final Thread.UncaughtExceptionHandler old = Thread.getDefaultUncaughtExceptionHandler();
+                      final android.content.Context cx = getApplicationContext();
+                      Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+                          @Override public void uncaughtException(Thread t, Throwable e) {
+                              try {
+                                  java.io.StringWriter sw = new java.io.StringWriter();
+                                  e.printStackTrace(new java.io.PrintWriter(sw));
+                                  String tr = sw.toString();
+                                  if (tr.length() > 3000) tr = tr.substring(0, 3000);
+                                  cx.getSharedPreferences("collied", 0).edit().putString("crash", System.currentTimeMillis() + " | " + t.getName() + " | " + tr).commit();
+                              } catch (Throwable ignored) { }
+                              if (old != null) old.uncaughtException(t, e);
+                          }
+                      });
+                  } catch (Throwable ignored) { }
                   registerPlugin(MediaControlPlugin.class);
                   super.onCreate(savedInstanceState);
                   try { getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false); } catch (Exception e) { }
