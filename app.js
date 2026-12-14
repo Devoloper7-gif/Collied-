@@ -1,6 +1,10 @@
+/* v2.21 keeps the last few page errors on this phone (Settings > Advanced > Problems) so a crash can be found */
+(function(){ const put = m => { try { const a = JSON.parse(localStorage.getItem('collied_errs') || '[]'); a.push({ t: Date.now(), m: String(m).slice(0, 400) }); localStorage.setItem('collied_errs', JSON.stringify(a.slice(-15))); } catch (e) {} };
+  window.addEventListener('error', e => put((e.message || 'error') + ' @' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || 0)));
+  window.addEventListener('unhandledrejection', e => put('promise: ' + ((e.reason && (e.reason.stack || e.reason.message)) || e.reason))); })();
 'use strict';
 window.LOC = window.LOC || (() => undefined);   // i18n.js adds the real one
-const VERSION = 'v2.20';
+const VERSION = 'v2.21.1';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -47,7 +51,8 @@ function makeNativeAudio(P){
   const cur = () => paused ? pos : Math.min(dur > 0 ? dur : 1e9, pos + (nowS() - posAt) / 1000 * rate);
   const setPos = v => { pos = v; posAt = nowS(); };
   const call = (m, a) => { try { const r = P[m](a || {}); return r && r.catch ? r.catch(e => { A.lastErr = m + ': ' + ((e && e.message) || e); }) : Promise.resolve(); } catch (e) { A.lastErr = m + ': ' + e; return Promise.resolve(); } };
-  const sendRate = () => call('npRate', { speed: rate, pitch: keep ? 1 : rate });
+  let pr = null;   // pitch asked for on its own (null = follow the speed)
+  const sendRate = () => call('npRate', { speed: rate, pitch: pr != null ? pr : (keep ? 1 : rate) });
   const sending = {};
   const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(blob); });
   A.ensure = (i, blob) => {   // copy the song next to the native player once (kept, so the next play is instant)
@@ -74,6 +79,7 @@ function makeNativeAudio(P){
     error: { get: () => errv },
     volume: { get: () => vol, set: v => { vol = Math.max(0, Math.min(1, +v || 0)); call('npVol', { v: vol }); } },
     playbackRate: { get: () => rate, set: v => { rate = +v || 1; sendRate(); setTimeout(() => fire('ratechange'), 0); } },
+    pitchRatio: { get: () => pr, set: v => { pr = v == null ? null : +v; sendRate(); } },
     preservesPitch: { get: () => keep, set: v => { keep = !!v; sendRate(); } },
     webkitPreservesPitch: { get: () => keep, set: v => { keep = !!v; } },
     mozPreservesPitch: { get: () => keep, set: v => { keep = !!v; } }
@@ -103,10 +109,12 @@ function makeNativeAudio(P){
 }
 const audio = NPM ? makeNativeAudio(NPM) : new Audio(); audio.preload = 'auto';
 let curUrl = null, sess = null, pendingSeek = 0;
-let prefs = { speed: 1, auto: true }, auto = { scan: {}, art: {} }, rates = {}, starts = {}, loops = {}, ab = null, abMem = false;
+let prefs = { speed: 1, auto: true }, auto = { scan: {}, art: {} }, rates = {}, pitches = {}, starts = {}, loops = {}, ab = null, abMem = false;
 try { abMem = localStorage.getItem('collied_abmem') === 'on'; } catch (e) {}
 const abFor = t => (abMem && t && loops[t.id]) ? { a: loops[t.id].a, b: loops[t.id].b } : null;
 const rateOf = t => (t && rates[t.id]) || 1;
+const pitchOf = t => (t && pitches[t.id]) || rateOf(t);   // no separate pitch saved = pitch follows speed
+const useTune = t => { prefs.speed = rateOf(t); prefs.pitch = pitchOf(t); };
 const saveRates = () => kvSet('rates', rates).catch(() => {});
 const savePrefs = () => kvSet('prefs', prefs).catch(() => {});
 const saveAuto = () => kvSet('auto', auto).catch(() => {});
@@ -435,7 +443,7 @@ async function playIndex(i, seek, back){
   qi = i; const t = queue[i]; ab = abFor(t); abPaint();
   await endSess(); if (my !== playTok) return;
   if (!audio.paused && fadeOn && !document.hidden) await ramp(0, 150); if (my !== playTok) return;
-  prefs.speed = rateOf(t); applySpeed();   // this song's saved speed & pitch, or 1x if never set
+  useTune(t); applySpeed();   // this song's saved speed & pitch, or 1x if never set
   const full = await trGet(t.id); if (my !== playTok) return; if (!full){ toast('File missing'); return; }
   if (audio.isNative){ try { await audio.loadBlob(t.id, full.blob); } catch (e) { if (my === playTok) toast('Could not load this song'); return; } if (my !== playTok) return; }
   else { if (curUrl) URL.revokeObjectURL(curUrl); curUrl = URL.createObjectURL(full.blob); audio.src = curUrl; }
@@ -463,8 +471,8 @@ function syncNativeQueue(){
   if (!audio.isNative) return; clearTimeout(nqT);
   nqT = setTimeout(async () => {
     buildPlan(); const items = [];
-    if (!sleep.end && queue[qi]) for (const i of plan){ const t = queue[i]; if (!t) continue; const f = await trGet(t.id).catch(() => null); if (!f) continue; try { await audio.ensure(t.id, f.blob); } catch (e) { continue; } items.push({ id: t.id, title: t.title, artist: t.artist, album: t.album || 'Collied', art: t.art || '', speed: rateOf(t), start: Math.round((starts[t.id] || 0) * 1000) }); }
-    const mk = async t => { if (!t) return null; const f = await trGet(t.id).catch(() => null); if (!f) return null; try { await audio.ensure(t.id, f.blob); } catch (e) { return null; } return { id: t.id, title: t.title, artist: t.artist, album: t.album || 'Collied', art: t.art || '', speed: rateOf(t), start: Math.round((starts[t.id] || 0) * 1000) }; };
+    if (!sleep.end && queue[qi]) for (const i of plan){ const t = queue[i]; if (!t) continue; const f = await trGet(t.id).catch(() => null); if (!f) continue; try { await audio.ensure(t.id, f.blob); } catch (e) { continue; } items.push({ id: t.id, title: t.title, artist: t.artist, album: t.album || 'Collied', art: t.art || '', speed: rateOf(t), pitch: pitchOf(t), start: Math.round((starts[t.id] || 0) * 1000) }); }
+    const mk = async t => { if (!t) return null; const f = await trGet(t.id).catch(() => null); if (!f) return null; try { await audio.ensure(t.id, f.blob); } catch (e) { return null; } return { id: t.id, title: t.title, artist: t.artist, album: t.album || 'Collied', art: t.art || '', speed: rateOf(t), pitch: pitchOf(t), start: Math.round((starts[t.id] || 0) * 1000) }; };
     let pv = null; for (let k = hist.length - 1; k >= 0 && !pv; k--){ const t = queue.find(x => x.id === hist[k]); if (t && t.id !== (queue[qi] && queue[qi].id)) pv = await mk(t); }
     const cur = await mk(queue[qi]);
     try { NPM.npQueue({ items, repeat, prev: pv, cur, restart: prevRestart }); } catch (e) {}
@@ -482,7 +490,7 @@ audio.addEventListener('advance', async () => {   // the native player started t
   playTok++; const done = endSess();   // v2.14: state is updated first, the Stats write finishes in the background (a second Previous tap used to see old history)
   if (wasBack){ if (hist[hist.length - 1] === id) hist.pop(); } else if (qi >= 0 && qi !== idx) pushHist(queue[qi]);
   plan = plan.filter(i => i !== idx); qi = idx; const t = queue[qi]; ab = abFor(t); abPaint();
-  prefs.speed = rateOf(t); startSess(t); paintNow(); setSession(t); markCur(); loadLyrics(false); syncPlay(); syncNativeQueue(); await done;
+  useTune(t); startSess(t); paintNow(); setSession(t); markCur(); loadLyrics(false); syncPlay(); syncNativeQueue(); await done;
 });
 audio.addEventListener('loop', () => { endSess().then(() => { if (queue[qi]) startSess(queue[qi]); }); });
 let prevRestart = true; try { prevRestart = localStorage.getItem('collied_prevrestart') !== 'off'; } catch (e) {}   // v2.14: setting "Previous restarts the song"
@@ -592,42 +600,65 @@ function sleepSet(min){
   sleep.tick = setInterval(sleepPaint, 1000); sleepPaint();
 }
 
-// Speed and pitch move together (like Argus): playbackRate with preservesPitch off. 0.50x to 3.00x.
-const clampR = r => Math.min(3, Math.max(0.5, Math.round(r * 100) / 100));
+// Speed and pitch. Sync ON (default): a change to one is mirrored on the other (record-player style). Sync OFF: they move on their own (installed app).
+const clampR = r => Math.min(3, Math.max(0.5, Math.round(r * 1000) / 1000));
+const tsyncOn = () => { try { return localStorage.getItem('collied_tsync') !== 'off'; } catch (e) { return true; } };
 function applySpeed(){
+  const p = prefs.pitch || prefs.speed;
   audio.defaultPlaybackRate = prefs.speed; audio.playbackRate = prefs.speed;
-  try { audio.preservesPitch = false; audio.webkitPreservesPitch = false; audio.mozPreservesPitch = false; } catch (e) {}
-  $('#f-tune').classList.toggle('on', prefs.speed !== 1);
+  if (audio.isNative) audio.pitchRatio = p;
+  else { const keepP = Math.abs(p - 1) < 0.01 && prefs.speed !== 1; try { audio.preservesPitch = keepP; audio.webkitPreservesPitch = keepP; audio.mozPreservesPitch = keepP; } catch (e) {} }   // browser: pitch can follow the speed or stay at 1x
+  $('#f-tune').classList.toggle('on', prefs.speed !== 1 || Math.abs(p - 1) > 0.0004);
 }
-function setSpeed(v){
-  prefs.speed = clampR(v); const t = queue[qi];
-  if (t){ if (prefs.speed === 1) delete rates[t.id]; else rates[t.id] = prefs.speed; saveRates(); }   // every song remembers its own speed & pitch
-  applySpeed();
+function saveTune(){
+  const t = queue[qi]; if (!t) return;
+  if (prefs.speed === 1) delete rates[t.id]; else rates[t.id] = prefs.speed;   // every song remembers its own speed and pitch
+  if (Math.abs(prefs.pitch - prefs.speed) < 0.0004) delete pitches[t.id]; else pitches[t.id] = prefs.pitch;
+  saveRates(); kvSet('pitches', pitches).catch(() => {});
 }
+function moveTune(which, v){
+  const nv = clampR(v), pk = which === 's' ? 'speed' : 'pitch', ok = which === 's' ? 'pitch' : 'speed';
+  const d = nv - (prefs[pk] || prefs.speed); prefs[pk] = nv;
+  if (tsyncOn()) prefs[ok] = clampR((prefs[ok] || prefs.speed) + d);   // the other one moves by the same amount
+  saveTune(); applySpeed();
+}
+const setSpeed = v => moveTune('s', v), setPitch = v => moveTune('p', v);
 ['loadstart', 'loadedmetadata', 'play'].forEach(ev => audio.addEventListener(ev, applySpeed));
-const fmtSp = v => v.toFixed(2) + 'x', fmtSt = v => { const st = 12 * Math.log2(v); return (st > 0.05 ? '+' : '') + (Math.abs(st) < 0.05 ? '0' : st.toFixed(1)) + ' semitones'; };
+const fmtSp = v => { const r = Math.round(v * 1000) / 1000; return (Math.abs(r * 100 - Math.round(r * 100)) < 1e-6 ? r.toFixed(2) : r.toFixed(3)) + 'x'; };
+const fmtSt = v => { const st = 12 * Math.log2(v); return (st > 0.05 ? '+' : '') + (Math.abs(st) < 0.05 ? '0' : st.toFixed(1)) + ' semitones'; };
 function tuneSheet(){
   sheet(box => {
     box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'Speed & pitch' }));
-    const card = document.createElement('div'); card.className = 'tcard';
-    card.innerHTML =
-      '<div class="trow"><span class="tl">' + IC('gauge') + 'Speed &amp; pitch</span><b class="tv" id="sp-v"></b></div>' +
-      '<div class="tsub" id="sp-st"></div>' +
-      '<div class="stp"><button class="rb" id="sp-m" aria-label="Slower">' + IC('minus') + '</button><input type="range" id="sp-r" min="0.5" max="3" step="0.05"><button class="rb" id="sp-p" aria-label="Faster">' + IC('plus') + '</button></div>' +
-      '<div class="pre" id="sp-pre"></div>' +
-      '<p class="note">Speed and pitch move together. 0.50x to 3.00x. Each song remembers its own setting.</p>' +
-      '<button class="btn" id="tn-reset">Reset to 1.00x</button>';
-    box.appendChild(card);
-    const q = s => card.querySelector(s);
-    [0.65, 0.75, 0.85, 1, 1.25, 1.5, 2].forEach(v => { const b = document.createElement('button'); b.textContent = fmtSp(v).replace('.00x', 'x').replace(/0x$/, 'x'); b.dataset.v = v; b.onclick = () => { setSpeed(v); paint(true); }; q('#sp-pre').appendChild(b); });
+    const native = !!audio.isNative, PRE = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
+    const sec = (k, name) =>
+      '<div class="tn-sec" data-k="' + k + '"><div class="trow"><span class="tl">' + IC('gauge') + name + '</span><b class="tv"></b><button class="tn-rs">' + IC('reset') + 'Reset</button></div>' + (k === 'p' ? '<div class="tsub"></div>' : '') +
+      '<div class="stp"><button class="rb tn-m" aria-label="Lower">' + IC('minus') + '</button><input type="range" min="0.5" max="3" step="0.01"><button class="rb tn-p" aria-label="Higher">' + IC('plus') + '</button></div>' +
+      '<div class="tn-fine"><button data-d="-0.01">-0.01</button><button data-d="-0.001">-0.001</button><button data-d="0.001">+0.001</button><button data-d="0.01">+0.01</button></div><div class="pre tn-pre"></div></div>';
+    const wrap = document.createElement('div'); wrap.className = 'tn-wrap';
+    wrap.innerHTML = '<label class="sw tn-sync"><i class="tn-ic">' + IC('shuffle') + '</i><span><b>Sync speed &amp; pitch</b><small>Mirror changes across both</small></span><input type="checkbox" id="tn-sync"></label>' +
+      sec('s', 'Speed') + sec('p', 'Pitch') + '<p class="note tn-note"></p><div class="tn-foot"><button class="btn" id="tn-reset">Reset</button><button class="btn pri" id="tn-apply">Apply</button></div>';
+    box.appendChild(wrap);
+    const q = s => wrap.querySelector(s), S = k => wrap.querySelector('.tn-sec[data-k=' + k + ']'), val = k => k === 's' ? prefs.speed : (prefs.pitch || prefs.speed);
     function paint(bump){
-      const v = q('#sp-v'); v.textContent = fmtSp(prefs.speed); q('#sp-st').textContent = 'Pitch ' + fmtSt(prefs.speed); q('#sp-r').value = prefs.speed;
-      q('#sp-pre').querySelectorAll('button').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.v - prefs.speed) < 0.005));
-      if (bump){ v.classList.remove('bump'); void v.offsetWidth; v.classList.add('bump'); }
+      ['s', 'p'].forEach(k => {
+        const e = S(k), v = val(k), tv = e.querySelector('.tv'); tv.textContent = fmtSp(v); e.querySelector('input[type=range]').value = v;
+        if (k === 'p') e.querySelector('.tsub').textContent = fmtSt(v);
+        e.querySelectorAll('.tn-pre button').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.v - v) < 0.0005));
+        if (bump === k){ tv.classList.remove('bump'); void tv.offsetWidth; tv.classList.add('bump'); }
+      });
+      q('.tn-note').textContent = native ? 'With Sync off, Speed and Pitch move on their own. Each song remembers its own setting.' : 'In the browser, pitch can only follow the speed or stay at 1.00x. Separate pitch works in the installed app.';
     }
-    q('#sp-r').oninput = e => { setSpeed(+e.target.value); paint(true); };
-    q('#sp-m').onclick = () => { setSpeed(prefs.speed - 0.05); paint(true); }; q('#sp-p').onclick = () => { setSpeed(prefs.speed + 0.05); paint(true); };
-    q('#tn-reset').onclick = () => { setSpeed(1); paint(true); toast('Back to 1.00x'); };
+    ['s', 'p'].forEach(k => {
+      const e = S(k), set = v => { moveTune(k, v); paint(k); };
+      e.querySelector('input[type=range]').oninput = ev => set(+ev.target.value);
+      e.querySelector('.tn-m').onclick = () => set(val(k) - 0.05); e.querySelector('.tn-p').onclick = () => set(val(k) + 0.05);
+      e.querySelectorAll('.tn-fine button').forEach(b => b.onclick = () => set(val(k) + (+b.dataset.d)));
+      PRE.forEach(v => { const b = document.createElement('button'); b.textContent = v + 'x'; b.dataset.v = v; b.onclick = () => set(v); e.querySelector('.tn-pre').appendChild(b); });
+      e.querySelector('.tn-rs').onclick = () => { if (tsyncOn()){ prefs.speed = 1; prefs.pitch = 1; saveTune(); applySpeed(); paint(k); } else set(1); };
+    });
+    const sw = q('#tn-sync'); sw.checked = tsyncOn(); sw.onchange = () => { try { localStorage.setItem('collied_tsync', sw.checked ? 'on' : 'off'); } catch (e) {} toast(sw.checked ? 'Sync on: both move together' : 'Sync off: speed and pitch move on their own'); };
+    q('#tn-reset').onclick = () => { prefs.speed = 1; prefs.pitch = 1; saveTune(); applySpeed(); paint(); toast('Back to 1.00x'); };
+    q('#tn-apply').onclick = () => { toast('Applied: speed ' + fmtSp(prefs.speed) + ', pitch ' + fmtSp(prefs.pitch || prefs.speed)); popUI(); };
     paint();
   });
 }
@@ -763,11 +794,15 @@ async function onlineCover(t, loud){
 // ================= network (native app uses Android's own HTTP, so CORS can never block covers or lyrics) =================
 const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
 let HTTP = null; try { if (NATIVE) HTTP = (Capacitor.Plugins && Capacitor.Plugins.CapacitorHttp) || (Capacitor.registerPlugin ? Capacitor.registerPlugin('CapacitorHttp') : null); } catch (e) { HTTP = null; }
+const onlineOK = () => { try { return localStorage.getItem('collied_online') !== 'off'; } catch (e) { return true; } };   // Settings > Advanced > Privacy
+const offErr = () => new Error('Online features are switched off');
 async function netJson(url){
+  if (!onlineOK()) throw offErr();
   if (HTTP){ try { const r = await HTTP.request({ url, method: 'GET', responseType: 'json', headers: { Accept: 'application/json' } }); let d = r.data; if (typeof d === 'string'){ try { d = JSON.parse(d); } catch (e) {} } return { status: r.status, json: d }; } catch (e) {} }
   const r = await fetch(url); let j = null; try { j = await r.json(); } catch (e) {} return { status: r.status, json: j };
 }
 async function netBlob(url){
+  if (!onlineOK()) throw offErr();
   if (HTTP){ try { const r = await HTTP.request({ url, method: 'GET', responseType: 'blob' }); if (r.status < 400 && r.data){ const bin = atob(r.data), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const h = r.headers || {}; return new Blob([u], { type: h['Content-Type'] || h['content-type'] || 'image/jpeg' }); } } catch (e) {} }
   const r = await fetch(url); if (!r.ok) throw new Error('img'); return r.blob();
 }
@@ -1081,6 +1116,7 @@ async function addFilesList(files){
 const jamKey = () => { try { return localStorage.getItem('collied_jamkey') || ''; } catch (e) { return ''; } };
 const clean = x => String(x == null ? '' : x).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
 async function fetchFile(url, name){
+  if (!onlineOK()) throw offErr();
   try { const r = await fetch(url); if (!r.ok) throw new Error(r.status); const b = await r.blob(); return new File([b], name, { type: b.type || 'audio/mpeg' }); }
   catch (e) { const b = await netBlob(url); return new File([b], name, { type: b.type || 'audio/mpeg' }); }
 }
@@ -1218,7 +1254,7 @@ function exportBackup(){
 }
 $('#expbtn').onclick = exportBackup;
 // Collied's own data (playlists, likes, plays, per-song settings, look). Songs themselves are not inside the file.
-const BKEYS = ['favs', 'pls', 'loops', 'rates', 'starts', 'prefs', 'auto', 'local'];
+const BKEYS = ['favs', 'pls', 'loops', 'rates', 'pitches', 'starts', 'prefs', 'auto', 'local'];
 $('#bkpbtn').onclick = async () => {
   const kv = {}; for (const k of BKEYS){ try { const v = await kvGet(k); if (v !== undefined && v !== null) kv[k] = v; } catch (e) {} }
   const ls = {}; try { for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('collied_') && k !== 'collied_repo') ls[k] = localStorage.getItem(k); } } catch (e) {}
@@ -1242,18 +1278,6 @@ $('#rematch').onclick = async () => { const n = await rematch(); renderList(); i
 $('#clearlib').onclick = async () => { if (!confirm('Remove all songs from Collied? Stats, playlists and favourites stay.')) return; await trClear(); tracks = []; queue = []; qi = -1; audio.pause(); audio.removeAttribute('src'); $('#mini').hidden = true; renderList(); };
 $('#clearstats').onclick = async () => { if (!confirm('Delete every play recorded in Collied? Imported Rhythm stats stay.')) return; local = []; await kvSet('local', local); renderStats(); renderList(); info(); };
 $('#autosw').onchange = e => { prefs.auto = e.target.checked; savePrefs(); if (prefs.auto) autoFill(false); };
-let deferredInstall = null;
-function paintInstall(){
-  const info = $('#instinfo'), b = $('#instbtn'), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  b.hidden = !deferredInstall;
-  if (standalone) info.textContent = 'Collied is running as an installed app.';
-  else if (deferredInstall) info.textContent = 'Ready: tap Install to add Collied to your home screen.';
-  else if (!window.isSecureContext) info.textContent = 'Chrome only installs apps opened from https:// or localhost. Open this page from localhost (not a file:// address).';
-  else info.textContent = 'Chrome has not offered the install yet. Open the Chrome menu (three dots) and look for Install app or Add to Home screen. If it is missing, an older app on the same localhost address may already be installed: remove it, close Chrome fully, then open this page again.';
-}
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; paintInstall(); });
-window.addEventListener('appinstalled', () => { deferredInstall = null; paintInstall(); toast('Collied installed'); });
-$('#instbtn').onclick = async () => { if (!deferredInstall) return; deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch (e) {} deferredInstall = null; paintInstall(); };
 const animSet = m => {
   const R = document.documentElement.classList; R.toggle('noanim', m === 'off'); R.toggle('calm', m === 'calm');
   document.querySelectorAll('#t-anim button').forEach(b => b.classList.toggle('on', b.dataset.a === m));
@@ -1294,11 +1318,11 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   { const R = document.documentElement.classList; document.querySelectorAll('#t-anim button').forEach(b => b.classList.toggle('on', b.dataset.a === (R.contains('noanim') ? 'off' : R.contains('calm') ? 'calm' : 'full'))); $('#savesw').checked = R.contains('saver'); $('#hapsw').checked = hapOn; }
   try {
     backup = (await kvGet('backup')) || null; master = (await kvGet('master')) || null; if (!master && backup) await absorb(backup); local = (await kvGet('local')) || []; pls = (await kvGet('pls')) || []; favs = (await kvGet('favs')) || [];
-    prefs = Object.assign(prefs, (await kvGet('prefs')) || {}); auto = Object.assign({ scan: {}, art: {} }, (await kvGet('auto')) || {}); rates = (await kvGet('rates')) || {}; loops = (await kvGet('loops')) || {}; starts = (await kvGet('starts')) || {};
+    prefs = Object.assign(prefs, (await kvGet('prefs')) || {}); auto = Object.assign({ scan: {}, art: {} }, (await kvGet('auto')) || {}); rates = (await kvGet('rates')) || {}; pitches = (await kvGet('pitches')) || {}; loops = (await kvGet('loops')) || {}; starts = (await kvGet('starts')) || {};
     buildKnown(); tracks = (await trAll()).map(t => { delete t.blob; return t; });
     const last = await kvGet('last'); if (last){ const t = tracks.find(x => x.id === last.id); if (t){ queue = tracks.slice().sort(byTitle); qi = queue.indexOf(t); pendingSeek = last.pos || 0; ab = abFor(t); abPaint(); paintNow(); if (audio.isNative) NPM.npStatus().then(st => { if (st && st.id === t.id && st.dur) audio.adopt(st); }).catch(() => {}); } }
   } catch (e) { toast('Storage unavailable'); }
-  $('#autosw').checked = !!prefs.auto; prefs.speed = rateOf(queue[qi]); applySpeed(); paintInstall(); renderList(); info();
+  $('#autosw').checked = !!prefs.auto; useTune(queue[qi]); applySpeed(); renderList(); info();
   if (prefs.auto) setTimeout(() => autoFill(false), 2500);
   window.addEventListener('online', () => { if (prefs.auto) autoFill(false); });
   const isApp = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
@@ -1531,6 +1555,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
     if (!repo){ info.textContent = 'Set the repo first, like yourname/collied'; return; }
     info.textContent = 'Checking...'; btn.disabled = true;
     try {
+      if (!onlineOK()) throw offErr();
       const r = await fetch('https://api.github.com/repos/' + repo + '/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
       if (r.status === 404){ info.textContent = 'No release found in ' + repo + ' yet.'; return; }
       if (!r.ok) throw new Error(r.status);
@@ -2505,4 +2530,35 @@ window.addEventListener('collied-lang', () => {
   }
   window.__rmxOpen = open;
   const ob = $('#rmxopen'); if (ob) ob.onclick = () => open();
+})();
+
+/* v2.21 Privacy switch and Problems report (Settings > Advanced) */
+(function(){
+  const sw = $('#onlsw'), rep = $('#prbtxt'); if (!sw) return;
+  sw.checked = onlineOK(); sw.onchange = () => { try { localStorage.setItem('collied_online', sw.checked ? 'on' : 'off'); } catch (e) {} toast(sw.checked ? 'Online features are on' : 'Online features are off. Nothing leaves this phone.'); };
+  const REASON = { 1: 'closed itself', 2: 'killed by a signal (often the phone\'s power manager)', 3: 'low memory', 4: 'crash', 5: 'native crash', 6: 'not responding (ANR)', 7: 'failed to start', 8: 'permission change', 9: 'too much resource use', 10: 'you closed it', 11: 'stopped by the user (force stop)', 12: 'dependency died', 13: 'other', 14: 'frozen by the system', 15: 'package state change', 16: 'app updated' };
+  const when = t => new Date(t).toLocaleString();
+  async function build(){
+    const L = ['Collied ' + VERSION + ' · ' + (NATIVE ? 'Android app' : 'browser') + ' · ' + new Date().toLocaleString()];
+    if (NPM && NPM.lastExit){ try { const r = await NPM.lastExit(); const a = r && r.list ? JSON.parse(r.list) : []; if (a.length){ L.push('', 'How Android ended Collied (newest first):'); a.forEach(x => L.push('- ' + when(x.t) + ': ' + (REASON[x.r] || 'code ' + x.r) + (x.d ? ' (' + x.d + ')' : ''))); } else L.push('', 'Android exit history: none (needs Android 11 or newer).'); } catch (e) {} }
+    if (NPM && NPM.lastCrash){ try { const r = await NPM.lastCrash(); if (r && r.crash) L.push('', 'Last crash in the app:', String(r.crash).slice(0, 1500)); } catch (e) {} }
+    let es = []; try { es = JSON.parse(localStorage.getItem('collied_errs') || '[]'); } catch (e) {}
+    L.push('', es.length ? 'Page errors:' : 'Page errors: none'); es.slice(-8).forEach(x => L.push('- ' + when(x.t) + ': ' + x.m));
+    return L.join('\n');
+  }
+  let txt = '';
+  const paint = async () => { txt = await build(); rep.textContent = txt; };
+  $('#prbcopy').onclick = async () => { await paint(); try { await navigator.clipboard.writeText(txt); toast('Report copied'); } catch (e) { const r = document.createRange(); r.selectNodeContents(rep); const g = getSelection(); g.removeAllRanges(); g.addRange(r); toast('Select and copy the report'); } };
+  $('#prbclr').onclick = async () => { try { localStorage.removeItem('collied_errs'); if (NPM && NPM.clearCrash) await NPM.clearCrash(); } catch (e) {} await paint(); toast('Cleared'); };
+  document.querySelector('#snav button[data-g=advanced]').addEventListener('click', paint);
+})();
+
+/* v2.21.1 License (Settings > About) */
+(function(){
+  const b = $('#licbtn'); if (!b) return;
+  b.onclick = () => sheet(box => {
+    box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'Open source license' }));
+    const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Collied is free software under the Apache License, Version 2.0. You may use, change and share it under these terms. It comes without any warranty.'; box.appendChild(n);
+    const pre = document.createElement('pre'); pre.className = 'lic'; pre.setAttribute('data-noi18n', ''); pre.textContent = window.LICENSE_TEXT || 'Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0'; box.appendChild(pre);
+  });
 })();

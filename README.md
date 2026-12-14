@@ -57,7 +57,7 @@ Collied is built for one person's daily use. It is not a commercial product.
 
 | Player | Stats | Mini player |
 | --- | --- | --- |
-| ![Player](screen-player.jpg) | ![Stats](screen-stats.jpg) | ![Mini player](ui-miniplayer.jpg) |
+| ![Player](screenshots/screen-player.jpg) | ![Stats](screenshots/screen-stats.jpg) | ![Mini player](screenshots/ui-miniplayer.jpg) |
 
 ## What it does
 
@@ -194,3 +194,13 @@ Everything stays on your phone. The only network calls are the cover search (iTu
 - Settings > Advanced > **Remix** (also More > "Remix with another song…"): pick song A and B, choose **Crossfade** (A fades into B) or **Overlay** (both together, B can start later), set Start/Use seconds, then Make remix, preview and Save.
 - Saved remixes go to a new **Remix** chip in the Library (album and artist "Remix"). The last setup is remembered.
 - Made with Web Audio on the phone, saved as a 16-bit WAV (about 10 MB per minute). Limit 8 minutes. No beat matching.
+
+## v2.21
+- **Speed and pitch separately.** Speed & pitch sheet has two sliders and a **Sync** button on top that joins them again (default: they move together, like before). Separate pitch needs the installed Android app; each song remembers its own values.
+- **Privacy:** Settings > Advanced > Privacy switches all online features off (nothing leaves the phone). `no-referrer` and a CSP that blocks plugins, frames and forms were added.
+- **Problems and crashes:** a report with how Android ended Collied the last times, the last app crash and page errors; copy it and send it for a fix.
+
+## v2.21.1
+- Speed & pitch sheet redesigned like Rhythm: **Sync speed & pitch** switch on top (on = a change to one moves the other by the same amount), fine steps -0.01 / -0.001 / +0.001 / +0.01, a Reset per section, presets, and Reset / Apply at the bottom.
+- About: the browser "Install app" part is gone; new **Open source license (Apache 2.0)** button shows the full license text inside the app.
+- Manual: new "More features" part in all 8 languages. `LICENSE` is Apache-2.0.
