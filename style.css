@@ -730,7 +730,7 @@ pre.lic{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;line-height:1
 /* ===== v2.30: Dynamic Aura & Listening DNA ===== */
 html.dyn-ac #full::before{content:"";position:absolute;inset:0 0 auto;height:44%;background:radial-gradient(ellipse 85% 70% at 50% 0%,color-mix(in srgb,var(--aura,var(--ac)) 24%,transparent),transparent 75%);pointer-events:none;z-index:1;transition:background .6s ease}
 
-/* v2.31: swipe-down sheets + simpler speed & pitch */
+/* v2.32: smooth swipe-down sheets + simpler speed & pitch */
 #sheet .sh-bg{opacity:0;animation:none;transition:opacity .24s ease}
 #sheet .sh-box{padding-top:6px;overscroll-behavior:contain;animation:none;transform:translate3d(0,100%,0);transition:transform .32s var(--ease);backface-visibility:hidden}
 #sheet .sh-box>*{animation:none!important}

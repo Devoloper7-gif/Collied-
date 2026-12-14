@@ -4,10 +4,16 @@ A personal offline music player for Android. Pure black, made for OLED. It plays
 
 Collied is built for one person's daily use. It is not a commercial product.
 
+## v2.32 - Smooth sheet animations & cleanup
+
+- Bottom sheets: removed the full-screen blur overlay, staggered child animation, and duplicate close timer so sheets open, drag, and close in one smooth layer without flicker.
+- Drag-to-close uses `requestAnimationFrame` and `transitionend` for smooth release and snap-back.
+- Speed & pitch: simplified the Sync row to match other settings rows, and fixed a battery-saver selector typo for sheets.
+
 ## v2.31 - Simpler Speed & pitch, swipe down to close sheets
 
 - Speed & pitch: removed mood presets, Slowed + Reverb button, fine-step buttons, `-`/`+` buttons, and Reset/Apply. Kept Sync speed & pitch, two sliders, and 5 speed buttons (`0.75x`, `1x`, `1.25x`, `1.5x`, `2x`). Changes apply immediately and save per song.
-- Bottom sheets: drag down from the top bar (or when scrolled to the top) to close. Removed the full-screen blur overlay and staggered child animation so sheets open and close in one smooth layer.
+- Bottom sheets: drag down from the top bar (or when scrolled to the top) to close.
 
 ## v2.30 - Dynamic Aura, One-Tap Slowed + Reverb, Browser DSP & Recap PNG
 
@@ -70,7 +76,7 @@ Collied is built for one person's daily use. It is not a commercial product.
 
 | Player | Stats | Mini player |
 | --- | --- | --- |
-| ![Player](screen-player.jpg) | ![Stats](screen-stats.jpg) | ![Mini player](ui-miniplayer.jpg) |
+| ![Player](screenshots/screen-player.jpg) | ![Stats](screenshots/screen-stats.jpg) | ![Mini player](screenshots/ui-miniplayer.jpg) |
 
 ## What it does
 
