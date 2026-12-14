@@ -188,11 +188,17 @@ window.addEventListener('popstate', () => { const c = uiStack.pop(); if (c) c();
   if (!sh || !box || !bg) return;
   let d = null;
   const skip = el => !!(el && el.closest && el.closest('input[type=range],.sl2,.grip,textarea,select'));
+  const paint = () => {
+    if (!d) return; d.raf = 0;
+    const h = Math.max(220, box.offsetHeight || 300);
+    box.style.transform = 'translate3d(0,' + d.dy + 'px,0)';
+    bg.style.opacity = String(Math.max(0, 1 - d.dy / h));
+  };
   box.addEventListener('pointerdown', e => {
     if (sh.hidden || sh.classList.contains('closing') || e.isPrimary === false || skip(e.target)) return;
     const fromGrab = !!(e.target && e.target.closest && e.target.closest('.sh-grab,h3'));
     if (!fromGrab && box.scrollTop > 0) return;
-    d = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId, on: false, dy: 0, fromGrab };
+    d = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId, on: false, dy: 0, raf: 0, fromGrab };
   });
   box.addEventListener('touchmove', e => {
     if (!d || e.touches.length !== 1) return;
@@ -203,36 +209,28 @@ window.addEventListener('popstate', () => { const c = uiStack.pop(); if (c) c();
     if (!d || e.pointerId !== d.id) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
     if (!d.on){
-      if (dy > 10 && dy > Math.abs(dx) * 1.2 && (d.fromGrab || box.scrollTop <= 0)){
-        d.on = true; sh.classList.add('dragging', 'settled');
-        box.style.transition = ''; bg.style.transition = '';
+      if (dy > 8 && dy > Math.abs(dx) * 1.2 && (d.fromGrab || box.scrollTop <= 0)){
+        d.on = true; sh.classList.add('dragging');
+        box.style.transitionDuration = ''; bg.style.transitionDuration = '';
         try { box.setPointerCapture(d.id); } catch (x) {}
       } else if (Math.abs(dx) > 10 || dy < -10){ d = null; return; }
       else return;
     }
     d.dy = Math.max(0, dy);
-    box.style.transform = 'translate3d(0,' + d.dy + 'px,0)';
-    bg.style.opacity = String(Math.max(0, 1 - d.dy / Math.max(220, box.offsetHeight || 300)));
+    if (!d.raf) d.raf = requestAnimationFrame(paint);
   });
   const end = () => {
     if (!d) return; const c = d; d = null;
+    if (c.raf){ cancelAnimationFrame(c.raf); c.raf = 0; }
     if (!c.on) return;
-    const v = c.dy / Math.max(1, Date.now() - c.t), lim = Math.min(100, (box.offsetHeight || 320) * 0.25);
+    const h = Math.max(220, box.offsetHeight || 300), v = c.dy / Math.max(1, Date.now() - c.t), lim = Math.min(100, h * 0.25);
+    sh.classList.remove('dragging');
     if (c.dy > lim || v > 0.5){
-      sh.dataset.drop = '1'; sh.classList.remove('dragging');
-      if (noAnim()){ popUI(); return; }
-      box.style.transition = 'transform .22s cubic-bezier(.3,.8,.3,1)';
-      box.style.transform = 'translate3d(0,100%,0)';
-      bg.style.transition = 'opacity .22s ease'; bg.style.opacity = '0';
+      const ms = Math.round(130 + 100 * Math.max(0, 1 - c.dy / h));
+      if (sh._closeNow) sh._closeNow(ms);
       popUI();
     } else {
-      sh.classList.remove('dragging');
-      if (noAnim()){ box.style.transform = ''; bg.style.opacity = ''; return; }
-      box.style.transition = 'transform .26s cubic-bezier(.22,1,.36,1)';
-      box.style.transform = 'translate3d(0,0,0)';
-      bg.style.transition = 'opacity .24s ease'; bg.style.opacity = '';
-      clearTimeout(sh._rt);
-      sh._rt = setTimeout(() => { box.style.transition = ''; box.style.transform = ''; bg.style.transition = ''; }, 270);
+      box.style.transform = ''; bg.style.opacity = '';
     }
   };
   box.addEventListener('pointerup', end);
@@ -240,28 +238,44 @@ window.addEventListener('popstate', () => { const c = uiStack.pop(); if (c) c();
 })();
 function sheet(build){
   const sh = $('#sheet'), box = $('.sh-box', sh), bg = $('.sh-bg', sh);
-  clearTimeout(sh._t); clearTimeout(sh._st); clearTimeout(sh._rt);
-  sh.classList.remove('closing', 'dragging', 'settled'); delete sh.dataset.drop;
-  box.style.transition = ''; box.style.transform = ''; bg.style.transition = ''; bg.style.opacity = '';
+  clearTimeout(sh._t);
+  if (sh._onEnd){ box.removeEventListener('transitionend', sh._onEnd); sh._onEnd = null; }
+  sh.classList.remove('open', 'closing', 'dragging');
+  box.style.transform = ''; box.style.transitionDuration = '';
+  bg.style.opacity = ''; bg.style.transitionDuration = '';
   box.innerHTML = '<div class="sh-grab" aria-hidden="true"><i></i></div>';
-  sh.hidden = false;
-  sh._st = setTimeout(() => sh.classList.add('settled'), 420);
-  let closed = false;
-  const close = () => {
-    if (closed) return; closed = true; clearTimeout(sh._st);
-    if (sh.dataset.drop){
-      delete sh.dataset.drop;
-      if (noAnim()){ sh.hidden = true; sh.classList.remove('closing', 'dragging', 'settled'); box.style.transition = ''; box.style.transform = ''; bg.style.transition = ''; bg.style.opacity = ''; return; }
-      sh._t = setTimeout(() => { sh.hidden = true; sh.classList.remove('closing', 'dragging', 'settled'); box.style.transition = ''; box.style.transform = ''; bg.style.transition = ''; bg.style.opacity = ''; }, 230);
-      return;
-    }
-    if (noAnim()){ sh.hidden = true; sh.classList.remove('settled'); return; }
-    sh.classList.add('closing'); sh._t = setTimeout(() => { sh.hidden = true; sh.classList.remove('closing', 'settled'); }, 230);
-  };
-  pushUI(close);
-  bg.onclick = () => popUI();
   build(box, () => popUI());
+  sh.hidden = false;
   box.scrollTop = 0;
+  let closed = false;
+  const finish = () => {
+    clearTimeout(sh._t);
+    if (sh._onEnd){ box.removeEventListener('transitionend', sh._onEnd); sh._onEnd = null; }
+    sh.hidden = true;
+    sh.classList.remove('open', 'closing', 'dragging');
+    box.style.transform = ''; box.style.transitionDuration = '';
+    bg.style.opacity = ''; bg.style.transitionDuration = '';
+  };
+  const closeNow = ms => {
+    if (closed) return; closed = true; sh._closeNow = null;
+    if (noAnim()){ finish(); return; }
+    const dur = ms || 220;
+    sh.classList.remove('open', 'dragging');
+    sh.classList.add('closing');
+    box.style.transitionDuration = dur + 'ms';
+    bg.style.transitionDuration = dur + 'ms';
+    box.style.transform = ''; bg.style.opacity = '';
+    const onEnd = e => { if (e.target === box && e.propertyName === 'transform') finish(); };
+    sh._onEnd = onEnd;
+    box.addEventListener('transitionend', onEnd);
+    sh._t = setTimeout(finish, dur + 40);
+  };
+  sh._closeNow = closeNow;
+  pushUI(() => closeNow(220));
+  bg.onclick = () => popUI();
+  if (noAnim()){ sh.classList.add('open'); return; }
+  void box.offsetHeight;
+  sh.classList.add('open');
 }
 function opt(box, label, fn, closeAfter, o){ o = o || {}; const b = document.createElement('button'); b.className = 'opt'; if (o.icon) b.insertAdjacentHTML('beforeend', IC(o.icon).replace('class="i"', 'class="i oi"')); b.appendChild(document.createTextNode(label)); if (o.sel) b.insertAdjacentHTML('beforeend', IC('check').replace('class="i"', 'class="i sel"')); b.onclick = () => { if (closeAfter !== false) popUI(); setTimeout(fn, closeAfter === false ? 0 : 280); }; box.appendChild(b); return b; }
 const asyncPrompt = (title, val) => new Promise(res => {
@@ -767,7 +781,6 @@ function moveTune(which, v){
   if (tsyncOn()) prefs[ok] = clampR((prefs[ok] || prefs.speed) + d);   // the other one moves by the same amount
   saveTune(); applySpeed();
 }
-const setSpeed = v => moveTune('s', v), setPitch = v => moveTune('p', v);
 ['loadstart', 'loadedmetadata', 'play'].forEach(ev => audio.addEventListener(ev, applySpeed));
 const fmtSp = v => { const r = Math.round(v * 1000) / 1000; return (Math.abs(r * 100 - Math.round(r * 100)) < 1e-6 ? r.toFixed(2) : r.toFixed(3)) + 'x'; };
 const fmtSt = v => { const st = 12 * Math.log2(v); return (st > 0.05 ? '+' : '') + (Math.abs(st) < 0.05 ? '0' : st.toFixed(1)) + ' semitones'; };
@@ -781,7 +794,7 @@ function tuneSheet(){
       (chips ? '<div class="tn-chips"></div>' : '') + '</div>';
     const wrap = document.createElement('div'); wrap.className = 'tn-wrap';
     wrap.innerHTML =
-      '<label class="sw tn-sync"><i class="tn-ic">' + IC('shuffle') + '</i><span><b>Sync speed &amp; pitch</b><small>Both move together</small></span><input type="checkbox" id="tn-sync"></label>' +
+      '<label class="sw tn-sync"><span><b>Sync speed &amp; pitch</b><small>Both move together</small></span><input type="checkbox" id="tn-sync"></label>' +
       card('s', 'Speed', 'gauge', true) + card('p', 'Pitch', 'wave', false) + '<p class="note tn-note"></p>';
     box.appendChild(wrap);
     const q = s => wrap.querySelector(s), S = k => wrap.querySelector('.tn-card[data-k=' + k + ']'), val = k => k === 's' ? prefs.speed : (prefs.pitch || prefs.speed);
