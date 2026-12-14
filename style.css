@@ -741,3 +741,26 @@ html.noanim #man{transition:none}
 .tn-pre{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;margin-top:10px;scrollbar-width:none}.tn-pre::-webkit-scrollbar{display:none}.tn-pre button{flex:none}
 .tn-foot{display:flex;gap:10px}.tn-foot .btn{flex:1 1 0}
 pre.lic{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;line-height:1.45;max-height:50vh;overflow:auto;user-select:text;-webkit-user-select:text;background:rgba(255,255,255,.05);border-radius:12px;padding:10px}
+
+
+/* ===== v2.30: Dynamic Aura, Mood Presets, Listening DNA ===== */
+html.dyn-ac #full::before{content:"";position:absolute;inset:0 0 auto;height:44%;background:radial-gradient(ellipse 85% 70% at 50% 0%,color-mix(in srgb,var(--aura,var(--ac)) 24%,transparent),transparent 75%);pointer-events:none;z-index:1;transition:background .6s ease}
+.tn-mood{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tn-mood button{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--tx);border-radius:14px;padding:10px 4px;font-size:12px;font-weight:700;transition:background .2s,color .2s,border-color .2s}
+.tn-mood button.on{background:var(--ac);color:#0a0a0a;border-color:var(--ac)}
+.tn-sr{width:100%;margin:0;display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);gap:10px}
+.tn-sr span{flex:1;text-align:left;font-weight:700;font-size:14.5px}
+.tn-sr small{color:var(--mu);font-size:12px;font-weight:600}
+.tn-sr.on{background:color-mix(in srgb,var(--ac) 18%,#000);border-color:var(--ac);color:var(--ac)}
+.tn-sr.on small{color:var(--ac)}
+.dna-card{border-color:color-mix(in srgb,var(--ac) 28%,rgba(255,255,255,.14))}
+.dna-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.dna-head h3{margin:0}
+.dna-btn{margin:0;padding:7px 13px;font-size:12.5px;border-radius:999px;background:color-mix(in srgb,var(--ac) 16%,rgba(255,255,255,.06));border:1px solid color-mix(in srgb,var(--ac) 45%,transparent);color:var(--ac)}
+.dna-btn .i{width:15px;height:15px}
+.dna-pills{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.dna-pills span{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:10px 8px;text-align:center}
+.dna-pills b{display:block;font-size:14.5px;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dna-pills small{display:block;font-size:11px;color:var(--mu);margin-top:2px}
+.dna-obs{border-top:1px solid rgba(255,255,255,.08);padding-top:10px;margin-top:4px}
+.dna-obs small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--ac);font-weight:700;margin-bottom:2px}

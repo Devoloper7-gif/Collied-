@@ -4,6 +4,14 @@ A personal offline music player for Android. Pure black, made for OLED. It plays
 
 Collied is built for one person's daily use. It is not a commercial product.
 
+## v2.30 - Dynamic Aura, One-Tap Slowed + Reverb, Browser DSP & Recap PNG
+
+- **Dynamic Album-Art Accent:** New `Dynamic` option in `Settings > Look > Accent colour` extracts the vibrant dominant color from the current song's cover art on a 16x16 canvas and smoothly adapts the OLED accent & subtle top aura while keeping `#000000` pure black.
+- **One-Tap Mood Presets & `Slowed + Reverb` Combo:** Inside `Speed & pitch`, tap `Super Slowed` (0.72x), `Slowed` (0.85x), `Normal` (1.00x), `Nightcore` (1.22x), or toggle `Slowed + Reverb` (0.85x + Mid Reverb) in a single tap.
+- **Full Browser/PWA Web Audio DSP Parity:** Bass Boost (80Hz lowshelf), Echo (320ms delay feedback), Procedural Convolver Reverb, and 150Hz Linkwitz-Riley Spatial Audio now all run in the browser/PWA too—sharing a single unified `AudioContext` so Lyrics Glow and DSP never collide.
+- **Listening DNA & Shareable OLED Recap PNG:** New analytical card in `Stats` showing Chronotype, Top-5 Replay Loyalty %, Peak Hour, and Top Obsession—plus an offline **Export Recap PNG** button that renders a 1080×1920 pure-black OLED stats poster directly on your phone.
+- **Codebase Cleanup:** Fixed duplicate DOM append in Remix builder and unified `MediaElementSource` ownership across Web Audio modules.
+
 ## v2.16 - Lyrics editor
 
 - Settings > Advanced > Lyrics editor (also More > Edit lyrics... in the player): edit the text of every line, add, delete, duplicate lines, paste lyrics, fetch them online
@@ -204,3 +212,10 @@ Everything stays on your phone. The only network calls are the cover search (iTu
 - Speed & pitch sheet redesigned like Rhythm: **Sync speed & pitch** switch on top (on = a change to one moves the other by the same amount), fine steps -0.01 / -0.001 / +0.001 / +0.01, a Reset per section, presets, and Reset / Apply at the bottom.
 - About: the browser "Install app" part is gone; new **Open source license (Apache 2.0)** button shows the full license text inside the app.
 - Manual: new "More features" part in all 8 languages. `LICENSE` is Apache-2.0.
+
+## v2.22 - Songs are not copied any more
+- **Songs from your Music folder now play from their original place.** Collied only remembers where the file is (Android's folder permission), so a song no longer takes space three times (original, inside Collied, player copy).
+- Settings > Library > Music folder: new switch **Play from original files** (on by default) and a button **Free up space (use original files)** that switches songs you already added (same name and size as a file in the folder) to the original and deletes Collied's own copies. Asks first.
+- If you move, rename or delete an original, that song cannot play ("Original file not found"); put it back or choose the folder again. "Stop watching this folder" keeps the permission while such songs exist.
+- Songs added with the **Add** button, **Open with**, Remix and downloads are still stored inside Collied (Android does not give an app a lasting link to files picked that way).
+- Song info shows where a song is stored. Removing a song never touches the original file.
