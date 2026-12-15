@@ -4,6 +4,25 @@ A personal offline music player for Android. Pure black, made for OLED. It plays
 
 Collied is built for one person's daily use. It is not a commercial product.
 
+## v2.33 - Reliability, Backup Safety, Ogg/Opus Tags & Library Tools
+
+- **Data safety & core fixes:**
+  - Removing a song now keeps the active queue index accurate and cleans up orphaned per-song data (`pitches`, `fxs`, waveforms, auto-scan cache).
+  - Collied backup/restore now includes per-song sound effects (`fxs`), merged Rhythm master stats (`master`), and user-edited lyrics (`lyr:*`).
+  - `autoFill` now respects the Privacy switch (`Online features off`) immediately without attempting network lookups.
+  - Replaced all hardcoded lime highlights/glows in `style.css` with dynamic `var(--ac)` so Dynamic, Violet, Pink, Cyan, Orange, and White accents match across every screen.
+- **Performance & metadata:**
+  - Startup loads track metadata via an IndexedDB cursor (`trMetaAll`) so audio blobs are not all held in memory at once.
+  - Removed the hidden `#f-seek` 700ms polling interval and unused mini-bar gesture listener; added a 140ms debounce to Library search.
+  - `meta.js` now reads Ogg Vorbis / Opus tags (title, artist, album, lyrics, embedded `METADATA_BLOCK_PICTURE` covers) and checks the tail of large (>60 MB) MP4/M4A files for `moov` atoms.
+- **Everyday library & playback tools:**
+  - Sort `Songs` by Title (A-Z), Most played, Recently added, Longest, or Shortest.
+  - Single-sheet **Edit song info** for Title, Artist, and Album.
+  - **Reorder** songs inside playlists (drag handles), plus **Save as playlist** and **Clear queue** in `Up next`.
+  - **Check missing files** under `Settings > Library > Music folder` to find and clean up moved/deleted original-file references.
+  - Working **Volume** slider in the browser/PWA `System` sheet and desktop keyboard shortcuts (`Space`, `Left`/`Right` seek, `Shift+Left`/`Right` prev/next, `Esc` back).
+- **Docs & translations:** Synced Japanese `i18n.js` strings and updated the 8-language user manual (`manual.js`).
+
 ## v2.32 - Smooth sheet animations & cleanup
 
 - Bottom sheets: removed the full-screen blur overlay, staggered child animation, and duplicate close timer so sheets open, drag, and close in one smooth layer without flicker.
