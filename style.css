@@ -294,15 +294,6 @@ html.noanim #lpage.black #lyr p{animation:none}
 #full>*{animation-duration:.4s}
 #lpage>.glow{top:auto!important;bottom:0;height:52%!important;opacity:.85}
 
-/* v1.9.3 online */
-.orow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.07)}
-.orow .ot{flex:1;min-width:0;display:flex;flex-direction:column}.orow b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.orow span{color:var(--mu);font-size:13px}.orow small{color:var(--mu);font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#on-res{max-height:46vh;overflow:auto;margin-top:6px}
-
-.obtn{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);display:grid;place-items:center;color:inherit;padding:0}
-.obtn .i{width:20px;height:20px}.obtn:disabled{opacity:.5}
-.osub{padding-left:10px;border-left:2px solid rgba(255,255,255,.1);margin-left:4px}.osub .orow{padding:6px 0}
-.orow .ot{cursor:pointer}
 
 .top.tap,.kpi[data-kpi],.bars i[data-bh],.bars i[data-bd]{cursor:pointer}.top.tap:active{opacity:.6}
 .bars i{min-width:3px}
@@ -781,3 +772,14 @@ html.surf-flat .tn-sync{background:#121216;border:1px solid #23232b}
 .ed-form label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--mu);font-weight:600}
 .ed-form input{margin:0!important}
 .ed-foot{display:flex;gap:8px;margin-top:8px}.ed-foot .btn{flex:1;margin:0}
+/* v2.34: speed/pitch -/+ steppers, cleaner settings */
+.tn-row{display:flex;align-items:center;gap:8px}
+.tn-row .tn-range{flex:1;min-width:0}
+.tn-step{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:var(--tx);display:grid;place-items:center;padding:0;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.tn-step .i{width:17px;height:17px}
+.tn-step:active{transform:scale(.9);background:color-mix(in srgb,var(--ac) 20%,transparent);border-color:var(--ac);color:var(--ac)}
+.tn-card .tv{border:0;background:none;padding:2px 6px;margin:-2px -6px;border-radius:8px;font-weight:700;cursor:pointer}
+.tn-card .tv:active{background:rgba(255,255,255,.1)}
+#tab-set .note:empty{display:none}
+#surftune.open::after{transform:rotate(135deg)}
+#empty .btn{margin-top:12px}

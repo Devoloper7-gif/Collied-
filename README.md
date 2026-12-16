@@ -4,6 +4,19 @@ A personal offline music player for Android. Pure black, made for OLED. It plays
 
 Collied is built for one person's daily use. It is not a commercial product.
 
+## v2.34 - Accurate Stats, 0.01x Speed/Pitch Steppers, Immersive Dim & Cleaner Settings
+
+- **Stats play-count fixes:**
+  - Replaced `timeupdate`-delta tracking with wall-clock active playback sessions (clamped to track duration), fixing dropped plays when the screen turns off, WebView sleeps, or playback speed is above 2x.
+  - Added overlap-based play deduplication (`samePlay` / `dedupLocal`) and a concurrency lock on `drainNativePlays` to prevent double-counting between native background playback and foreground sessions.
+  - Remapping songs during Rhythm `rematch()` now migrates prior local plays, favourites, and playlists to the matched ID instead of splitting counts.
+  - Fixed numeric coercion in totals, period-filtered `Time of day` / `Listening DNA` / `Last 7 days` charts for 7-day & 30-day views, and clamped Top-5 loyalty to 100%.
+- **Speed & pitch 0.01x steppers:** Restored compact `-` and `+` buttons flanking each slider (`0.01x` per tap, press-and-hold to repeat smoothly). Tap the value readout (`1.15x`) to reset to `1.00x`.
+- **Circle to dim hides status bar:** Drawing a circle to dim now hides the Android status/system bars (matching the full lyrics page) and restores them cleanly on wake or player close.
+- **Cleaner Library & Settings:**
+  - Removed the `Online` music downloader from Library; moved `Add songs` to the top of `Settings > Library` (with an inline button kept when the library is empty) so the Library bar stays compact (`Search` + `Sort`).
+  - Decluttered Settings by trimming verbose paragraphs, shortening subtitles, hiding `Circle size` when Circle to dim is off, tucking surface sliders under a collapsible `Tune surface` toggle, moving `Problem report` into a sheet, and ordering tabs as `Player · Look · Library · Advanced · About`.
+
 ## v2.33 - Reliability, Backup Safety, Ogg/Opus Tags & Library Tools
 
 - **Data safety & core fixes:**
