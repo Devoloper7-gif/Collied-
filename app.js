@@ -4,7 +4,7 @@
   window.addEventListener('unhandledrejection', e => put('promise: ' + ((e.reason && (e.reason.stack || e.reason.message)) || e.reason))); })();
 'use strict';
 window.LOC = window.LOC || (() => undefined);   // i18n.js adds the real one
-const VERSION = 'v2.34';
+const VERSION = 'v2.35';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -504,7 +504,7 @@ function exportRecapCard(S, chrono, loyalty, peak){
     });
     x.fillStyle = '#6c6c78'; x.font = '600 24px system-ui,sans-serif'; x.fillText('Generated offline on this device · Collied ' + VERSION, 80, 1845);
     const fname = 'collied_recap_' + dayKey(Date.now()) + '.png';
-    const saveUrl = (url, rev) => { const a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); setTimeout(() => { if (rev) URL.revokeObjectURL(url); a.remove(); }, 2000); toast('Recap card saved'); };
+    const saveUrl = (url, rev) => { const a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); setTimeout(() => { if (rev) URL.revokeObjectURL(url); a.remove(); c.width = 0; c.height = 0; }, 2000); toast('Recap card saved'); };
     if (c.toBlob) c.toBlob(b => { if (b) saveUrl(URL.createObjectURL(b), true); else saveUrl(c.toDataURL('image/png'), false); }, 'image/png');
     else saveUrl(c.toDataURL('image/png'), false);
   } catch (e) { toast('Could not export recap'); }
@@ -888,11 +888,11 @@ const fmtSt = v => { const st = 12 * Math.log2(v); return (st > 0.05 ? '+' : '')
 function tuneSheet(){
   sheet(box => {
     box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'Speed & pitch' }));
-    const native = !!audio.isNative, PRE = [0.75, 1, 1.25, 1.5, 2];
+    const native = !!audio.isNative, PRE = [0.5, 1, 1.5, 2, 3], STEP = 0.5;
     const card = (k, name, ico, chips) =>
       '<div class="tcard tn-card" data-k="' + k + '"><div class="trow"><span class="tl">' + IC(ico) + name + (k === 'p' ? '<small class="tn-st"></small>' : '') + '</span><button type="button" class="tv" aria-label="Reset to 1.00x"></button></div>' +
       '<div class="tn-row"><button type="button" class="tn-step tn-m" aria-label="Slower">' + IC('minus') + '</button>' +
-      '<input type="range" class="tn-range" min="0.5" max="3" step="0.01" aria-label="' + name + '">' +
+      '<input type="range" class="tn-range" min="0.5" max="3" step="' + STEP + '" aria-label="' + name + '">' +
       '<button type="button" class="tn-step tn-p" aria-label="Faster">' + IC('plus') + '</button></div>' +
       (chips ? '<div class="tn-chips"></div>' : '') + '</div>';
     const wrap = document.createElement('div'); wrap.className = 'tn-wrap';
@@ -907,10 +907,10 @@ function tuneSheet(){
         tv.textContent = fmtSp(v); rg.value = v;
         rg.style.setProperty('--p', ((v - 0.5) / 2.5 * 100).toFixed(2) + '%');
         if (k === 'p') e.querySelector('.tn-st').textContent = ' · ' + fmtSt(v);
-        if (k === 's') e.querySelectorAll('.tn-chips button').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.v - v) < 0.005));
+        if (k === 's') e.querySelectorAll('.tn-chips button').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.v - v) < 0.01));
         if (bump === k){ tv.classList.remove('bump'); void tv.offsetWidth; tv.classList.add('bump'); }
       });
-      q('.tn-note').textContent = native ? 'Tap the number to reset to 1.00x. Saved per song.' : 'Tap the number to reset to 1.00x. Separate pitch works in the installed app.';
+      q('.tn-note').textContent = native ? '0.5x step. Tap the number to reset to 1.00x. Saved per song.' : '0.5x step. Tap the number to reset to 1.00x. Separate pitch works in the installed app.';
     }
     const holdStep = (btn, fn) => {
       let t1 = 0, t2 = 0, used = false;
@@ -918,7 +918,7 @@ function tuneSheet(){
       btn.addEventListener('pointerdown', e => {
         if (e.isPrimary === false) return;
         e.preventDefault(); used = true; fn(); buzz(6);
-        stop(); t1 = setTimeout(() => { t2 = setInterval(fn, 55); }, 320);
+        stop(); t1 = setTimeout(() => { t2 = setInterval(fn, 260); }, 400);
       });
       ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => btn.addEventListener(ev, stop));
       btn.addEventListener('click', e => { if (used){ used = false; return; } fn(); });
@@ -926,8 +926,8 @@ function tuneSheet(){
     ['s', 'p'].forEach(k => {
       const e = S(k), set = v => { moveTune(k, v); paint(k); };
       e.querySelector('.tn-range').oninput = ev => set(+ev.target.value);
-      holdStep(e.querySelector('.tn-m'), () => set(val(k) - 0.01));
-      holdStep(e.querySelector('.tn-p'), () => set(val(k) + 0.01));
+      holdStep(e.querySelector('.tn-m'), () => set(val(k) - STEP));
+      holdStep(e.querySelector('.tn-p'), () => set(val(k) + STEP));
       e.querySelector('.tv').onclick = () => {
         const before = val(k);
         if (tsyncOn()){ prefs.speed = 1; prefs.pitch = 1; saveTune(); applySpeed(); paint(k); }
@@ -1570,7 +1570,7 @@ $('#prevsw').checked = prevRestart;
 $('#prevsw').onchange = e => { prevRestart = e.target.checked; try { localStorage.setItem('collied_prevrestart', prevRestart ? 'on' : 'off'); } catch (x) {} syncNativeQueue(); };
 { let on = true; try { on = localStorage.getItem('collied_counts') !== 'off'; } catch (x) {} document.documentElement.classList.toggle('nocnt', !on); $('#cntsw').checked = on;
   $('#cntsw').onchange = e => { document.documentElement.classList.toggle('nocnt', !e.target.checked); try { localStorage.setItem('collied_counts', e.target.checked ? 'on' : 'off'); } catch (x) {} }; }
-$('#fixbtn').onclick = () => { try { ['collied_ap', 'collied_anim', 'collied_saver'].forEach(k => localStorage.removeItem(k)); localStorage.setItem('collied_surf', 'glass'); } catch (e) {} toast('Display repaired'); setTimeout(() => location.reload(), 500); };
+$('#fixbtn').onclick = () => { try { ['collied_ap', 'collied_anim', 'collied_saver'].forEach(k => localStorage.removeItem(k)); localStorage.setItem('collied_surf', 'glass'); localStorage.setItem('collied_mode', 'oled'); } catch (e) {} toast('Display repaired'); setTimeout(() => location.reload(), 500); };
 $('#hapsw').onchange = e => { hapOn = e.target.checked; try { localStorage.setItem('collied_haptic', hapOn ? 'on' : 'off'); } catch (x) {} buzz(15); };
 
 // ================= tabs + boot =================
@@ -1800,22 +1800,58 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   window.__glow = { get lv(){ return lv; }, kick };
 })();
 
-// ================= v1.6 look: accent colour + font (background always pure black) =================
+// ================= v2.35 look: theme mode (OLED / Dark / Light) + full color palette + custom picker + font =================
 (function(){
-  const ACC = { Dynamic: ['#c8ff3d', '#7c5cff'], Lime: ['#c8ff3d', '#7c5cff'], Violet: ['#a78bfa', '#6d4aff'], Pink: ['#ff6fa8', '#ff4d8d'], Cyan: ['#4dd8ff', '#2a8cff'], Orange: ['#ffa03d', '#ff5a3d'], White: ['#f4f4f7', '#9a9aa6'] };
+  // Each entry: [darkAc, darkAc2, lightAc, lightAc2]
+  const ACC = {
+    Red:     ['#f87171', '#fb923c', '#dc2626', '#ea580c'],
+    Coral:   ['#ff7f66', '#f43f5e', '#d94826', '#be123c'],
+    Orange:  ['#ffa03d', '#ff5a3d', '#c2410c', '#dc2626'],
+    Amber:   ['#fbbf24', '#f97316', '#b45309', '#c2410c'],
+    Gold:    ['#facc15', '#f59e0b', '#9a5b00', '#b45309'],
+    Lime:    ['#c8ff3d', '#7c5cff', '#4e8f00', '#5b3ee6'],
+    Green:   ['#4ade80', '#0ea5e9', '#16a34a', '#0284c7'],
+    Emerald: ['#10b981', '#06b6d4', '#047857', '#0e7490'],
+    Teal:    ['#2dd4bf', '#6366f1', '#0f766e', '#4338ca'],
+    Cyan:    ['#4dd8ff', '#2a8cff', '#0284c7', '#1d4ed8'],
+    Sky:     ['#38bdf8', '#6366f1', '#0369a1', '#4338ca'],
+    Blue:    ['#60a5fa', '#818cf8', '#2563eb', '#4f46e5'],
+    Indigo:  ['#818cf8', '#a855f7', '#4f46e5', '#7e22ce'],
+    Violet:  ['#a78bfa', '#6d4aff', '#6d28d9', '#4f46e5'],
+    Purple:  ['#c084fc', '#ec4899', '#7e22ce', '#be185d'],
+    Pink:    ['#ff6fa8', '#ff4d8d', '#db2777', '#be123c'],
+    Rose:    ['#fb7185', '#f97316', '#e11d48', '#c2410c'],
+    White:   ['#f4f4f7', '#9a9aa6', '#181b22', '#525a6a']
+  };
   const FNT = { System: 'system-ui,-apple-system,Roboto,sans-serif', Serif: 'Georgia,"Times New Roman",serif', Mono: 'ui-monospace,Menlo,Consolas,monospace', Condensed: '"Roboto Condensed","Arial Narrow",sans-serif-condensed,sans-serif' };
-  let th = { ac: 'Lime', font: 'System' }; try { th = Object.assign(th, JSON.parse(localStorage.getItem('collied_theme') || '{}')); } catch (e) {}
-  const rs = document.documentElement.style;
+  const MODE_BG = { oled: '#000000', dark: '#0e1015', light: '#f4f5f8' };
+  let th = { ac: 'Lime', font: 'System', custom: '#60a5fa' }; try { th = Object.assign(th, JSON.parse(localStorage.getItem('collied_theme') || '{}')); } catch (e) {}
+  let mode = 'oled'; try { const m = localStorage.getItem('collied_mode'); if (m && MODE_BG[m]) mode = m; } catch (e) {}
+  const rs = document.documentElement.style, root = document.documentElement;
+  function hexRgb(hex){ const s = String(hex || '').replace('#', ''); const f = s.length === 3 ? s.replace(/(.)/g, '$1$1') : s.padEnd(6, '0').slice(0, 6); const n = parseInt(f, 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  function onAc(hex){ const [r, g, b] = hexRgb(hex); return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.56 ? '#0a0a0a' : '#ffffff'; }
   function rgbToHsl(r, g, b){ r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0, s = 0, l = (mx + mn) / 2; if (d){ s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? ((g - b) / d + (g < b ? 6 : 0)) : mx === g ? ((b - r) / d + 2) : ((r - g) / d + 4); h *= 60; } return [h, s, l]; }
   function hslHex(h, s, l){ const a = s * Math.min(l, 1 - l); const f = n => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); }
+  function setAcVars(c1, c2){ rs.setProperty('--ac', c1); rs.setProperty('--ac2', c2); rs.setProperty('--on-ac', onAc(c1)); }
+  function pairFor(name){
+    if (name === 'Custom'){
+      const c1 = /^#[0-9a-f]{6}$/i.test(th.custom || '') ? th.custom : '#60a5fa';
+      const [h, s, l] = rgbToHsl(...hexRgb(c1));
+      const c2 = hslHex((h + 34) % 360, Math.max(0.45, s), mode === 'light' ? Math.min(0.48, Math.max(0.32, l)) : Math.min(0.68, Math.max(0.48, l)));
+      return [c1, c2];
+    }
+    const a = ACC[name] || ACC.Lime;
+    return mode === 'light' ? [a[2], a[3]] : [a[0], a[1]];
+  }
   function extractDynamic(t){
     if (th.ac !== 'Dynamic'){ rs.removeProperty('--aura'); return; }
-    if (!t || !t.art){ rs.setProperty('--ac', '#c8ff3d'); rs.setProperty('--ac2', '#7c5cff'); rs.removeProperty('--aura'); return; }
+    if (!t || !t.art){ const p = pairFor('Lime'); setAcVars(p[0], p[1]); rs.removeProperty('--aura'); if (window.__themeRedraw) window.__themeRedraw(); return; }
     const im = new Image(); im.crossOrigin = 'anonymous';
     im.onload = () => {
+      const c = document.createElement('canvas');
       try {
         if (th.ac !== 'Dynamic') return;
-        const c = document.createElement('canvas'); c.width = 16; c.height = 16;
+        c.width = 16; c.height = 16;
         const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(im, 0, 0, 16, 16);
         const d = ctx.getImageData(0, 0, 16, 16).data;
         let best = [76, 0.85, 0.62], bestScore = -1;
@@ -1825,26 +1861,61 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
           const score = hsl[1] * 1.4 + (1 - Math.abs(hsl[2] - 0.55));
           if (score > bestScore){ bestScore = score; best = hsl; }
         }
-        const h1 = best[0], s1 = Math.max(0.58, Math.min(0.95, best[1])), l1 = Math.max(0.60, Math.min(0.74, best[2]));
-        const ac1 = hslHex(h1, s1, l1), ac2 = hslHex((h1 + 38) % 360, Math.max(0.55, s1), 0.56);
-        rs.setProperty('--ac', ac1); rs.setProperty('--ac2', ac2); rs.setProperty('--aura', ac1);
-        if (window.__paintBig) window.__paintBig();
+        const h1 = best[0], s1 = Math.max(0.58, Math.min(0.95, best[1]));
+        const l1 = mode === 'light' ? Math.max(0.32, Math.min(0.44, best[2])) : Math.max(0.58, Math.min(0.72, best[2]));
+        const l2 = mode === 'light' ? 0.42 : 0.56;
+        const ac1 = hslHex(h1, s1, l1), ac2 = hslHex((h1 + 38) % 360, Math.max(0.55, s1), l2);
+        setAcVars(ac1, ac2); rs.setProperty('--aura', ac1);
+        if (window.__themeRedraw) window.__themeRedraw();
       } catch (e) {}
+      finally { c.width = 0; c.height = 0; im.onload = null; im.onerror = null; im.src = ''; }
     };
+    im.onerror = () => { im.onload = null; im.onerror = null; };
     im.src = t.art;
   }
   window.__dynAccent = extractDynamic;
+  const topBox = $('#t-ac-top'), gridBox = $('#t-ac'), acVal = $('#v-ac');
+  const dynBtn = document.createElement('button'); dynBtn.type = 'button'; dynBtn.className = 'ac-chip'; dynBtn.dataset.v = 'Dynamic';
+  dynBtn.innerHTML = '<i class="ac-dot dyn"></i><span>Dynamic</span>';
+  dynBtn.onclick = () => { th.ac = 'Dynamic'; apply(); };
+  const cusLbl = document.createElement('label'); cusLbl.className = 'ac-chip'; cusLbl.dataset.v = 'Custom';
+  cusLbl.innerHTML = '<i class="ac-dot" id="ac-cus-dot"></i><span>Custom</span><input type="color" id="ac-custom" aria-label="Custom colour">';
+  topBox.append(dynBtn, cusLbl);
+  const cusInp = cusLbl.querySelector('input'), cusDot = cusLbl.querySelector('.ac-dot');
+  cusInp.value = /^#[0-9a-f]{6}$/i.test(th.custom || '') ? th.custom : '#60a5fa';
+  cusInp.oninput = e => { th.custom = e.target.value; th.ac = 'Custom'; apply(); };
+
+  Object.keys(ACC).forEach(k => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ac-sw'; b.dataset.v = k; b.setAttribute('aria-label', k);
+    b.onclick = () => { th.ac = k; apply(); buzz(6); };
+    gridBox.appendChild(b);
+  });
+  Object.keys(FNT).forEach(k => { const b = document.createElement('button'); b.textContent = k; b.dataset.v = k; b.style.fontFamily = FNT[k]; b.onclick = () => { th.font = k; apply(); }; $('#t-font').appendChild(b); });
+  document.querySelectorAll('#t-mode button').forEach(b => b.onclick = () => {
+    mode = b.dataset.m; try { localStorage.setItem('collied_mode', mode); } catch (e) {} apply(); buzz(8);
+  });
   function apply(){
-    const a = ACC[th.ac] || ACC.Lime;
-    if (th.ac === 'Dynamic'){ document.documentElement.classList.add('dyn-ac'); extractDynamic(queue[qi]); }
-    else { document.documentElement.classList.remove('dyn-ac'); rs.setProperty('--ac', a[0]); rs.setProperty('--ac2', a[1]); rs.removeProperty('--aura'); }
+    root.classList.remove('mode-oled', 'mode-dark', 'mode-light');
+    root.classList.add('mode-' + mode);
+    const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = MODE_BG[mode] || '#000000';
+    if (th.ac === 'Dynamic'){ root.classList.add('dyn-ac'); extractDynamic(queue[qi]); }
+    else { root.classList.remove('dyn-ac'); const p = pairFor(th.ac); setAcVars(p[0], p[1]); rs.removeProperty('--aura'); }
     rs.setProperty('--font', FNT[th.font] || FNT.System);
-    document.querySelectorAll('#t-ac button').forEach(b => b.classList.toggle('on', b.dataset.v === th.ac));
+    document.querySelectorAll('#t-mode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+    dynBtn.classList.toggle('on', th.ac === 'Dynamic');
+    cusLbl.classList.toggle('on', th.ac === 'Custom');
+    cusDot.style.background = th.custom || '#60a5fa';
+    gridBox.querySelectorAll('.ac-sw').forEach(b => {
+      const k = b.dataset.v, col = mode === 'light' ? ACC[k][2] : ACC[k][0], on = th.ac === k;
+      b.style.setProperty('--c', col); b.classList.toggle('on', on);
+      b.innerHTML = on ? IC('check') : '';
+      b.style.color = onAc(col);
+    });
+    if (acVal) acVal.textContent = th.ac === 'Custom' ? String(th.custom || '').toUpperCase() : th.ac;
     document.querySelectorAll('#t-font button').forEach(b => b.classList.toggle('on', b.dataset.v === th.font));
     try { localStorage.setItem('collied_theme', JSON.stringify(th)); } catch (e) {}
+    if (window.__themeRedraw) window.__themeRedraw();
   }
-  Object.keys(ACC).forEach(k => { const b = document.createElement('button'); b.textContent = k; b.dataset.v = k; b.style.borderLeft = '4px solid ' + ACC[k][0]; b.onclick = () => { th.ac = k; apply(); }; $('#t-ac').appendChild(b); });
-  Object.keys(FNT).forEach(k => { const b = document.createElement('button'); b.textContent = k; b.dataset.v = k; b.style.fontFamily = FNT[k]; b.onclick = () => { th.font = k; apply(); }; $('#t-font').appendChild(b); });
   apply();
   { const s = $('#aodsw'), ac = $('#aodcard'); if (s){ let on = true; try { on = localStorage.getItem('collied_aod') !== 'off'; } catch (e) {} s.checked = on; if (ac) ac.hidden = !on; s.onchange = () => { try { localStorage.setItem('collied_aod', s.checked ? 'on' : 'off'); } catch (e) {} if (ac) ac.hidden = !s.checked; if (!s.checked && window.__aod && window.__aod.on) window.__aod.set(false); };
     const paint = () => { let d = 300; try { d = +localStorage.getItem('collied_aoddeg') || 300; } catch (e) {} document.querySelectorAll('#t-aod button').forEach(b => b.classList.toggle('on', +b.dataset.d === d)); }; paint();
@@ -2220,83 +2291,120 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // ================= v2.6 island mini player (wave follows the music) + big player extras =================
 (function(){
-  const mini = $('#mini'), cv = $('#m-wave'), cx = cv.getContext('2d'), N = 120, D = 'collied_';
-  let open = false, idle = 0, wv = new Array(N).fill(0), rw = null, wid = null, dirty = 0, seeking = false, ml = 0, saveT = 0;
+  const mini = $('#mini'), cv = $('#m-wave'), cx = cv.getContext('2d'), N = 120, WAVE_MAX_SEC = 720, WAVE_MAX_BYTES = 28 * 1024 * 1024;
+  let open = false, idle = 0, wv = new Array(N).fill(0), rw = null, wid = null, dirty = 0, seeking = false, ml = 0, longMode = false;
   const pr = () => queue[qi];
-  const want = () => { window.__waveOn = !mini.hidden && !rw && !audio.paused && !document.hidden; if (window.__glow) window.__glow.kick(); };
+  const isLong = (t, liveDur) => {
+    if (!t) return false;
+    const d = liveDur && isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (t.dur || 0);
+    if (d > WAVE_MAX_SEC) return true;
+    if (t.size && t.size > WAVE_MAX_BYTES) return true;
+    return false;
+  };
+  const cssVar = (k, fb) => getComputedStyle(document.documentElement).getPropertyValue(k).trim() || fb;
+  const drawBar = (ctx, w, h, p, thick, rad) => {
+    const ac = cssVar('--ac', '#c8ff3d'), trk = cssVar('--track', 'rgba(255,255,255,.22)'), head = cssVar('--tx', '#fff');
+    const pad = rad + 2, bw = Math.max(10, w - pad * 2), y = (h - thick) / 2, x = pad + bw * p;
+    const rrect = (rx, ry, rw2, rh2, rr) => {
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(rx, ry, rw2, rh2, rr);
+      else ctx.rect(rx, ry, rw2, rh2);
+      ctx.fill();
+    };
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = trk; rrect(pad, y, bw, thick, thick / 2);
+    if (p > 0){ ctx.fillStyle = ac; rrect(pad, y, Math.max(thick, bw * p), thick, thick / 2); }
+    ctx.fillStyle = head; ctx.shadowColor = ac; ctx.shadowBlur = 7;
+    ctx.beginPath(); ctx.arc(x, h / 2, rad, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+  };
+  const want = () => { window.__waveOn = !mini.hidden && !longMode && !rw && !audio.paused && !document.hidden; if (window.__glow) window.__glow.kick(); };
   window.__wantWave = want;
   const setOpen = o => { open = o; mini.classList.toggle('open', o); clearTimeout(idle); if (o) idle = setTimeout(() => setOpen(false), 8000); draw(); };
   const pos = () => { const d = audio.duration; return d > 0 && isFinite(d) ? Math.min(1, Math.max(0, audio.currentTime / d)) : 0; };
   async function loadWave(){
     const t = pr(); const id = t ? t.id : null; if (id === wid) return;
-    if (wid && dirty > 20){ const k = 'wv:' + wid, a = wv.map(v => Math.round(v * 100)); kvSet(k, a).catch(() => {}); }
-    wid = id; dirty = 0; wv = new Array(N).fill(0); rw = null;
-    if (id){ try { const a = await kvGet('wv:' + id); if (wid === id && Array.isArray(a) && a.length === N) wv = a.map(v => v / 100); } catch (e) {} }
-    draw();
-    if (id) realWave(id);
+    if (wid && !longMode && dirty > 20){ const k = 'wv:' + wid, a = wv.map(v => Math.round(v * 100)); kvSet(k, a).catch(() => {}); }
+    wid = id; dirty = 0; wv = new Array(N).fill(0); rw = null; longMode = isLong(t, false);
+    if (id && !longMode){
+      try { const a = await kvGet('wv:' + id); if (wid === id && !longMode && Array.isArray(a) && a.length === N) wv = a.map(v => v / 100); } catch (e) {}
+    }
+    want(); draw(); if (window.__paintBig) window.__paintBig();
+    if (id && !longMode) realWave(id);
   }
   const bad = {};   // songs whose decode failed: do not retry every time
-  async function realWave(id){   // true amplitude wave: decoded from the file itself (native only), saved once per song
+  async function realWave(id){   // true amplitude wave (<= 12 min & <= 28 MB only to protect RAM)
     try {
+      const t = pr(); if (!t || t.id !== id || isLong(t, false)){ if (wid === id){ longMode = true; rw = null; want(); draw(); if (window.__paintBig) window.__paintBig(); } return; }
       let a = await kvGet('wr:' + id);
       if (!(Array.isArray(a) && a.length === N)){
         if (!NPM || bad[id]) return;
         const f = await trGet(id); if (!f) return;
+        const sz = (f.blob && f.blob.size) || f.size || 0;
+        if (sz > WAVE_MAX_BYTES || (f.dur && f.dur > WAVE_MAX_SEC)){ if (wid === id){ longMode = true; rw = null; want(); draw(); if (window.__paintBig) window.__paintBig(); } return; }
         await audio.prep(id, f);
         const r = await NPM.npWave({ id, n: N }); a = r && r.w;
         if (!(Array.isArray(a) && a.length === N)) throw new Error('bad wave');
         kvSet('wr:' + id, a).catch(() => {});
       }
-      if (wid === id){ rw = a.map(v => v / 100); draw(); if (window.__paintBig) window.__paintBig(); if (window.__wantWave) window.__wantWave(); }
+      if (wid === id && !longMode){ rw = a.map(v => v / 100); draw(); if (window.__paintBig) window.__paintBig(); if (window.__wantWave) window.__wantWave(); }
     } catch (e) { bad[id] = 1; }
   }
+  function checkLong(){
+    const t = pr();
+    if (t && !longMode && isLong(t, true)){ longMode = true; rw = null; dirty = 0; want(); draw(); if (window.__paintBig) window.__paintBig(); }
+  }
+  ['loadedmetadata', 'durationchange'].forEach(ev => audio.addEventListener(ev, checkLong));
   function draw(){
     if (!open){ return; }
     const w = cv.clientWidth, h = cv.clientHeight; if (!w) return; const r = window.devicePixelRatio || 1;
     if (cv.width !== Math.round(w * r)){ cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
     cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, w, h);
-    const p = pos(), idx = Math.min(N - 1, Math.floor(p * N)), st = w / N, bw = Math.max(1.5, st * 0.58);
+    const p = pos(), d = audio.duration || 0;
+    $('#m-cur').textContent = fmt(audio.currentTime); $('#m-left').textContent = '-' + fmt(Math.max(0, d - audio.currentTime));
+    if (longMode){ drawBar(cx, w, h, p, 4, 5.5); return; }
+    const idx = Math.min(N - 1, Math.floor(p * N)), st = w / N, bw = Math.max(1.5, st * 0.58);
+    const ac = cssVar('--ac', '#c8ff3d'), dim = cssVar('--wave-dim', '#4a4a55'), idleC = cssVar('--wave-idle', '#34343d'), head = cssVar('--tx', '#fff');
     if (rw){   // real wave: whole song visible, played part bright, rest dim; contrast stretched so quiet songs are not flat
       const so = rw.slice().sort((x, y) => x - y), lo = so[Math.floor(N * 0.12)], hi = Math.max(lo + 0.08, so[Math.floor(N * 0.96)]);
-      const ac2 = getComputedStyle(document.documentElement).getPropertyValue('--ac').trim() || '#c8ff3d';
       for (let i = 0; i < N; i++){
         const x = i * st + (st - bw) / 2, q = Math.min(1, Math.max(0, (rw[i] - lo) / (hi - lo))), bh = Math.max(3, (0.12 + 0.88 * q) * (h - 6));
-        cx.fillStyle = i <= idx ? ac2 : '#4a4a55'; cx.globalAlpha = i === idx ? 1 : i < idx ? 0.92 : 0.8; cx.fillRect(x, (h - bh) / 2, bw, bh);
+        cx.fillStyle = i <= idx ? ac : dim; cx.globalAlpha = i === idx ? 1 : i < idx ? 0.92 : 0.8; cx.fillRect(x, (h - bh) / 2, bw, bh);
       }
-      cx.globalAlpha = 1; const px2 = Math.min(w - 2, p * w); cx.fillStyle = '#fff'; cx.shadowColor = ac2; cx.shadowBlur = 8; cx.fillRect(px2 - 1.5, 2, 3, h - 4); cx.shadowBlur = 0;
-      const d2 = audio.duration || 0; $('#m-cur').textContent = fmt(audio.currentTime); $('#m-left').textContent = '-' + fmt(Math.max(0, d2 - audio.currentTime)); return;
+      cx.globalAlpha = 1; const px2 = Math.min(w - 2, p * w); cx.fillStyle = head; cx.shadowColor = ac; cx.shadowBlur = 8; cx.fillRect(px2 - 1.5, 2, 3, h - 4); cx.shadowBlur = 0; return;
     }
     let mx = 0.25; for (let i = 0; i <= idx; i++) mx = Math.max(mx, wv[i]);
-    const ac = getComputedStyle(document.documentElement).getPropertyValue('--ac').trim() || '#c8ff3d';
     for (let i = 0; i < N; i++){
       const x = i * st + (st - bw) / 2;
       if (i <= idx){ const bh = Math.max(3, Math.pow(wv[i] / mx, 0.85) * (h - 6)); cx.fillStyle = ac; cx.globalAlpha = i === idx ? 1 : 0.9; cx.fillRect(x, (h - bh) / 2, bw, bh); }
-      else { cx.fillStyle = '#34343d'; cx.globalAlpha = 1; cx.fillRect(x, h / 2 - 1.5, bw, 3); }
+      else { cx.fillStyle = idleC; cx.globalAlpha = 1; cx.fillRect(x, h / 2 - 1.5, bw, 3); }
     }
-    cx.globalAlpha = 1; const px = Math.min(w - 2, p * w); cx.fillStyle = '#fff'; cx.shadowColor = ac; cx.shadowBlur = 8; cx.fillRect(px - 1.5, 2, 3, h - 4); cx.shadowBlur = 0;
-    const d = audio.duration || 0; $('#m-cur').textContent = fmt(audio.currentTime); $('#m-left').textContent = '-' + fmt(Math.max(0, d - audio.currentTime));
+    cx.globalAlpha = 1; const px = Math.min(w - 2, p * w); cx.fillStyle = head; cx.shadowColor = ac; cx.shadowBlur = 8; cx.fillRect(px - 1.5, 2, 3, h - 4); cx.shadowBlur = 0;
   }
-  // ---- big player: the same wave as a seek bar (drag to seek) ----
+  // ---- big player: wave or clean single progress bar (> 12 min) ----
   const bc = $('#f-wave'), bx = bc.getContext('2d'), fl = $('#full'), fsk = $('#f-seek');
   let bdrag = false, bkey = '', bl = 0;
   function paintBig(force){
     const w = bc.clientWidth, h = bc.clientHeight; if (!w || !h) return;
-    const p = bdrag ? fsk.value / 1000 : pos(), key = [w, h, Math.round(p * 3000), rw ? 1 : 0, dirty, wid].join('|');
+    const p = bdrag ? fsk.value / 1000 : pos(), ac = cssVar('--ac', '#c8ff3d');
+    const key = [w, h, Math.round(p * 3000), longMode ? 'L' : (rw ? 1 : 0), dirty, wid, ac, document.documentElement.className].join('|');
     if (!force && key === bkey) return; bkey = key;
     const r = window.devicePixelRatio || 1; if (bc.width !== Math.round(w * r)){ bc.width = Math.round(w * r); bc.height = Math.round(h * r); }
     bx.setTransform(r, 0, 0, r, 0, 0); bx.clearRect(0, 0, w, h);
-    const ac = getComputedStyle(document.documentElement).getPropertyValue('--ac').trim() || '#c8ff3d', st = w / N, bw = Math.max(1.6, st * 0.58), idx = Math.min(N - 1, Math.floor(p * N));
+    if (longMode){ drawBar(bx, w, h, p, 5, 7); return; }
+    const dim = cssVar('--wave-dim', 'rgba(255,255,255,.34)'), head = cssVar('--tx', '#fff'), st = w / N, bw = Math.max(1.6, st * 0.58), idx = Math.min(N - 1, Math.floor(p * N));
     let a = rw, lo = 0, hi = 1;
     if (rw){ const so = rw.slice().sort((x, y) => x - y); lo = so[Math.floor(N * 0.12)]; hi = Math.max(lo + 0.08, so[Math.floor(N * 0.96)]); }
     else { a = wv; let mx = 0.25; for (let i = 0; i < N; i++) mx = Math.max(mx, wv[i]); hi = mx; }
     for (let i = 0; i < N; i++){
       const x = i * st + (st - bw) / 2, q = Math.min(1, Math.max(0, (a[i] - lo) / (hi - lo))), known = rw || a[i] > 0, bh = known ? Math.max(4, (0.12 + 0.88 * q) * (h - 6)) : 4;
-      bx.fillStyle = i <= idx ? ac : 'rgba(255,255,255,.34)'; bx.globalAlpha = i === idx ? 1 : i < idx ? 0.95 : 0.85; bx.fillRect(x, (h - bh) / 2, bw, bh);
+      bx.fillStyle = i <= idx ? ac : dim; bx.globalAlpha = i === idx ? 1 : i < idx ? 0.95 : 0.85; bx.fillRect(x, (h - bh) / 2, bw, bh);
     }
-    bx.globalAlpha = 1; const px = Math.min(w - 2, p * w); bx.fillStyle = '#fff'; bx.shadowColor = ac; bx.shadowBlur = 8; bx.fillRect(px - 1.5, 1, 3, h - 2); bx.shadowBlur = 0;
+    bx.globalAlpha = 1; const px = Math.min(w - 2, p * w); bx.fillStyle = head; bx.shadowColor = ac; bx.shadowBlur = 8; bx.fillRect(px - 1.5, 1, 3, h - 2); bx.shadowBlur = 0;
   }
   function bigLoop(){ bl = 0; if (fl.hidden) return; paintBig(); if (audio.paused && !bdrag) return; bl = requestAnimationFrame(bigLoop); }   // rests while paused
   window.__paintBig = () => { bkey = ''; if (!fl.hidden) paintBig(); };
+  window.__themeRedraw = () => { bkey = ''; if (!fl.hidden) paintBig(true); draw(); };
   audio.addEventListener('play', () => { if (!fl.hidden && !bl) bl = requestAnimationFrame(bigLoop); });
   audio.addEventListener('timeupdate', () => { if (!fl.hidden && audio.paused) paintBig(); });
   new MutationObserver(() => { if (!fl.hidden && !bl){ bkey = ''; bl = requestAnimationFrame(bigLoop); } }).observe(fl, { attributes: true, attributeFilter: ['hidden'] });
@@ -2307,7 +2415,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   bc.addEventListener('pointerup', bend); bc.addEventListener('pointercancel', bend);
   window.__lvCb = v => {
     ml += (v - ml) * 0.6; mini.style.setProperty('--ml', ml.toFixed(2));
-    if (audio.duration > 0 && !seeking){ const i = Math.min(N - 1, Math.floor(pos() * N)); const q = Math.pow(v, 0.8); if (q > wv[i]){ wv[i] = wv[i] * 0.4 + q * 0.6; dirty++; } else if (wv[i] === 0) wv[i] = q; }
+    if (!longMode && audio.duration > 0 && !seeking){ const i = Math.min(N - 1, Math.floor(pos() * N)); const q = Math.pow(v, 0.8); if (q > wv[i]){ wv[i] = wv[i] * 0.4 + q * 0.6; dirty++; } else if (wv[i] === 0) wv[i] = q; }
     draw();
   };
   audio.addEventListener('timeupdate', () => { if (open && audio.paused) draw(); else if (open && !window.__waveOn) draw(); });
@@ -2319,7 +2427,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   ['play', 'playing', 'pause', 'ended', 'emptied'].forEach(ev => audio.addEventListener(ev, state)); state();
   // track change: save the wave of the old song, load the new one
   new MutationObserver(() => { loadWave(); }).observe($('#m-title'), { childList: true, characterData: true, subtree: true });
-  setInterval(() => { if (dirty > 20 && wid && audio.paused){ kvSet('wv:' + wid, wv.map(v => Math.round(v * 100))).catch(() => {}); dirty = 0; } }, 15000);
+  setInterval(() => { if (!longMode && dirty > 20 && wid && audio.paused){ kvSet('wv:' + wid, wv.map(v => Math.round(v * 100))).catch(() => {}); dirty = 0; } }, 15000);
   // taps: closed -> open; open: art/title -> big player, anywhere else -> close
   mini.onclick = e => {
     if (mini._swiped) return;

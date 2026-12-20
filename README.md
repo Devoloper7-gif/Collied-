@@ -4,6 +4,15 @@ A personal offline music player for Android. Pure black, made for OLED. It plays
 
 Collied is built for one person's daily use. It is not a commercial product.
 
+## v2.35 - Dark/Light Modes, Full Color Palette, Lyrics Clip Fix, 0.5x Steps & Long-Track Protection
+
+- **Theme modes & complete color palette:** Added **OLED Black**, **Dark** (soft charcoal slate), and **Light** (crisp high-contrast daylight) modes in `Settings > Look`, with zero-flash boot application and dynamic `theme-color` updates. Added a full 18-colour swatch palette tuned for both dark and light backgrounds, **Dynamic** album-art accent (lightness-adjusted per mode), a **Custom** hex colour picker, and automatic contrast-safe `--on-ac` text/icon colour calculation.
+- **Lyrics clipping fix:** Fixed active lyric lines clipping at the right edge on both the full lyrics page and player overlay (caused by `scale(1.08)` expanding past narrow right padding) by constraining line width to `90%` (`overflow-wrap: break-word`) and increasing right padding.
+- **0.5x Speed & pitch step:** Changed the Speed & pitch slider, `-` / `+` buttons, and preset chips (`0.5x`, `1x`, `1.5x`, `2x`, `3x`) to clean `0.5x` steps with a smoother hold-repeat rate (`400ms` delay, `260ms` interval). Tap the value readout to reset to `1.00x`.
+- **12-minute long-track waveform limit (low-memory protection):** Tracks longer than 12 minutes (`720s`) or larger than `28 MB` skip waveform decoding (`npWave`) and live amplitude recording to prevent memory pressure, rendering a clean single seekable progress bar in both the mini and full players instead. Also releases the Recap PNG canvas and Dynamic accent image/canvas promptly after use.
+- **Docs & cache:** Bumped `sw.js` (`collied-v235`), synced Japanese `i18n.js` strings, and updated all 8 languages in `manual.js`.
+- **Note on native `MediaButtonReceiver` crash:** Crash reports showing `IllegalStateException: Could not find any Service that handles android.intent.action.MEDIA_BUTTON` come from the Android native `AndroidManifest.xml` (not web files); update your native manifest/build workflow accordingly.
+
 ## v2.34 - Accurate Stats, 0.01x Speed/Pitch Steppers, Immersive Dim & Cleaner Settings
 
 - **Stats play-count fixes:**
