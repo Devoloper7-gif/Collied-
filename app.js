@@ -888,11 +888,11 @@ const fmtSt = v => { const st = 12 * Math.log2(v); return (st > 0.05 ? '+' : '')
 function tuneSheet(){
   sheet(box => {
     box.appendChild(Object.assign(document.createElement('h3'), { textContent: 'Speed & pitch' }));
-    const native = !!audio.isNative, PRE = [0.5, 1, 1.5, 2, 3], STEP = 0.5;
+    const native = !!audio.isNative, PRE = [0.5, 1, 1.5, 2, 3], FINE = 0.01, BTN = 0.05, r3 = x => Math.round(x * 1000) / 1000;
     const card = (k, name, ico, chips) =>
       '<div class="tcard tn-card" data-k="' + k + '"><div class="trow"><span class="tl">' + IC(ico) + name + (k === 'p' ? '<small class="tn-st"></small>' : '') + '</span><button type="button" class="tv" aria-label="Reset to 1.00x"></button></div>' +
       '<div class="tn-row"><button type="button" class="tn-step tn-m" aria-label="Slower">' + IC('minus') + '</button>' +
-      '<input type="range" class="tn-range" min="0.5" max="3" step="' + STEP + '" aria-label="' + name + '">' +
+      '<input type="range" class="tn-range" min="0.5" max="3" step="' + FINE + '" aria-label="' + name + '">' +
       '<button type="button" class="tn-step tn-p" aria-label="Faster">' + IC('plus') + '</button></div>' +
       (chips ? '<div class="tn-chips"></div>' : '') + '</div>';
     const wrap = document.createElement('div'); wrap.className = 'tn-wrap';
@@ -910,7 +910,7 @@ function tuneSheet(){
         if (k === 's') e.querySelectorAll('.tn-chips button').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.v - v) < 0.01));
         if (bump === k){ tv.classList.remove('bump'); void tv.offsetWidth; tv.classList.add('bump'); }
       });
-      q('.tn-note').textContent = native ? '0.5x step. Tap the number to reset to 1.00x. Saved per song.' : '0.5x step. Tap the number to reset to 1.00x. Separate pitch works in the installed app.';
+      q('.tn-note').textContent = native ? 'Slider 0.01x, +/- buttons 0.05x. Tap the number to reset to 1.00x. Saved per song.' : 'Slider 0.01x, +/- buttons 0.05x. Tap the number to reset to 1.00x. Separate pitch works in the installed app.';
     }
     const holdStep = (btn, fn) => {
       let t1 = 0, t2 = 0, used = false;
@@ -918,16 +918,16 @@ function tuneSheet(){
       btn.addEventListener('pointerdown', e => {
         if (e.isPrimary === false) return;
         e.preventDefault(); used = true; fn(); buzz(6);
-        stop(); t1 = setTimeout(() => { t2 = setInterval(fn, 260); }, 400);
+        stop(); t1 = setTimeout(() => { t2 = setInterval(fn, 150); }, 400);
       });
       ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => btn.addEventListener(ev, stop));
       btn.addEventListener('click', e => { if (used){ used = false; return; } fn(); });
     };
     ['s', 'p'].forEach(k => {
       const e = S(k), set = v => { moveTune(k, v); paint(k); };
-      e.querySelector('.tn-range').oninput = ev => set(+ev.target.value);
-      holdStep(e.querySelector('.tn-m'), () => set(val(k) - STEP));
-      holdStep(e.querySelector('.tn-p'), () => set(val(k) + STEP));
+      e.querySelector('.tn-range').oninput = ev => set(r3(+ev.target.value));
+      holdStep(e.querySelector('.tn-m'), () => set(r3(val(k) - BTN)));
+      holdStep(e.querySelector('.tn-p'), () => set(r3(val(k) + BTN)));
       e.querySelector('.tv').onclick = () => {
         const before = val(k);
         if (tsyncOn()){ prefs.speed = 1; prefs.pitch = 1; saveTune(); applySpeed(); paint(k); }
