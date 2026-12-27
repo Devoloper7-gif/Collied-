@@ -1,5 +1,20 @@
-node_modules
-android
-www
+# Dependencies & build outputs
+node_modules/
+android/
+www/
+*.apk
+*.aab
+
+# Signing secrets (never commit!)
 *.jks
+*.keystore
 ks.txt
+keystore.properties
+
+# Editor & OS files
+.DS_Store
+Thumbs.db
+*.swp
+*.log
+.idea/
+.vscode/

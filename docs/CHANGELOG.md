@@ -1,0 +1,117 @@
+# Changelog
+
+All notable changes to **Collied** are documented here, ordered newest first.
+
+## v2.35 — Theme Modes, Full Palette, Lyrics Fix & Long-Track Protection
+
+- **Theme modes & 18-colour palette:** Added **OLED Black**, **Dark** (soft charcoal slate), and **Light** (crisp daylight) modes in `Settings > Look` with zero-flash boot application and dynamic `theme-color` updates. Added 18 curated accent swatches tuned for dark and light modes, **Dynamic** album-art accent (lightness-adjusted per mode), a **Custom** hex picker, and automatic contrast-safe `--on-ac` foreground calculation.
+- **Lyrics clipping fix:** Constrained active lyric lines to `90%` width (`overflow-wrap: break-word`) with wider right padding so `scale(1.08)` no longer clips at the right edge on the full lyrics page or player overlay.
+- **Speed & pitch updates:** Updated presets and step controls for clean adjustments (tap the value readout to reset to `1.00x`).
+- **Long-track memory protection:** Tracks longer than `12 min` (`720s`) or larger than `28 MB` skip waveform decoding (`npWave`) and live amplitude recording, showing a clean seekable progress bar in both the mini and full players. Also releases Recap PNG canvas and Dynamic accent image/canvas memory promptly after use.
+- **Docs & cache:** Bumped `sw.js` (`collied-v235b`), synced Japanese `i18n.js` strings, and updated all 8 languages in `manual.js`.
+- **Native note:** `IllegalStateException: Could not find any Service that handles android.intent.action.MEDIA_BUTTON` originates from Android's native `AndroidManifest.xml` rather than web assets.
+
+## v2.34 — Accurate Stats, 0.01x Steppers & Cleaner Settings
+
+- **Stats accuracy:** Replaced `timeupdate`-delta tracking with wall-clock active playback sessions (clamped to track duration), fixing dropped plays when the screen turns off, WebView sleeps, or speed exceeds `2x`.
+- **Deduplication:** Added overlap-based play deduplication (`samePlay` / `dedupLocal`) and a concurrency lock on `drainNativePlays` to prevent double-counting between native background and foreground sessions.
+- **Migration:** Rhythm `rematch()` now migrates prior local plays, favourites, and playlists to the matched ID instead of splitting counts.
+- **Charts:** Fixed numeric coercion in totals, period-filtered `Time of day` / `Listening DNA` / `Last 7 days` charts for 7-day & 30-day views, and clamped Top-5 loyalty to `100%`.
+- **Speed & pitch:** Restored compact `-` / `+` buttons flanking each slider (`0.01x` per tap, press-and-hold to repeat).
+- **Immersive dim:** Circle-to-dim now hides Android status/system bars and restores them on wake or player close.
+- **Library & Settings polish:** Removed the online downloader from Library, moved `Add songs` to `Settings > Library` (kept inline when empty), tucked surface sliders behind `Tune surface`, moved `Problem report` into a sheet, and ordered tabs as `Player · Look · Library · Advanced · About`.
+
+## v2.33 — Reliability, Backup Safety, Ogg/Opus Tags & Library Tools
+
+- **Data safety:** Removing a song preserves the active queue index and cleans up orphaned per-song data (`pitches`, `fxs`, waveforms, auto-scan cache). Backup/restore now includes `fxs`, `master`, and user-edited lyrics (`lyr:*`).
+- **Privacy enforcement:** `autoFill` immediately respects `Online features off` without making network calls.
+- **Dynamic accents everywhere:** Replaced hardcoded lime highlights in `style.css` with `var(--ac)`.
+- **Performance & metadata:** Loaded startup track metadata via an IndexedDB cursor (`trMetaAll`) instead of reading all blobs into RAM; removed `#f-seek` 700ms polling; added 140ms debounce to Library search; added Ogg Vorbis / Opus metadata + `METADATA_BLOCK_PICTURE` covers and >60 MB MP4 tail `moov` lookup in `meta.js`.
+- **Library tools:** Sort `Songs` (Title, Most played, Recently added, Longest, Shortest), single-sheet **Edit song info**, playlist drag-reorder, **Save as playlist** & **Clear queue** in `Up next`, **Check missing files**, browser Volume slider, and desktop keyboard shortcuts (`Space`, `←`/`→`, `Shift+←`/`→`, `Esc`).
+
+## v2.32 — Smooth Bottom Sheets & Cleanup
+
+- Removed full-screen blur overlay, staggered child animations, and duplicate close timers for single-layer smooth sheet dragging via `requestAnimationFrame` and `transitionend`.
+- Aligned the Speed & pitch Sync row with other settings rows and fixed a battery-saver selector typo.
+
+## v2.31 — Simpler Speed & Pitch, Drag-to-Close Sheets
+
+- Simplified Speed & pitch to Sync toggle, two sliders, and 5 speed buttons applying immediately per song.
+- Added swipe-down gesture to close bottom sheets from the grab bar or top of scroll.
+
+## v2.30 — Dynamic Aura, Browser Web Audio DSP & Recap PNG
+
+- **Dynamic album-art accent:** Extracts vibrant dominant colour from the active cover on a 16×16 canvas to drive `--ac` and a subtle top aura over `#000000`.
+- **One-tap presets:** Added mood presets and `Slowed + Reverb` combo inside `Speed & pitch` *(later streamlined in v2.31+)*.
+- **Browser DSP parity:** Bass Boost (`80 Hz` lowshelf), Echo (`320 ms` feedback delay), procedural Convolver Reverb, and `150 Hz` Linkwitz–Riley Spatial Audio sharing one unified `AudioContext`.
+- **Listening DNA & Recap PNG:** Added Chronotype, Top-5 Replay Loyalty %, Peak Hour, Top Obsession, and offline `1080×1920` OLED Recap PNG export.
+
+## v2.22 — Play from Original Files
+
+- Songs from the watched Music folder now play directly from their original URI via Android folder permission (no triple storage duplication).
+- Added **Play from original files** toggle (default on) and **Free up space (use original files)** migration button.
+
+## v2.21.1 — Redesigned Speed & Pitch & Built-In License
+
+- Redesigned Speed & pitch sheet with top Sync toggle, fine-step controls, presets, and Reset/Apply.
+- Added in-app **Open source license (Apache 2.0)** viewer and expanded the 8-language manual.
+
+## v2.21 — Separate Speed/Pitch, Privacy Toggle & Crash Reports
+
+- Added independent Speed and Pitch sliders with Sync toggle (separate pitch requires the Android APK).
+- Added **Online features** privacy kill-switch (`no-referrer` + CSP blocking plugins/frames/forms).
+- Added **Problem report** capturing Android exit history, last crash, and recent page errors.
+
+## v2.20 — Offline Remix Studio
+
+- Added **Remix** (`Settings > Advanced > Remix` or `More > Remix with another song…`) to blend two library tracks via **Crossfade** or **Overlay** entirely offline using Web Audio, exported as 16-bit WAV (up to 8 min) into the `Remix` library filter.
+
+## v2.19 — Per-Song Effects & Persistent Playback Modes
+
+- Bass, Echo, Reverb, and Spatial Audio saved per song.
+- Shuffle and Repeat persist globally across app restarts.
+- Added Android battery-unrestricted settings shortcut.
+
+## v2.18 — Reliability & Consistency Fixes
+
+- Improved Android audio-focus recovery (resumes only after system interruptions, never after manual pause).
+- Reused level meter instance across lyrics open/close.
+- Unified time formula and song matching across Song info, Stats, and Daily views.
+
+## v2.17 — 8-Language User Manual & Sync Helpers
+
+- Added built-in user manual in Bangla, Hindi, English, Russian, Japanese, French, Spanish, and Traditional Chinese.
+- Added previous-line jump, sync hint bar, and manual help link inside the Lyrics editor.
+
+## v2.16 — Lyrics Editor
+
+- Full line-by-line editor with paste, online fetch, add/delete/duplicate, Stamp-based **Sync mode** with adjustable reaction lead, bulk time shift, even spreading, sort, out-of-order warnings, Undo, Follow, and `.lrc` copy.
+- Edited lyrics are protected from automatic online overwrite.
+
+## v2.15 — Responsive Windows, Music Folder & Open With
+
+- Adaptive split-screen / landscape layout shifting the player dock to a vertical column.
+- Automatic Music folder + subfolder watcher (Android SAF permission, no broad storage permission).
+- `Open with` / Share intent import for audio files from other apps.
+
+## v2.14 — Previous/Next Race Fix & Polish
+
+- Token-guarded `playIndex` so rapid Prev/Next taps always match the displayed track.
+- Added **Previous restarts the song** setting (`3s` threshold) and **Show play counts** toggle.
+- Persisted native Spatial, Echo, and Reverb settings across player restarts.
+
+## v2.13 — Spatial Audio
+
+- Added dedicated full-screen **Spatial audio** mode (Stereo / Spatial, Low / Mid / High) using a `150 Hz` Linkwitz–Riley crossover mid/side widener—mono-safe and low-CPU, implemented natively on Android and via Web Audio in browsers.
+
+## v2.12 — Circle to Dim (OLED Always-On Look)
+
+- Draw a clockwise circle on the cover to dim the player (counter-clockwise or Back to wake), with subtle periodic pixel shift to prevent OLED burn-in.
+
+## v2.11 — Japanese Localization
+
+- Added instant English ↔ Japanese UI switching (`Settings > Look > Language`) without translating song titles, artists, or lyrics.
+
+## v2.10 — Frosted Glass & Player Dock
+
+- Neutral frosted glass styling, press-swell switches, Stats calculation fixes, and unified bottom dock.
