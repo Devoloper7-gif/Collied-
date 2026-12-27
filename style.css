@@ -978,6 +978,7 @@ html.mode-light #mini #m-bar{background:rgba(20,23,31,.12)}
 .f-stage:before{height:140px;background:linear-gradient(180deg,rgba(0,0,0,.58) 0%,rgba(0,0,0,.18) 65%,transparent 100%)}
 .f-top{left:12px;right:12px;top:calc(10px + env(safe-area-inset-top))}
 .f-top button{width:44px;height:44px;border-radius:50%;background:rgba(12,13,18,.52);color:#fff;border:1px solid rgba(255,255,255,.18);box-shadow:0 6px 18px -6px rgba(0,0,0,.5)}
+#f-close{padding:0;justify-content:center}
 .f-top button:active{transform:scale(.88);background:rgba(255,255,255,.18)}
 .f-top .chip{width:auto;min-width:0;padding:6px 14px;background:rgba(12,13,18,.62);border:1px solid rgba(255,255,255,.18);color:var(--ac)}
 html.mode-light .f-top button{background:rgba(255,255,255,.82);color:#14171f;border:1px solid rgba(20,23,31,.12);box-shadow:0 6px 16px -6px rgba(18,22,34,.18)}
@@ -1032,5 +1033,116 @@ html.mode-light .emp-card{box-shadow:0 8px 24px -14px rgba(18,22,34,.12)}
   #mini #m-play{width:36px;height:36px;min-width:36px;min-height:36px}
   #mini #m-bar{left:12px;right:12px;bottom:2px}
 }
+
+/* ============================================================================
+   v2.46: Flagship Fluid Motion Engine + Daily Essentials Polish
+   ============================================================================ */
+
+/* Physics spring tokens with graceful cubic-bezier fallback */
+:root{
+  --sp-snappy:cubic-bezier(.22,1.25,.36,1);
+  --sp-smooth:cubic-bezier(.22,1,.36,1);
+  --sp-gentle:cubic-bezier(.16,1,.3,1);
+}
+@supports (transition-timing-function: linear(0, 1)){
+  :root{
+    --sp-snappy:linear(0,0.009,0.035 2.1%,0.141 4.4%,0.723 12.9%,0.938 16.7%,1.017 20%,1.077 23.7%,1.106 27.6%,1.104 31.6%,1.079 36.6%,1.011 49.4%,0.99 58.6%,1.003 77.2%,1);
+    --sp-smooth:linear(0,0.007,0.029 2.2%,0.118 4.7%,0.625 14.4%,0.826 19%,0.902 22%,0.961 25.5%,1.001 29.7%,1.02 35.1%,1.019 42.3%,1.004 59.8%,1);
+    --sp-gentle:linear(0,0.006,0.024 2.4%,0.097 5.2%,0.541 16.2%,0.758 21.8%,0.883 26.8%,0.953 32.1%,0.988 38.2%,1.002 45.7%,1.004 55.2%,1);
+  }
+}
+
+/* Smooth extra room below the list when #mini.open expands */
+main{transition:padding-bottom .38s var(--sp-smooth)}
+body.mini-open main{padding-bottom:calc(var(--nav) + 188px + env(safe-area-inset-bottom))}
+@media (max-height:450px) and (orientation:landscape){
+  body.mini-open main{padding-bottom:calc(var(--nav) + 146px + env(safe-area-inset-bottom))}
+}
+
+/* Sliding pill indicators on #chips, #pchips & #nav */
+.chips{position:relative;align-items:center}
+.chips .pill-ind{position:absolute;top:0;bottom:0;left:0;border-radius:999px;background:var(--ac);box-shadow:0 6px 18px -8px color-mix(in srgb,var(--ac) 60%,transparent);pointer-events:none;z-index:0;opacity:0;transform:translate3d(0,0,0);transition:transform .44s var(--sp-snappy),width .44s var(--sp-snappy),opacity .2s ease;will-change:transform,width}
+.chips.has-pill .pill-ind{opacity:1}
+.chips button{position:relative;z-index:1;transition:color .24s ease,transform .28s var(--sp-snappy),border-color .24s ease,background .24s ease}
+.chips.has-pill button.on{background:transparent!important;border-color:transparent!important;box-shadow:none!important;animation:none!important}
+.chips.has-pill button.on::before{content:none}
+
+#nav{position:fixed;isolation:isolate}
+#nav .nav-pill{position:absolute;top:8px;bottom:calc(8px + env(safe-area-inset-bottom));left:0;border-radius:999px;background:color-mix(in srgb,var(--ac) 16%,transparent);border:1px solid color-mix(in srgb,var(--ac) 28%,transparent);pointer-events:none;z-index:0;opacity:0;transform:translate3d(0,0,0);transition:transform .46s var(--sp-snappy),width .46s var(--sp-snappy),opacity .2s ease;will-change:transform,width}
+#nav.has-pill .nav-pill{opacity:1}
+#nav.has-pill button::after{display:none}
+#nav button{position:relative;z-index:1;transition:color .25s ease,transform .28s var(--sp-snappy)}
+#nav button:active{transform:scale(.90)}
+html.mode-light #nav .nav-pill{background:color-mix(in srgb,var(--ac) 18%,rgba(255,255,255,.5));border-color:color-mix(in srgb,var(--ac) 34%,transparent)}
+
+/* Smooth tab panel switch crossfade */
+.tab.active{animation:tabGlide .38s var(--sp-smooth) both}
+@keyframes tabGlide{from{opacity:0;transform:translate3d(0,10px,0) scale(.992)}to{opacity:1;transform:none}}
+
+/* Apple-Music Cover Play/Pause Depth + Parallax Track Swap */
+#full{border-radius:0;overflow:hidden;transform-origin:50% 94%;box-shadow:0 24px 64px rgba(0,0,0,.55)}
+#full .f-art{transform:scale(1);filter:brightness(1) saturate(1.04);transition:transform .68s var(--sp-gentle),opacity .42s var(--sp-smooth),filter .45s ease,border-radius .52s var(--sp-smooth)}
+#full.paused .f-art{transform:scale(.91);border-radius:26px!important;filter:brightness(.86) saturate(.94)}
+#full.lyr-on .f-art{transform:scale(.96)!important;border-radius:0!important;opacity:.18!important;filter:saturate(.7) brightness(.75)}
+
+#pchips{-webkit-mask-image:none;mask-image:none;padding-right:0}
+#pchips button{padding:8px 13px;font-size:13.5px}
+
+#full .f-art.swap-next{animation:artSlideNext .52s var(--sp-smooth) both}
+#full .f-art.swap-prev{animation:artSlidePrev .52s var(--sp-smooth) both}
+@keyframes artSlideNext{from{opacity:0;transform:translate3d(34px,0,0) scale(.94)}to{opacity:1;transform:scale(1)}}
+@keyframes artSlidePrev{from{opacity:0;transform:translate3d(-34px,0,0) scale(.94)}to{opacity:1;transform:scale(1)}}
+#full.paused .f-art.swap-next{animation-name:artSlideNextPaused}
+#full.paused .f-art.swap-prev{animation-name:artSlidePrevPaused}
+@keyframes artSlideNextPaused{from{opacity:0;transform:translate3d(34px,0,0) scale(.88)}to{opacity:1;transform:scale(.91)}}
+@keyframes artSlidePrevPaused{from{opacity:0;transform:translate3d(-34px,0,0) scale(.88)}to{opacity:1;transform:scale(.91)}}
+
+.f-t.swap-next .f-tt{animation:textGlideNext .46s var(--sp-smooth) both}
+.f-t.swap-prev .f-tt{animation:textGlidePrev .46s var(--sp-smooth) both}
+@keyframes textGlideNext{from{opacity:0;transform:translate3d(18px,0,0)}to{opacity:1;transform:none}}
+@keyframes textGlidePrev{from{opacity:0;transform:translate3d(-18px,0,0)}to{opacity:1;transform:none}}
+
+/* Smooth button & row magnetic spring feedback */
+.btn,.rb,.chip,.f-ctl button,.f-ext button,.ac-sw,.pre button,.daystrip button{transition:transform .34s var(--sp-snappy),background .22s ease,color .22s ease,border-color .22s ease,opacity .2s ease}
+.row,.alb{transition:transform .32s var(--sp-snappy),background .2s ease,border-color .2s ease}
+.row:active{transform:scale(.978)}
+.alb:active{transform:scale(.962)}
+.f-ctl .big{transition:transform .32s var(--sp-snappy),box-shadow .28s ease}
+.f-ctl .big:active{transform:scale(.88)}
+#mini{transition:height .46s var(--sp-smooth),border-radius .46s var(--sp-smooth),transform .42s var(--sp-snappy),opacity .24s ease}
+
+/* Spotlight lyrics distance depth fade (GPU opacity + transform only) */
+#lyr p{opacity:.20;transform:scale(.955);transform-origin:left center;transition:opacity .38s var(--sp-gentle),transform .44s var(--sp-smooth),color .32s ease}
+#lyr p.d1{opacity:.58;transform:scale(.988)}
+#lyr p.d2{opacity:.36;transform:scale(.972)}
+#lyr p.d3{opacity:.20;transform:scale(.958)}
+#lyr p.on{opacity:1;transform:scale(1.055) translate3d(2px,0,0);color:#fff;text-shadow:none!important}
+#lpage #lyr p{transition:opacity .42s var(--sp-gentle),transform .46s var(--sp-smooth),color .32s ease}
+#lpage #lyr p.on{opacity:1;transform:scale(1.055) translate3d(2px,0,0);text-shadow:none!important}
+html.mode-light #full:not(.aod) #lyr p.d1,html.mode-light #lpage.black #lyr p.d1{color:rgba(20,23,31,.68)}
+html.mode-light #full:not(.aod) #lyr p.d2,html.mode-light #lpage.black #lyr p.d2{color:rgba(20,23,31,.44)}
+html.mode-light #full:not(.aod) #lyr p.d3,html.mode-light #lpage.black #lyr p.d3{color:rgba(20,23,31,.24)}
+
+/* Fluid Toast with optional Undo action button */
+#toast{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:10px 16px;white-space:nowrap;max-width:92vw;transition:opacity .28s ease,transform .42s var(--sp-snappy)}
+#toast .t-msg{overflow:hidden;text-overflow:ellipsis}
+#toast.has-act{pointer-events:auto;padding-right:8px}
+#toast.has-act::before{display:none}
+#toast .t-act{border:0;border-radius:999px;padding:6px 13px;background:var(--ac);color:var(--on-ac);font-size:12.5px;font-weight:700;cursor:pointer;flex:none;transition:transform .24s var(--sp-snappy)}
+#toast .t-act:active{transform:scale(.90)}
+
+/* Fluid load-more sentinel hint for windowed library */
+.list-more{display:flex;justify-content:center;padding:10px 0 6px}
+.list-more .btn{margin:0;font-size:13px;padding:9px 18px;color:var(--mu);border:1px solid var(--line)}
+
+/* Respect Calm, Off, and prefers-reduced-motion */
+html.calm .chips .pill-ind,html.calm #nav .nav-pill,html.calm #full .f-art,html.calm #lyr p{transition-duration:.12s!important}
+html.noanim .chips .pill-ind,html.noanim #nav .nav-pill{transition:none!important}
+html.noanim #full .f-art,html.noanim #lyr p,html.noanim main{transition:none!important}
+@media (prefers-reduced-motion:reduce){
+  .chips .pill-ind,#nav .nav-pill,#full .f-art,#lyr p,main{transition:none!important}
+  #full .f-art.swap-next,#full .f-art.swap-prev,.f-t.swap-next .f-tt,.f-t.swap-prev .f-tt{animation:none!important}
+}
+
 
 

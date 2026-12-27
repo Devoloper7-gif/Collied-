@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/Devoloper7-gif/Collied-/actions/workflows/build.yml"><img src="https://github.com/Devoloper7-gif/Collied-/actions/workflows/build.yml/badge.svg" alt="Build APK" /></a>
-    <img src="https://img.shields.io/badge/version-v2.40-c8ff3d?style=flat-square&labelColor=111114" alt="Version v2.40" />
+    <img src="https://img.shields.io/badge/version-v2.46-c8ff3d?style=flat-square&labelColor=111114" alt="Version v2.46" />
     <img src="https://img.shields.io/badge/platform-Android%20%7C%20PWA-7c5cff?style=flat-square&labelColor=111114" alt="Platform Android & PWA" />
     <img src="https://img.shields.io/badge/license-Apache%202.0-f4f4f7?style=flat-square&labelColor=111114" alt="License Apache 2.0" />
     <img src="https://img.shields.io/badge/privacy-100%25%20offline--first-10b981?style=flat-square&labelColor=111114" alt="Offline-First" />
@@ -83,7 +83,7 @@ Collied-/
 ├── .github/workflows/
 │   └── build.yml               # GitHub Actions workflow to build & sign the Android APK
 ├── docs/
-│   ├── CHANGELOG.md            # Full release history (v2.10 – v2.40)
+│   ├── CHANGELOG.md            # Full release history (v2.10 – v2.46)
 │   └── SETUP.md                # Keystore & GitHub Release APK setup guide
 ├── screenshots/                # README preview screenshots
 ├── tests/dsp/
@@ -153,7 +153,7 @@ No analytics, telemetry, ads, or accounts exist anywhere in Collied.
 
 - **Separate storage:** Browser PWA storage and Android APK storage are independent — use Collied's backup export/import to move playlists, likes, stats, and settings between them.
 - **Permissions (Android 13+):** Allow notifications for the lock-screen media card, and set Battery usage to **Unrestricted** for reliable background playback.
-- **Latest release:** `v2.40` delivers P0 native/DSP stability & safety fixes, flicker/strobing elimination and `O(N)` performance optimizations, plus a full flagship UI modernization (floating pill mini-player, circular `68px` play button, spotlight lyrics, polished empty states, and desktop/tablet/landscape layouts). Read the full history in **[docs/CHANGELOG.md](docs/CHANGELOG.md)**.
+- **Latest release:** `v2.46` introduces the Flagship Fluid Motion Engine (`linear()` springs, sliding pills on chips/nav, mini→full morph, Apple-Music cover play/pause depth, parallax track swap, spotlight lyrics depth) plus full queue Session Resume, Undo toast, windowed 120-row library rendering, and `O(N)` folder scan. Read the full history in **[docs/CHANGELOG.md](docs/CHANGELOG.md)**.
 
 ---
 

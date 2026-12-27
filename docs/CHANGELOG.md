@@ -2,6 +2,22 @@
 
 All notable changes to **Collied** are documented here, ordered newest first.
 
+## v2.46 — Flagship Fluid Animations & Daily Essentials
+
+- **Fluid Motion Engine (GPU-only, honors `Calm`, `Off` & `prefers-reduced-motion`):**
+  - Added physics-based `linear()` spring tokens (`--sp-snappy`, `--sp-smooth`, `--sp-gentle`) with graceful `cubic-bezier` fallbacks.
+  - Added GPU sliding pill indicators on `#chips` (Library), `#pchips` (Stats), and `#nav` (bottom bar) with automatic active-chip scroll-into-view.
+  - Upgraded `#mini` → `#full` open/close to a shared-origin Web Animations API morph (`translate3d` + `scale` + rounded-corner bloom/collapse).
+  - Flipped `#full` play/pause artwork depth to Apple-Music style (`scale(1)` playing, `scale(0.91)` rounded floating card when paused) and added directional parallax track swap (`swap-next` / `swap-prev`) for artwork and title/artist.
+  - Added distance-based spotlight lyrics depth (`d1` / `d2` / `d3`) using GPU `opacity` and `transform` (zero `text-shadow` repaint lag).
+  - Added smooth `tabGlide` tab transitions and magnetic spring press feedback on buttons, rows, and album cards.
+- **Daily Essentials & Scale:**
+  - Upgraded Session Resume (`kv 'last'`) to save and restore the actual playback queue, song, timestamp, and progress UI (paused, ready to play) across restarts.
+  - Added sleek 5-second **Undo** toast action button for queue clear, queue item removal, and playlist item removal.
+  - Added windowed progressive library rendering (`120` tracks per batch + `IntersectionObserver` auto-load + `"Show more"` fallback) so 2,000+ track libraries stay silky fast.
+  - Fixed `scanFolder()` `O(N²)` lookups to `O(N)` `Set`, revoked `curUrl` when deleting the active track, and expanded `main` bottom padding smoothly while `#mini.open` is active (`body.mini-open`).
+- **Cache:** Bumped `sw.js` cache to `collied-v246`.
+
 ## v2.40 — Flagship UI Modernization, DSP Safety & Performance Overhaul
 
 - **Phase 1 — P0 Stability, Native Thread Safety & DSP Hardening:**
