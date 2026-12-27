@@ -11,21 +11,25 @@ function nul(b, from, enc){ const w = (enc === 1 || enc === 2); for (let i = fro
 function flacPic(d){
   if (d.length < 32) return null;
   let q = 4; const ml = u32(d, q); q += 4;
-  if (q + ml + 4 > d.length) return null;
+  if (ml > d.length - q || q + ml + 4 > d.length) return null;
   const mime = String.fromCharCode(...d.subarray(q, q + ml)); q += ml;
-  const dl = u32(d, q); q += 4 + dl + 16;
+  const dl = u32(d, q);
+  if (dl > d.length - q - 4) return null;
+  q += 4 + dl + 16;
   if (q + 4 > d.length) return null;
   const pl = u32(d, q); q += 4;
-  if (pl > 100 && q + pl <= d.length) return new Blob([d.subarray(q, q + pl)], { type: mime || 'image/jpeg' });
+  if (pl > 100 && pl <= d.length - q) return new Blob([d.subarray(q, q + pl)], { type: mime || 'image/jpeg' });
   return null;
 }
 function vorbisComments(d, o){
   if (d.length < 8) return;
-  let q = 4 + le32(d, 0); if (q + 4 > d.length) return;
-  const n = le32(d, q); q += 4;
+  const vl = le32(d, 0);
+  if (vl > d.length - 8) return;
+  let q = 4 + vl;
+  const n = Math.min(le32(d, q), 2000); q += 4;
   const dec = new TextDecoder();
   for (let i = 0; i < n && q + 4 <= d.length; i++){
-    const l = le32(d, q); q += 4; if (q + l > d.length) break;
+    const l = le32(d, q); q += 4; if (l > d.length - q) break;
     const s = dec.decode(d.subarray(q, q + l)); q += l;
     const k = s.indexOf('='); if (k <= 0) continue;
     const key = s.slice(0, k).toUpperCase(), v = s.slice(k + 1);
@@ -47,19 +51,22 @@ function id3(b){
   while (p + hl <= end){
     const id = String.fromCharCode(...b.subarray(p, p + idl)); if (!/^[A-Z0-9]+$/.test(id)) break;
     const sz = ver === 2 ? (b[p + 3] << 16 | b[p + 4] << 8 | b[p + 5]) : (ver === 4 ? ss(b, p + 4) : u32(b, p + 4));
+    if (sz > end - (p + hl)) break;
     const f = b.subarray(p + hl, p + hl + sz); p += hl + sz; if (!sz) continue;
     const enc = f[0];
     if (id === 'TIT2' || id === 'TT2') o.title = txt(f.subarray(1), enc);
     else if (id === 'TPE1' || id === 'TP1') o.artist = txt(f.subarray(1), enc);
     else if (id === 'TALB' || id === 'TAL') o.album = txt(f.subarray(1), enc);
     else if ((id === 'USLT' || id === 'ULT') && !o.lyrics){
+      if (f.length < 5) continue;
       const e = nul(f, 4, enc), q = e + ((enc === 1 || enc === 2) ? 2 : 1), v = txt(f.subarray(q), enc); if (v) o.lyrics = v;
     }
     else if ((id === 'APIC' || id === 'PIC') && !o.pic){
       let q = 1, mime = 'image/jpeg';
-      if (id === 'PIC'){ mime = 'image/' + String.fromCharCode(...f.subarray(1, 4)).toLowerCase(); q = 4; }
+      if (id === 'PIC'){ if (f.length < 5) continue; mime = 'image/' + String.fromCharCode(...f.subarray(1, 4)).toLowerCase(); q = 4; }
       else { const e = nul(f, 1, 0); mime = String.fromCharCode(...f.subarray(1, e)) || 'image/jpeg'; q = e + 1; }
-      q += 1; const e2 = nul(f, q, enc); q = e2 + ((enc === 1 || enc === 2) ? 2 : 1);
+      q += 1; if (q >= f.length) continue;
+      const e2 = nul(f, q, enc); q = e2 + ((enc === 1 || enc === 2) ? 2 : 1);
       if (f.length - q > 100) o.pic = new Blob([f.subarray(q)], { type: mime.indexOf('/') > 0 ? mime : 'image/jpeg' });
     }
   }
@@ -70,6 +77,7 @@ function flac(b){
   let p = 4;
   while (p + 4 <= b.length){
     const last = b[p] & 128, type = b[p] & 127, len = (b[p + 1] << 16) | (b[p + 2] << 8) | b[p + 3]; p += 4;
+    if (len > b.length - p) break;
     const d = b.subarray(p, p + len);
     if (type === 4) vorbisComments(d, o);
     else if (type === 6 && !o.pic){ const pic = flacPic(d); if (pic) o.pic = pic; }
@@ -80,7 +88,7 @@ function flac(b){
 function ogg(b){
   const o = {}; if (String.fromCharCode(...b.subarray(0, 4)) !== 'OggS') return o;
   const parts = []; let p = 0, pages = 0, got = 0;
-  while (p + 27 <= b.length && pages < 40){
+  while (p + 27 <= b.length && pages < 120){
     if (b[p] !== 0x4f || b[p + 1] !== 0x67 || b[p + 2] !== 0x67 || b[p + 3] !== 0x53) break;
     const nseg = b[p + 26], segEnd = p + 27 + nseg; if (segEnd > b.length) break;
     let body = 0, ended = false;
@@ -100,18 +108,29 @@ function ogg(b){
 function mp4(b){
   const o = {};
   const walk = (s, e, depth) => {
+    if (depth > 16) return;
     let p = s;
     while (p + 8 <= e){
       let sz = u32(b, p); const t = String.fromCharCode(b[p + 4], b[p + 5], b[p + 6], b[p + 7]); let hd = 8;
-      if (sz === 1){ sz = u32(b, p + 12); hd = 16; } else if (sz === 0) sz = e - p;
-      if (sz < hd || p + sz > e + 0) { if (p + sz > e) sz = e - p; if (sz < hd) break; }
+      if (sz === 1){ if (p + 16 > e) break; sz = u32(b, p + 12); hd = 16; } else if (sz === 0) sz = e - p;
+      if (sz < hd) break;
+      if (sz > e - p) sz = e - p;
       const bs = p + hd, be = p + sz;
       if (t === 'moov' || t === 'udta' || t === 'ilst') walk(bs, be, depth + 1);
-      else if (t === 'meta') walk(bs + 4, be, depth + 1);
+      else if (t === 'meta' && bs + 4 <= be) walk(bs + 4, be, depth + 1);
       else if (t === '©nam' || t === '©ART' || t === '©alb' || t === '©lyr' || t === 'covr'){
-        let q = bs; while (q + 16 <= be){ const ds = u32(b, q); if (String.fromCharCode(b[q + 4], b[q + 5], b[q + 6], b[q + 7]) === 'data'){ const pl = b.subarray(q + 16, q + ds);
+        let q = bs;
+        while (q + 16 <= be){
+          const ds = u32(b, q);
+          if (ds < 16 || ds > be - q) break;
+          if (String.fromCharCode(b[q + 4], b[q + 5], b[q + 6], b[q + 7]) === 'data'){
+            const pl = b.subarray(q + 16, q + ds);
             if (t === 'covr'){ if (!o.pic && pl.length > 100) o.pic = new Blob([pl], { type: (pl[0] === 0x89 ? 'image/png' : 'image/jpeg') }); }
-            else { const v = new TextDecoder().decode(pl); if (t === '©nam') o.title = v; else if (t === '©ART') o.artist = v; else if (t === '©lyr') o.lyrics = v; else o.album = v; } break; } if (ds < 8) break; q += ds; }
+            else { const v = cut(new TextDecoder().decode(pl)); if (t === '©nam') o.title = v; else if (t === '©ART') o.artist = v; else if (t === '©lyr') o.lyrics = v; else o.album = v; }
+            break;
+          }
+          q += ds;
+        }
       }
       p += sz;
     }
@@ -120,19 +139,27 @@ function mp4(b){
 }
 async function readMeta(file){
   try {
-    const big = file.size > 60 * 1024 * 1024;
-    const hd = new Uint8Array(await file.slice(0, 10).arrayBuffer());
+    if (!file || !file.size) return {};
+    const ext = ((file.name || '').split('.').pop() || '').toLowerCase();
+    // Skip full-file reads for untagged WAV files to avoid huge RAM spikes
+    if (ext === 'wav') return {};
+    const hd = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    const CAP = 4 * 1024 * 1024;
     let b;
-    if (hd[0] === 0x49 && hd[1] === 0x44 && hd[2] === 0x33) b = new Uint8Array(await file.slice(0, Math.min(file.size, 10 + ss(hd, 6) + ((hd[5] & 0x10) ? 10 : 0), 40 * 1024 * 1024)).arrayBuffer());
-    else b = new Uint8Array(await (big ? file.slice(0, 3 * 1024 * 1024) : file).arrayBuffer());
-    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (hd[0] === 0x49 && hd[1] === 0x44 && hd[2] === 0x33){
+      const id3Len = Math.min(file.size, 10 + ss(hd, 6) + ((hd[5] & 0x10) ? 10 : 0), 24 * 1024 * 1024);
+      b = new Uint8Array(await file.slice(0, id3Len).arrayBuffer());
+    } else {
+      // Read only header window (up to 4 MB) instead of entire 50-60 MB audio file
+      b = new Uint8Array(await file.slice(0, Math.min(file.size, CAP)).arrayBuffer());
+    }
     let o = {};
     if (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) o = id3(b);
     else if (b[0] === 0x66 && b[1] === 0x4c) o = flac(b);
     else if (b[0] === 0x4f && b[1] === 0x67 && b[2] === 0x67 && b[3] === 0x53) o = ogg(b);
     else if (/^(m4a|mp4|m4b|aac|alac)$/.test(ext) || String.fromCharCode(...b.subarray(4, 8)) === 'ftyp'){
       o = mp4(b);
-      if (big && !o.title && !o.artist && !o.pic){
+      if (!o.title && !o.artist && !o.pic && file.size > CAP){
         const tail = new Uint8Array(await file.slice(Math.max(0, file.size - 3 * 1024 * 1024)).arrayBuffer());
         o = mp4(tail);
       }
@@ -141,11 +168,14 @@ async function readMeta(file){
   } catch (e) { return {}; }
 }
 async function shrinkCover(blob, px){
+  const isImgUrl = u => typeof u === 'string' && /^data:image\//i.test(u) && u.length > 100;
   const draw = (src, w, h) => {
     const r = Math.min(1, px / Math.max(w, h)), c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(w * r)); c.height = Math.max(1, Math.round(h * r));
     c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
-    let u = c.toDataURL('image/jpeg', 0.82); if (!u || u.length < 200) u = c.toDataURL('image/png'); return u;
+    let u = c.toDataURL('image/jpeg', 0.82); if (!isImgUrl(u)) u = c.toDataURL('image/png');
+    c.width = 0; c.height = 0;
+    return isImgUrl(u) ? u : '';
   };
   try { const bm = await createImageBitmap(blob); const u = draw(bm, bm.width, bm.height); if (bm.close) bm.close(); if (u) return u; } catch (e) {}
   try {   // fallback for WebViews where createImageBitmap(blob) fails
@@ -155,8 +185,10 @@ async function shrinkCover(blob, px){
       const u = draw(im, im.naturalWidth || im.width, im.naturalHeight || im.height); if (u) return u;
     } finally { URL.revokeObjectURL(url); }
   } catch (e) {}
-  try {   // last resort: keep the picture as it is if it is small
-    if (blob.size < 600 * 1024) return await new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = () => ok(''); fr.readAsDataURL(blob); });
+  try {   // last resort: keep the picture as it is if it is a small valid image
+    if (blob && blob.size < 600 * 1024 && /^image\//i.test(blob.type || '')){
+      return await new Promise(ok => { const fr = new FileReader(); fr.onload = () => { const s = String(fr.result); ok(isImgUrl(s) ? s : ''); }; fr.onerror = () => ok(''); fr.readAsDataURL(blob); });
+    }
   } catch (e) {}
   return '';
 }
