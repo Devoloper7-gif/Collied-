@@ -2,6 +2,14 @@
 
 All notable changes to **Collied** are documented here, ordered newest first.
 
+## v2.46.1 — Spatial Audio, Soft Mode, Stats/Day & Player Hotfixes
+
+- **Spatial Audio access fix:** Raised `#spa` `z-index` from `38` → `45` so Spatial Audio opens **above** the System sheet (`40`) while keeping `#toast` (`60`) on top. Verified live click-through (`Stereo` ↔ `Spatial` ↔ `Low/Mid/High`).
+- **Clean active dock & bold accent lyrics:** Removed tinted/bordered boxes behind active `.f-ext button.on` buttons (`Speed`, `Lyrics`, `System`), using clean bold text + accent colour instead. Upgraded `#lyr p.on` and `#lpage #lyr p.on` to bold (`900`) accent colour (`var(--ac)`) with no box behind lyrics.
+- **Stats & Date page stability:** Stopped `.kpi`, `.card`, `.bars i`, and `.top` from re-animating repeatedly when switching period chips or tapping dates (`#stats.no-reanim`). Fixed `shiftDay()` allowing navigation into tomorrow, disabled `#dnext` on today, preserved `#dstrip.scrollLeft` without left-to-right jumping, sleeked up `.daystrip` activity bars, and aligned `.dna-pills` to 3 equal single-line columns.
+- **Soft (neumorphic) mode restored:** Re-applied borderless Soft elevation across OLED Black, Dark, and Light modes for `#mini`, `.card`, `.kpi`, `.tcard`, `#list .row`, `.alb`, `.emp-card`, `.dna-pills span`, `.f-ext`, `.f-top button`, `#nav .nav-pill`, `.chips`, `.daystrip`, and `.sh-box`.
+- **Cache:** Bumped `sw.js` cache to `collied-v2461`.
+
 ## v2.46 — Flagship Fluid Animations & Daily Essentials
 
 - **Fluid Motion Engine (GPU-only, honors `Calm`, `Off` & `prefers-reduced-motion`):**

@@ -540,7 +540,7 @@ html.noanim #full .f-stage,html.noanim #full #f-wave,html.noanim #full #f-play{t
 .spabtn b{display:block;font-size:15px}.spabtn small{display:block;font-size:12px;color:var(--mu);margin-top:1px}
 .spabtn .chev{margin-left:auto;width:9px;height:9px;border-right:2px solid var(--mu);border-top:2px solid var(--mu);transform:rotate(45deg);flex:none}
 .spabtn.on .spi{background:color-mix(in srgb,var(--ac) 16%,transparent);color:var(--ac)}.spabtn.on small{color:var(--ac)}
-#spa{position:fixed;inset:0;z-index:38;background:var(--bg);display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 8px) 0 calc(env(safe-area-inset-bottom,0px) + 18px);overflow:auto;opacity:0;transform:translateY(24px) scale(.98);transition:opacity .35s var(--ease),transform .45s var(--spring)}
+#spa{position:fixed;inset:0;z-index:45;background:var(--bg);display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 8px) 0 calc(env(safe-area-inset-bottom,0px) + 18px);overflow:auto;opacity:0;transform:translateY(24px) scale(.98);transition:opacity .35s var(--ease),transform .45s var(--spring)}
 #spa[hidden]{display:none}#spa.open{opacity:1;transform:none}#spa.closing{opacity:0;transform:translateY(24px) scale(.98)}
 .spa-top{width:100%;display:flex;align-items:center;gap:6px;padding:6px 10px}
 .spa-top h2{margin:0;font-size:20px;font-weight:700}
@@ -1143,6 +1143,107 @@ html.noanim #full .f-art,html.noanim #lyr p,html.noanim main{transition:none!imp
   .chips .pill-ind,#nav .nav-pill,#full .f-art,#lyr p,main{transition:none!important}
   #full .f-art.swap-next,#full .f-art.swap-prev,.f-t.swap-next .f-tt,.f-t.swap-prev .f-tt{animation:none!important}
 }
+
+/* ============================================================================
+   v2.46.1: Hotfixes — Dock/Lyrics bold+colour (no box), Stats/Day stability & Soft mode
+   ============================================================================ */
+
+/* Active bottom-dock buttons: clean bold + accent colour, NO inner box */
+.f-ext button.on,html.surf-soft .f-ext button.on,html.surf-flat .f-ext button.on,html.mode-light .f-ext button.on{
+  background:none!important;
+  box-shadow:none!important;
+  color:var(--ac)!important;
+  font-weight:800;
+}
+.f-ext button.on .i{color:var(--ac)!important;stroke-width:2.35}
+.f-ext button.on span{font-weight:800}
+
+/* Active lyric line: bold + accent colour (crisp, zero box) */
+#lyr p.on,#lpage #lyr p.on,#lpage.black #lyr p.on,html.mode-light #full:not(.aod) #lyr p.on,html.mode-light #lpage.black #lyr p.on{
+  color:var(--ac)!important;
+  font-weight:900!important;
+  text-shadow:none!important;
+}
+
+/* Stats & Day stability: never replay card/bar/row animations on period/day clicks */
+#stats.no-reanim .kpi,#stats.no-reanim .card,#stats.no-reanim .bars i,#stats.no-reanim .top{animation:none!important}
+.dna-pills{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dna-pills span{min-width:0;padding:10px 6px}
+.dna-pills small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.daynav .rb:disabled{opacity:.3;pointer-events:none}
+.dpick{cursor:pointer;padding:2px 8px}
+.daystrip button{border-color:var(--line)}
+.daystrip button i{width:14px;border-radius:99px;min-height:4px;max-height:10px}
+.daystrip button.on i{background:var(--on-ac)}
+
+/* Soft (Neumorphic) mode: clean borderless elevation restored over Phase 3 / v2.46 rules */
+html.surf-soft{--sb:#14151a;--sh-hi:rgba(255,255,255,.045);--sh-lo:rgba(0,0,0,.78)}
+html.mode-dark.surf-soft{--sb:#181c25;--sh-hi:rgba(255,255,255,.05);--sh-lo:rgba(5,7,12,.72)}
+html.mode-light.surf-soft{--sb:#eceff5;--sh-hi:rgba(255,255,255,.92);--sh-lo:rgba(18,22,34,.14)}
+
+html.surf-soft .card,html.surf-soft .kpi,html.surf-soft .tcard,html.surf-soft .emp-card,html.surf-soft .dna-pills span{
+  background:var(--sb)!important;
+  border:0!important;
+  box-shadow:5px 5px 12px var(--sh-lo),-4px -4px 10px var(--sh-hi)!important;
+}
+html.surf-soft #list .row,html.surf-soft .alb{
+  background:var(--sb)!important;
+  border:0!important;
+  box-shadow:4px 4px 10px var(--sh-lo),-3px -3px 8px var(--sh-hi)!important;
+}
+html.surf-soft #list .row.cur,html.surf-soft #list .row:active,html.surf-soft .alb:active{
+  background:var(--sb)!important;
+  border:0!important;
+  box-shadow:inset 3px 3px 8px var(--sh-lo),inset -2px -2px 6px var(--sh-hi)!important;
+}
+html.surf-soft #mini{
+  background:var(--sb)!important;
+  border:0!important;
+  box-shadow:6px 6px 16px var(--sh-lo),-4px -4px 12px var(--sh-hi)!important;
+}
+html.surf-soft #nav,html.surf-soft header#top{
+  background:var(--bg)!important;
+  border:0!important;
+  box-shadow:none!important;
+}
+html.surf-soft #nav{box-shadow:0 -4px 16px var(--sh-lo)!important}
+html.surf-soft #nav .nav-pill{
+  background:var(--sb)!important;
+  border:0!important;
+  box-shadow:inset 3px 3px 7px var(--sh-lo),inset -2px -2px 6px var(--sh-hi)!important;
+}
+html.surf-soft .chips button:not(.on),html.surf-soft .daystrip button:not(.on),html.surf-soft .btn:not(.pri),html.surf-soft .rb,html.surf-soft .pre button:not(.on){
+  background:var(--sb)!important;
+  border:0!important;
+  box-shadow:3px 3px 8px var(--sh-lo),-2px -2px 6px var(--sh-hi)!important;
+}
+html.surf-soft .chips .pill-ind{
+  box-shadow:3px 3px 8px var(--sh-lo),-2px -2px 6px var(--sh-hi)!important;
+}
+html.surf-soft .bar input,html.surf-soft .sh-box input[type=text],html.surf-soft .sh-box input:not([type]){
+  background:var(--sb)!important;
+  border:0!important;
+  box-shadow:inset 3px 3px 7px var(--sh-lo),inset -2px -2px 6px var(--sh-hi)!important;
+}
+html.surf-soft .f-ext{
+  background:var(--sb)!important;
+  border:0!important;
+  box-shadow:5px 5px 12px var(--sh-lo),-3px -3px 8px var(--sh-hi)!important;
+}
+html.surf-soft .f-top button{
+  background:var(--sb)!important;
+  border:0!important;
+  box-shadow:4px 4px 10px var(--sh-lo),-3px -3px 8px var(--sh-hi)!important;
+  color:var(--tx)!important;
+}
+html.surf-soft .sh-box{
+  background:var(--sb)!important;
+  border:0!important;
+  box-shadow:0 -8px 28px var(--sh-lo)!important;
+}
+html.surf-soft #mini #m-bar{background:rgba(128,128,140,.22)}
+html.surf-soft .daystrip button.on{border:0!important;box-shadow:3px 3px 9px var(--sh-lo),-2px -2px 6px var(--sh-hi)!important}
+
 
 
 

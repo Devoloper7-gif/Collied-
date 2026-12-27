@@ -4,7 +4,7 @@
   window.addEventListener('unhandledrejection', e => put('promise: ' + ((e.reason && (e.reason.stack || e.reason.message)) || e.reason))); })();
 'use strict';
 window.LOC = window.LOC || (() => undefined);   // i18n.js adds the real one
-const VERSION = 'v2.46';
+const VERSION = 'v2.46.1';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -475,9 +475,12 @@ function tween(el, to, dec, suf){
 function emptyHtml(icon, title, sub, cta){
   return '<div class="emp-card"><div class="emp-ico">' + IC(icon) + '</div><b class="emp-t">' + h(title) + '</b>' + (sub ? '<p class="emp-s">' + h(sub) + '</p>' : '') + (cta ? '<div class="emp-a">' + cta + '</div>' : '') + '</div>';
 }
-function renderStats(){
-  if (period === 'day'){ renderDay(); return; }
+let statsAnimated = false;
+function renderStats(noAnimNow){
+  if (period === 'day'){ renderDay(noAnimNow); return; }
   const S = compute(period), el = $('#stats');
+  el.classList.toggle('no-reanim', !!noAnimNow || statsAnimated);
+  if (!noAnimNow) statsAnimated = true;
   if (!S.plays){ el.innerHTML = '<div class="empty">' + emptyHtml('wave', 'No listening stats yet', 'Play a song in Collied or import a Rhythm backup to see your charts and Listening DNA.', '<label class="btn pri" for="addfiles">' + IC('plus') + 'Add songs</label>') + '</div>'; return; }
   const rows = (obj, nameFn, n, kind) => Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, n).map((e, i) => { const nm = nameFn(e[0]); return '<div class="top tap" data-k="' + kind + '" data-v="' + h(e[0]) + '" style="--i:' + i + '"><span class="n">' + (i + 1) + '</span><div class="rt"><b>' + nm[0] + '</b>' + (nm[1] ? '<span>' + nm[1] + '</span>' : '') + '</div><div class="rc"><b>' + e[1] + '</b> plays</div></div>'; }).join('');
   const spanD = period === '7' ? 7 : 30;
@@ -491,21 +494,21 @@ function renderStats(){
   const loyalty = S.plays ? Math.min(100, Math.round(top5Sum / S.plays * 100)) : 0;
   const nightC = S.hist.filter(e => { const x = new Date(e.startTimestamp).getHours(); return x >= 21 || x < 5; }).length;
   const mornC = S.hist.filter(e => { const x = new Date(e.startTimestamp).getHours(); return x >= 5 && x < 12; }).length;
-  const chrono = !S.hist.length ? 'Explorer' : (nightC / S.hist.length > 0.38 ? 'Night Owl' : mornC / S.hist.length > 0.35 ? 'Early Bird' : 'All-Day Listener');
+  const chrono = !S.hist.length ? 'Explorer' : (nightC / S.hist.length > 0.38 ? 'Night Owl' : mornC / S.hist.length > 0.35 ? 'Early Bird' : 'All-Day');
   const obs = topS[0] ? { id: topS[0][0], plays: topS[0][1], title: (S.names[topS[0][0]] || {}).title || 'Song', artist: (S.names[topS[0][0]] || {}).artist || '' } : null;
   const dnaHtml = '<div class="card dna-card"><div class="dna-head"><h3>Listening DNA</h3><button class="btn dna-btn" id="recapbtn">' + IC('download') + 'Export Recap PNG</button></div>' +
-    '<div class="dna-pills"><span><b>' + h(chrono) + '</b><small>Chronotype</small></span><span><b>' + loyalty + '%</b><small>Top-5 loyalty</small></span><span><b>' + (S.hist.length ? ((peak % 12 || 12) + (peak < 12 ? ' am' : ' pm')) : '-') + '</b><small>Peak hour</small></span></div>' +
+    '<div class="dna-pills"><span><b>' + h(chrono) + '</b><small>Chronotype</small></span><span><b>' + loyalty + '%</b><small>Loyalty</small></span><span><b>' + (S.hist.length ? ((peak % 12 || 12) + (peak < 12 ? ' am' : ' pm')) : '-') + '</b><small>Peak hour</small></span></div>' +
     (obs ? '<div class="dna-obs tap top" data-k="song" data-v="' + h(obs.id) + '"><div class="rt"><small>Top obsession</small><b>' + h(obs.title) + '</b><span>' + h(obs.artist) + '</span></div><div class="rc"><b>' + obs.plays + '</b> plays</div></div>' : '') + '</div>';
   el.innerHTML =
-    '<div class="grid"><div class="kpi" data-kpi="plays"><b data-n="' + S.plays + '" data-d="0" data-s="">0</b><span>Plays</span></div><div class="kpi" data-kpi="time"><b data-n="' + (S.time / 3.6e6) + '" data-d="1" data-s=" h">0</b><span>Listening time</span></div>' +
-    '<div class="kpi" data-kpi="variety"><b>' + Object.keys(S.counts).length + '</b><span>Different songs</span></div><div class="kpi" data-kpi="streak"><b>' + streak(period === 'all' ? S.daily : compute('all').daily) + ' d</b><span>Streak (all time) · ' + Object.keys(S.daily).length + ' active days' + (period === 'all' ? '' : ' here') + '</span></div></div>' +
+    '<div class="grid"><div class="kpi" data-kpi="plays"><b data-n="' + S.plays + '" data-d="0" data-s="">' + S.plays.toLocaleString(LOC()) + '</b><span>Plays</span></div><div class="kpi" data-kpi="time"><b data-n="' + (S.time / 3.6e6) + '" data-d="1" data-s=" h">' + (S.time / 3.6e6).toLocaleString(LOC(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' h</b><span>Listening time</span></div>' +
+    '<div class="kpi" data-kpi="variety"><b>' + Object.keys(S.counts).length + '</b><span>Different songs</span></div><div class="kpi" data-kpi="streak"><b>' + streak(period === 'all' ? S.daily : compute('all').daily) + ' d</b><span>Streak · ' + Object.keys(S.daily).length + ' active days</span></div></div>' +
     dnaHtml +
     '<div class="card"><h3>' + (spanD === 7 ? 'Last 7 days' : 'Last 30 days') + '</h3><div class="bars">' + bars.map((v, i) => '<i data-bd="' + (i + (30 - spanD)) + '" class="' + (v ? '' : 'z') + '" style="--i:' + i + ';height:' + Math.max(3, Math.round(v / mx * 100)) + '%"></i>').join('') + '</div><div class="axis"><span>' + (spanD === 7 ? '7 days ago' : '30 days ago') + '</span><span>peak ' + mx + '/day</span><span>today</span></div></div>' +
     '<div class="card"><h3>Time of day</h3><div class="bars hr">' + hrs.map((v, i) => '<i data-bh="' + i + '" class="' + (v ? '' : 'z') + '" style="--i:' + i + ';height:' + Math.max(3, Math.round(v / hmx * 100)) + '%"></i>').join('') + '</div><div class="axis"><span>12 am</span><span>' + (S.hist.length ? 'you listen most around ' + (peak % 12 || 12) + (peak < 12 ? ' am' : ' pm') : '') + '</span><span>11 pm</span></div></div>' +
     (period === 'all' ? '<div class="card"><h3>Where the plays came from</h3><div class="split"><i style="width:' + (100 - cPct) + '%;background:#7c5cff"></i><i style="width:' + cPct + '%;background:var(--ac)"></i></div><div class="note">Rhythm ' + S.basePlays.toLocaleString(LOC()) + ' · Collied ' + S.extra.length.toLocaleString(LOC()) + '</div></div>' : '') +
     '<div class="card"><h3>Top songs</h3>' + rows(S.counts, id => { const n = S.names[id] || {}; return [h(n.title || ('Song ' + id)), h(n.artist || '')]; }, 10, 'song') + '</div>' +
     '<div class="card"><h3>Top artists</h3>' + rows(S.arts, a => [h(a), ''], 10, 'artist') + '</div>';
-  el.querySelectorAll('b[data-n]').forEach(b => tween(b, +b.dataset.n, +b.dataset.d, b.dataset.s));
+  if (!el.classList.contains('no-reanim')) el.querySelectorAll('b[data-n]').forEach(b => tween(b, +b.dataset.n, +b.dataset.d, b.dataset.s));
   const rbtn = $('#recapbtn', el);
   if (rbtn) rbtn.onclick = () => exportRecapCard(S, chrono, loyalty, peak);
   wireStats(S, el);
@@ -574,18 +577,30 @@ const lisMs = e => Math.max(0, +e.listenedMs || Math.min(Math.max(0, (e.endTimes
 const clock = ts => { const d = new Date(ts); return ((d.getHours() % 12) || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + (d.getHours() < 12 ? ' am' : ' pm'); };
 const hm = ms => { const m = Math.round(ms / 60000); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' m'; };
 function dayLabel(k){ const t = dayKey(Date.now()), y = dayKey(agoMs(1)); const d = new Date(k + 'T12:00:00'); const s = d.toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }); return k === t ? 'Today · ' + s : k === y ? 'Yesterday · ' + s : s; }
-function shiftDay(n){ const d = new Date(dayPick + 'T12:00:00'); d.setDate(d.getDate() + n); if (d.getTime() > Date.now() + 864e5) return; dayPick = dayKey(d.getTime()); renderStats(); }
-function renderDay(){
-  if (!dayPick) dayPick = dayKey(Date.now());
-  const S = compute('all'), el = $('#stats');
+function shiftDay(n){
+  const today = dayKey(Date.now());
+  const d = new Date((dayPick || today) + 'T12:00:00'); d.setDate(d.getDate() + n);
+  const nextK = dayKey(d.getTime());
+  if (nextK > today) return;
+  dayPick = nextK; renderStats(true);
+}
+function renderDay(noAnimNow){
+  const today = dayKey(Date.now());
+  if (!dayPick || dayPick > today) dayPick = today;
+  const el = $('#stats');
+  const prevStrip = $('#dstrip'), prevScroll = prevStrip ? prevStrip.scrollLeft : null;
+  el.classList.toggle('no-reanim', !!noAnimNow || statsAnimated);
+  if (!noAnimNow) statsAnimated = true;
+  const S = compute('all');
   const ents = S.hist.filter(e => dayKey(e.startTimestamp) === dayPick).sort((a, b) => a.startTimestamp - b.startTimestamp);
   const tot = ents.reduce((a, e) => a + lisMs(e), 0), uniq = new Set(ents.map(e => e.songId)).size;
   const hrs = new Array(24).fill(0); ents.forEach(e => { hrs[new Date(e.startTimestamp).getHours()] += lisMs(e); }); const hmx = Math.max(1, ...hrs);
   const mins = {}; S.hist.forEach(e => { const k = dayKey(e.startTimestamp); mins[k] = (mins[k] || 0) + lisMs(e); });
   let mm = 1; for (let i = 0; i < 14; i++){ const k = dayKey(agoMs(i)); mm = Math.max(mm, mins[k] || 0); }
-  let strip = ''; for (let i = 13; i >= 0; i--){ const dt = new Date(agoMs(i)), k = dayKey(dt.getTime()); strip += '<button data-d="' + k + '" class="' + (k === dayPick ? 'on' : '') + '"><small>' + dt.toLocaleDateString(LOC(), { weekday: 'short' }) + '</small><b>' + dt.getDate() + '</b><i style="height:' + Math.max(3, Math.round((mins[k] || 0) / mm * 18)) + 'px' + ((mins[k] || 0) ? '' : ';opacity:.25') + '"></i></button>'; }
+  let strip = ''; for (let i = 13; i >= 0; i--){ const dt = new Date(agoMs(i)), k = dayKey(dt.getTime()); strip += '<button data-d="' + k + '" class="' + (k === dayPick ? 'on' : '') + '"><small>' + dt.toLocaleDateString(LOC(), { weekday: 'short' }) + '</small><b>' + dt.getDate() + '</b><i style="height:' + Math.max(4, Math.round((mins[k] || 0) / mm * 10)) + 'px' + ((mins[k] || 0) ? '' : ';opacity:.25') + '"></i></button>'; }
+  const isToday = dayPick >= today;
   el.innerHTML =
-    '<div class="daynav"><button class="rb" id="dprev" aria-label="Previous day">' + IC('left') + '</button><div class="dlabel"><b>' + h(dayLabel(dayPick)) + '</b><label class="dpick">Pick a date<input type="date" id="dinput" value="' + dayPick + '" max="' + dayKey(Date.now()) + '"></label></div><button class="rb" id="dnext" aria-label="Next day"><svg class="i rt180"><use href="#i-left"/></svg></button></div>' +
+    '<div class="daynav"><button class="rb" id="dprev" aria-label="Previous day">' + IC('left') + '</button><div class="dlabel"><b>' + h(dayLabel(dayPick)) + '</b><label class="dpick">Pick a date<input type="date" id="dinput" value="' + dayPick + '" max="' + today + '"></label></div><button class="rb" id="dnext" aria-label="Next day"' + (isToday ? ' disabled' : '') + '><svg class="i rt180"><use href="#i-left"/></svg></button></div>' +
     '<div class="daystrip" id="dstrip">' + strip + '</div>' +
     '<div class="grid"><div class="kpi"><b>' + (tot ? hm(tot) : '0 min') + '</b><span>Listening time</span></div><div class="kpi"><b>' + Math.max(ents.length, S.daily[dayPick] || 0) + '</b><span>Plays' + ((S.daily[dayPick] || 0) > ents.length ? ' (time covers ' + ents.length + ')' : '') + '</span></div>' +
     '<div class="kpi"><b>' + uniq + '</b><span>Different songs</span></div><div class="kpi"><b>' + (ents.length ? clock(ents[0].startTimestamp) : '-') + '</b><span>' + (ents.length ? 'First play · last ' + clock(ents[ents.length - 1].startTimestamp) : 'First play') + '</span></div></div>' +
@@ -593,9 +608,20 @@ function renderDay(){
       '<div class="card"><h3>What you played</h3>' + ents.slice().reverse().slice(0, 300).map((e, i) => { const n = S.names[e.songId] || {}; return '<div class="top dayrow tap" data-k="song" data-v="' + h(String(e.songId)) + '" style="--i:' + Math.min(i, 12) + '"><span class="tm">' + clock(e.startTimestamp) + '</span><div class="rt"><b>' + h(n.title || e.songTitle || ('Song ' + e.songId)) + '</b><span>' + h(n.artist || e.artistName || '') + (e.src === 'collied' ? ' · Collied' : '') + '</span></div><div class="rc">' + fmt(lisMs(e) / 1000) + '</div></div>'; }).join('') + '</div>'
       : '<div class="empty">' + emptyHtml('moon', 'Quiet day', 'Nothing was played on this day.') + '</div>');
   $('#dprev').onclick = () => shiftDay(-1); $('#dnext').onclick = () => shiftDay(1);
-  $('#dinput').onchange = e => { if (e.target.value){ dayPick = e.target.value; renderStats(); } };
-  el.querySelectorAll('#dstrip button').forEach(b => b.onclick = () => { dayPick = b.dataset.d; renderStats(); });
-  const act = $('#dstrip .on'); if (act) $('#dstrip').scrollLeft = act.offsetLeft - 120;
+  $('#dinput').onchange = e => { if (e.target.value){ dayPick = e.target.value > today ? today : e.target.value; renderStats(true); } };
+  el.querySelectorAll('#dstrip button').forEach(b => b.onclick = () => { if (dayPick === b.dataset.d) return; dayPick = b.dataset.d; renderStats(true); });
+  const ds = $('#dstrip'), act = $('#dstrip .on');
+  if (ds){
+    ds.style.scrollBehavior = 'auto';
+    if (prevScroll != null) ds.scrollLeft = prevScroll;
+    if (act){
+      const left = act.offsetLeft, right = left + act.offsetWidth;
+      if (prevScroll == null) ds.scrollLeft = Math.max(0, left - ds.clientWidth / 2 + act.offsetWidth / 2);
+      else if (left < ds.scrollLeft + 8) ds.scrollLeft = Math.max(0, left - 12);
+      else if (right > ds.scrollLeft + ds.clientWidth - 8) ds.scrollLeft = right - ds.clientWidth + 12;
+    }
+    ds.style.scrollBehavior = '';
+  }
   wireStats(S, el);
 }
 
@@ -1667,7 +1693,7 @@ function markCur(){ const t = queue[qi]; document.querySelectorAll('#list .row[d
 let qDeb = 0;
 $('#q').addEventListener('input', () => { clearTimeout(qDeb); qDeb = setTimeout(renderList, 140); });
 document.querySelectorAll('#chips button').forEach(b => b.onclick = () => { view = { k: b.dataset.v }; $('#q').value = ''; renderList(); });
-document.querySelectorAll('#pchips button').forEach(b => b.onclick = () => { period = b.dataset.p; document.querySelectorAll('#pchips button').forEach(x => x.classList.toggle('on', x === b)); renderStats(); });
+document.querySelectorAll('#pchips button').forEach(b => b.onclick = () => { period = b.dataset.p; document.querySelectorAll('#pchips button').forEach(x => x.classList.toggle('on', x === b)); renderStats(true); });
 
 // ================= adding songs =================
 function probe(file){
