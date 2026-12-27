@@ -968,7 +968,7 @@ html.mode-light #full:not(.aod){background:radial-gradient(ellipse 95% 48% at 50
 #m-art,#mini.open #m-art{width:46px;height:46px;border-radius:14px!important}
 #mini #m-play{width:44px;height:44px;border-radius:50%!important}
 #mini.paused #m-play{border-radius:50%!important}
-#mini #m-bar{display:block;position:absolute;left:14px;right:14px;bottom:0;height:2px;background:rgba(255,255,255,.14);border-radius:999px;overflow:hidden;pointer-events:none}
+#mini #m-bar{display:block;position:absolute;left:18px;right:18px;bottom:2px;height:2px;background:rgba(255,255,255,.14);border-radius:999px;overflow:hidden;pointer-events:none}
 #mini.open #m-bar{display:none}
 #m-fill{box-shadow:none;height:100%;border-radius:999px;transition:width .25s linear}
 html.mode-light #mini{box-shadow:0 10px 28px -10px rgba(18,22,34,.18);border:1px solid var(--line2)}
@@ -1021,6 +1021,16 @@ html.mode-light .emp-card{box-shadow:0 8px 24px -14px rgba(18,22,34,.12)}
   #list.agrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
   #mini{left:max(24px,calc(50% - 380px));right:max(24px,calc(50% - 380px))}
   #nav{padding-left:max(0px,calc(50% - 380px));padding-right:max(0px,calc(50% - 380px))}
+}
+@media (max-height:450px) and (orientation:landscape){
+  header#top{padding-top:calc(4px + env(safe-area-inset-top));padding-bottom:4px}
+  #gear,#back{min-height:38px;min-width:38px}
+  main{padding-top:calc(52px + env(safe-area-inset-top))}
+  #mini{height:50px;border-radius:16px!important}
+  #mini .m-head,#mini.open .m-head{height:50px;padding:0 8px}
+  #m-art,#mini.open #m-art{width:34px;height:34px;border-radius:10px!important}
+  #mini #m-play{width:36px;height:36px;min-width:36px;min-height:36px}
+  #mini #m-bar{left:12px;right:12px;bottom:2px}
 }
 
 

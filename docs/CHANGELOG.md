@@ -2,6 +2,22 @@
 
 All notable changes to **Collied** are documented here, ordered newest first.
 
+## v2.40 — Flagship UI Modernization, DSP Safety & Performance Overhaul
+
+- **Phase 1 — P0 Stability, Native Thread Safety & DSP Hardening:**
+  - Added `MEDIA_BUTTON` intent filter to `.MediaService` for lock-screen/headset controls.
+  - Added `content://` URI reference methods (`npRef` / `npDrop`), try-with-resources FD leak fix in `npPut`, and cached `cachedPos`/`cachedDur` + main-thread dispatch in `NativePlayer`.
+  - Hardened `Fx` and `WideDsp` with immutable `volatile Coeffs`, sample-rate clamping, `onFlush()`/`onReset()` buffer clears, denormal/non-finite sanitization, and `Math.tanh` soft limiting (preserving bit-exact `wet=0` passthrough). Expanded DSP test suite to 13/13 checks.
+  - Fixed `onPlayerError()` wake-lock release, `BassBoost` reuse per audio session, `MainActivity.onPause()` WebView lifecycle, Remix Blob/WAV URL leaks, strict backup restore allowlist validation, and 1-tap `#mini` → `#full` player open (fixing accidental seeks).
+- **Phase 2 — Flicker Fixes, Performance & P1/P2 Bug Fixes:**
+  - Eliminated 100Hz strobing in `prefers-reduced-motion` and `calm` modes, removed nested `backdrop-filter` from toggle switches, prevented `#full.dragging` blur flashes, and moved `.m-eq` bars to GPU `transform: scaleY()`.
+  - Optimized `dedupLocal()` and `histData()` from `O(N²)` to `O(N)` `Map` lookups; cached waveform `lo/hi` percentiles and CSS variables; capped `meta.js` reads (`0 bytes` for `.wav`, `≤ 4 MB` header otherwise).
+  - Hardened `sw.js` (skip range/`206` caching, `503 Offline` for missing non-HTML assets), set `manifest.json` orientation to `any`, lowered `#spa` `z-index` below sheets/toasts, fixed Light-mode WCAG contrast (`relLum`), fixed `window.NPM` scope in folder scan, validated `https://` updater links, and removed duplicate `i18n.js` keys.
+- **Phase 3 — Full Flagship UI Modernization:**
+  - Refined tonal surfaces across OLED Black, Dark, and Light modes with restrained glass borders, `tabular-nums`, `:focus-visible` rings, `≥44×44px` touch targets, `aria-label` on all sliders, and `role="status"` on `#toast`.
+  - Redesigned `#mini` as a floating `64px` pill with an inset `2px` progress bar, upgraded `#f-play` to a sleek circular `68px` button, added matching frosted pills to `#f-close`/`#f-qtop`, replaced heavy lyrics blur with a zero-blur ambient mesh + GPU spotlight highlight, added icon+CTA empty states across all views, and added compact landscape (`844×390`), narrow (`320px`), tablet (`768px`), and desktop (`1100px`) responsive layouts.
+- **Cache:** Bumped `sw.js` cache to `collied-v240`.
+
 ## v2.35 — Theme Modes, Full Palette, Lyrics Fix & Long-Track Protection
 
 - **Theme modes & 18-colour palette:** Added **OLED Black**, **Dark** (soft charcoal slate), and **Light** (crisp daylight) modes in `Settings > Look` with zero-flash boot application and dynamic `theme-color` updates. Added 18 curated accent swatches tuned for dark and light modes, **Dynamic** album-art accent (lightness-adjusted per mode), a **Custom** hex picker, and automatic contrast-safe `--on-ac` foreground calculation.
