@@ -269,7 +269,8 @@ html.noanim #lpage>.glow{display:none}
 
 /* v1.9b lyrics + swipe */
 #full.lyr-on .f-art,#full.lyr-on .f-art.swap,#full.lyr-on .f-art.swl,#full.lyr-on .f-art.swr,#full.lyr-on .f-art.dtap{animation:none!important}
-.lp-bg{position:absolute;inset:0;background:center/cover no-repeat;filter:blur(38px) brightness(.38) saturate(1.2);transform:scale(1.3);z-index:0;transition:background-image .4s}
+.lp-bg{position:absolute;inset:0;background:center/cover no-repeat;opacity:.22;filter:saturate(1.25);transform:scale(1.08);z-index:0;transition:background-image .4s}
+.lp-bg::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 90% 60% at 20% 10%,color-mix(in srgb,var(--aura,var(--ac)) 28%,transparent),transparent 65%),radial-gradient(ellipse 80% 60% at 85% 90%,color-mix(in srgb,var(--ac2) 26%,transparent),transparent 65%),linear-gradient(180deg,rgba(8,9,13,.62),rgba(8,9,13,.88))}
 #lpage.black .lp-bg{display:none}
 #lpage.black{padding-top:calc(6px + env(safe-area-inset-top))}
 #lpage.black #lyr p{color:rgba(255,255,255,.2);font-weight:600;letter-spacing:.2px}
@@ -926,4 +927,100 @@ html.mode-light .ac-sw.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--c)}
   .kpi b{font-size:22px}
   .kpi span{font-size:12px;line-height:1.3;display:block}
 }
+
+/* ============================================================================
+   Phase 3: Full Flagship UI Modernization (Tier 1 + Tier 2 + Tier 3)
+   ============================================================================ */
+
+/* Tier 1/2: Clean tonal elevation & restrained glass borders */
+:root{--s1:#101014;--s2:#18181f;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.13);--ge:inset 0 1px 0 rgba(255,255,255,calc(.14 * var(--ed)))}
+html.mode-dark{--s1:#151821;--s2:#1e222e;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.12)}
+html.mode-light{--s1:#ffffff;--s2:#eceef4;--line:rgba(20,23,31,.08);--line2:rgba(20,23,31,.13)}
+
+.card,.kpi,.tcard{border-color:var(--line);box-shadow:0 6px 20px -12px rgba(0,0,0,.45)}
+#list .row,.alb{border-color:var(--line);box-shadow:none}
+html.mode-dark .card,html.mode-dark .kpi,html.mode-dark .tcard{box-shadow:0 8px 24px -14px rgba(0,0,0,.55)}
+html.mode-light .card,html.mode-light .kpi,html.mode-light .tcard{box-shadow:0 4px 16px -10px rgba(18,22,34,.10)}
+
+/* Tier 1: Tabular numerals on all counters, timers, KPIs & readouts */
+.rc,.kpi b,.kpi span,.top .n,.top .rc,.top .rc b,.f-times,.m-tm,.tv,.tm,.le-tm,.le-t,.le-big,.dna-pills b,#f-cur,#f-dur,#m-cur,#m-left,.sl2 b{font-variant-numeric:tabular-nums}
+
+/* Tier 1: Keyboard focus-visible rings */
+:is(button,input,label.btn,select,textarea):focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+
+/* Tier 1: Minimum readable metadata font sizes (>= 12px) */
+.axis,.daystrip button small,.f-ext button,.m-tm,.bgap,.isec,.dna-pills small,.dna-obs small,.le-nx small,.le-pk small,.spa-note,.spabtn small{font-size:12px}
+
+/* Tier 1: Comfortable >= 44x44px touch targets */
+.more,#gear,#back,#lp-back,#f-heart,.f-top button,.tn-step,.qrow .grip,.le-m{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+#gear{margin-left:auto;padding:0;border-radius:50%}
+#gear:active,#back:active,#lp-back:active,.more:active{background:rgba(255,255,255,.08)}
+html.mode-light #gear:active,html.mode-light #back:active,html.mode-light #lp-back:active,html.mode-light .more:active{background:rgba(20,23,31,.06)}
+
+/* Tier 2: Zero-blur ambient mesh backdrop on Full Player */
+#full{background:radial-gradient(ellipse 95% 48% at 50% 0%,color-mix(in srgb,var(--aura,var(--ac)) 18%,transparent),transparent 72%),radial-gradient(ellipse 80% 42% at 85% 95%,color-mix(in srgb,var(--ac2) 14%,transparent),transparent 72%),var(--bg)}
+html.mode-light #full:not(.aod){background:radial-gradient(ellipse 95% 48% at 50% 0%,color-mix(in srgb,var(--aura,var(--ac)) 12%,transparent),transparent 70%),var(--bg)}
+
+/* Tier 3: Floating pill mini-player with subtle bottom progress bar */
+#mini{left:12px;right:12px;height:64px;border-radius:20px!important;box-shadow:0 12px 32px -12px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,255,255,.12);border:1px solid var(--line2)}
+#mini.open{height:156px;border-radius:26px!important}
+#mini .m-head,#mini.open .m-head{height:64px;padding:0 10px 0 9px}
+#m-art,#mini.open #m-art{width:46px;height:46px;border-radius:14px!important}
+#mini #m-play{width:44px;height:44px;border-radius:50%!important}
+#mini.paused #m-play{border-radius:50%!important}
+#mini #m-bar{display:block;position:absolute;left:14px;right:14px;bottom:0;height:2px;background:rgba(255,255,255,.14);border-radius:999px;overflow:hidden;pointer-events:none}
+#mini.open #m-bar{display:none}
+#m-fill{box-shadow:none;height:100%;border-radius:999px;transition:width .25s linear}
+html.mode-light #mini{box-shadow:0 10px 28px -10px rgba(18,22,34,.18);border:1px solid var(--line2)}
+html.mode-light #mini #m-bar{background:rgba(20,23,31,.12)}
+
+/* Tier 3: Matching frosted pill backing on full-player top controls */
+.f-stage:before{height:140px;background:linear-gradient(180deg,rgba(0,0,0,.58) 0%,rgba(0,0,0,.18) 65%,transparent 100%)}
+.f-top{left:12px;right:12px;top:calc(10px + env(safe-area-inset-top))}
+.f-top button{width:44px;height:44px;border-radius:50%;background:rgba(12,13,18,.52);color:#fff;border:1px solid rgba(255,255,255,.18);box-shadow:0 6px 18px -6px rgba(0,0,0,.5)}
+.f-top button:active{transform:scale(.88);background:rgba(255,255,255,.18)}
+.f-top .chip{width:auto;min-width:0;padding:6px 14px;background:rgba(12,13,18,.62);border:1px solid rgba(255,255,255,.18);color:var(--ac)}
+html.mode-light .f-top button{background:rgba(255,255,255,.82);color:#14171f;border:1px solid rgba(20,23,31,.12);box-shadow:0 6px 16px -6px rgba(18,22,34,.18)}
+
+/* Tier 3: Sleek circular 68px play button with crisp micro-press */
+.f-ctl .big,#full.paused .f-ctl .big{width:68px;height:68px;border-radius:50%!important;box-shadow:0 12px 28px -8px color-mix(in srgb,var(--ac) 52%,transparent);transition:transform .22s var(--spring),box-shadow .22s}
+.f-ctl .big:active{transform:scale(.90)}
+.f-ctl .big .i{width:28px;height:28px}
+
+/* Tier 3: Spotlight-style lyrics (GPU opacity + transform, zero text-shadow repaint lag) */
+#lyr p{transition:opacity .32s var(--ease),transform .38s var(--ease),color .32s ease;opacity:.38;transform:scale(.97);transform-origin:left center}
+#lyr p.past{opacity:.48;transform:scale(.98)}
+#lyr p.on{opacity:1;transform:scale(1.06);color:#fff;text-shadow:none!important}
+#lpage #lyr p{transition:opacity .38s var(--ease),transform .42s var(--ease),color .32s ease;text-shadow:none!important}
+#lpage #lyr p.on{opacity:1;transform:scale(1.06);text-shadow:none!important}
+html.mode-light #full:not(.aod) #lyr p.on,html.mode-light #lpage.black #lyr p.on{color:#14171f;text-shadow:none!important}
+
+/* Tier 3: Polished Empty States */
+.empty{padding:44px 16px}
+.emp-card{max-width:340px;margin:0 auto;padding:30px 24px;border-radius:24px;background:var(--s1);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;box-shadow:0 10px 30px -18px rgba(0,0,0,.5)}
+.emp-ico{width:56px;height:56px;border-radius:18px;background:color-mix(in srgb,var(--ac) 14%,transparent);color:var(--ac);display:grid;place-items:center;margin-bottom:4px;border:1px solid color-mix(in srgb,var(--ac) 26%,transparent)}
+.emp-ico .i{width:26px;height:26px}
+.emp-t{font-size:17px;font-weight:700;color:var(--tx);letter-spacing:-.2px;line-height:1.25}
+.emp-s{margin:0;font-size:13.5px;color:var(--mu);line-height:1.5;max-width:260px}
+.emp-a{margin-top:8px}.emp-a .btn{margin:0}
+html.mode-light .emp-card{box-shadow:0 8px 24px -14px rgba(18,22,34,.12)}
+
+/* Tier 2: Tablet (>= 768px) & Desktop (>= 1100px) responsive layout */
+@media (min-width:768px){
+  header#top{padding-left:max(20px,calc(50% - 380px));padding-right:max(20px,calc(50% - 380px))}
+  main{max-width:760px;margin:0 auto;padding-left:20px;padding-right:20px}
+  #list.agrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  #mini{left:max(16px,calc(50% - 340px));right:max(16px,calc(50% - 340px));width:auto}
+  #nav{padding-left:max(0px,calc(50% - 340px));padding-right:max(0px,calc(50% - 340px))}
+  .sh-box{left:max(0px,calc(50% - 280px));right:max(0px,calc(50% - 280px));width:auto;border-radius:26px 26px 0 0}
+  .chips{-webkit-mask-image:none;mask-image:none;padding-right:0}
+}
+@media (min-width:1100px){
+  header#top{padding-left:max(24px,calc(50% - 520px));padding-right:max(24px,calc(50% - 520px))}
+  main{max-width:1040px;padding-left:24px;padding-right:24px}
+  #list.agrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  #mini{left:max(24px,calc(50% - 380px));right:max(24px,calc(50% - 380px))}
+  #nav{padding-left:max(0px,calc(50% - 380px));padding-right:max(0px,calc(50% - 380px))}
+}
+
 

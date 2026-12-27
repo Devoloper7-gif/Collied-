@@ -79,11 +79,11 @@ r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
       <div class="slist card col"><div class="gl">Font</div><div class="pre" id="t-font"></div></div>
       <div class="slist card col"><div class="gl">Surface style</div><div class="pre" id="t-surf"><button data-s="glass">Frosted glass</button><button data-s="soft">Soft</button><button data-s="flat">Flat</button></div>
         <button class="btn lk" id="surftune">Tune surface</button>
-        <div id="glbox" hidden><div class="gl">Blur <b id="v-blur"></b></div><input type="range" id="gl-blur" min="0" max="30" step="1">
-        <div class="gl">Transparency <b id="v-tint"></b></div><input type="range" id="gl-tint" min="20" max="90" step="1">
-        <div class="gl">Edge light <b id="v-edge"></b></div><input type="range" id="gl-edge" min="0" max="200" step="5"></div>
-        <div id="sobox" hidden><div class="gl">Softness <b id="v-soft"></b></div><input type="range" id="so-int" min="0" max="200" step="5">
-        <div class="gl">Roundness <b id="v-rad"></b></div><input type="range" id="so-rad" min="8" max="28" step="1"></div>
+        <div id="glbox" hidden><div class="gl">Blur <b id="v-blur"></b></div><input type="range" id="gl-blur" min="0" max="30" step="1" aria-label="Blur strength">
+        <div class="gl">Transparency <b id="v-tint"></b></div><input type="range" id="gl-tint" min="20" max="90" step="1" aria-label="Glass transparency">
+        <div class="gl">Edge light <b id="v-edge"></b></div><input type="range" id="gl-edge" min="0" max="200" step="5" aria-label="Edge highlight intensity"></div>
+        <div id="sobox" hidden><div class="gl">Softness <b id="v-soft"></b></div><input type="range" id="so-int" min="0" max="200" step="5" aria-label="Surface softness">
+        <div class="gl">Roundness <b id="v-rad"></b></div><input type="range" id="so-rad" min="8" max="28" step="1" aria-label="Corner roundness"></div>
         <button class="btn lk" id="surfreset">Reset appearance</button>
         <button class="btn lk" id="fixbtn">Repair display</button></div>
       <div class="slist card col"><div class="gl">Animations</div><div class="pre" id="t-anim"><button data-a="full">Full</button><button data-a="calm">Calm</button><button data-a="off">Off</button></div></div>
@@ -142,7 +142,7 @@ r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
   <div class="f-top"><button id="f-close" aria-label="Close"><svg class="i"><use href="#i-down"/></svg></button><button id="f-sleep" class="chip" aria-label="Sleep timer" hidden></button><button id="f-qtop" aria-label="Up next"><svg class="i"><use href="#i-queue"/></svg></button></div>
   <div class="f-stage"><div class="f-art art" id="f-art"></div><div id="lyr" hidden></div></div>
   <div class="f-t"><div class="f-tt"><b id="f-title"></b><span id="f-artist"></span></div><button id="f-heart" aria-label="Like"><svg class="i"><use href="#i-heart"/></svg></button></div>
-  <canvas id="f-wave" aria-label="Song wave, drag to seek"></canvas><input id="f-seek" type="range" min="0" max="1000" value="0"><div class="f-times"><span id="f-cur">0:00</span><span id="f-dur">0:00</span></div>
+  <canvas id="f-wave" aria-label="Song wave, drag to seek"></canvas><input id="f-seek" type="range" min="0" max="1000" value="0" aria-label="Seek position"><div class="f-times"><span id="f-cur">0:00</span><span id="f-dur">0:00</span></div>
   <div class="f-ctl"><button id="f-shuf" aria-label="Shuffle"><svg class="i"><use href="#i-shuffle"/></svg></button><button id="f-prev" aria-label="Previous"><svg class="i"><use href="#i-prev"/></svg></button><button id="f-play" class="big" aria-label="Play or pause"><svg class="i"><use href="#i-play"/></svg></button><button id="f-next" aria-label="Next"><svg class="i"><use href="#i-next"/></svg></button><button id="f-rep" aria-label="Repeat"><svg class="i"><use href="#i-repeat"/></svg></button></div>
   <div class="f-ext">
     <button id="f-tune" aria-label="Speed and pitch"><svg class="i"><use href="#i-gauge"/></svg><span>Speed</span></button>
@@ -157,6 +157,6 @@ r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
 <div id="sheet" hidden><div class="sh-bg"></div><div class="sh-box"></div></div>
 <nav id="nav"><button data-t="tab-lib" class="on">Library</button><button data-t="tab-stats">Stats</button></nav>
 
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <script src="i18n.js"></script><script src="manual.js"></script><script src="meta.js"></script><script src="app.js"></script>
 </body></html>

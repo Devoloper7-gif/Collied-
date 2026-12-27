@@ -456,10 +456,13 @@ function tween(el, to, dec, suf){
   const t0 = performance.now(), D = 800;
   (function f(t){ const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3); el.textContent = (to * e).toLocaleString(LOC(), { minimumFractionDigits: dec, maximumFractionDigits: dec }) + suf; if (k < 1) requestAnimationFrame(f); })(t0);
 }
+function emptyHtml(icon, title, sub, cta){
+  return '<div class="emp-card"><div class="emp-ico">' + IC(icon) + '</div><b class="emp-t">' + h(title) + '</b>' + (sub ? '<p class="emp-s">' + h(sub) + '</p>' : '') + (cta ? '<div class="emp-a">' + cta + '</div>' : '') + '</div>';
+}
 function renderStats(){
   if (period === 'day'){ renderDay(); return; }
   const S = compute(period), el = $('#stats');
-  if (!S.plays){ el.innerHTML = '<div class="empty">No plays in this period.<br>Import a Rhythm backup in <b>Backup</b>, or just play something.</div>'; return; }
+  if (!S.plays){ el.innerHTML = '<div class="empty">' + emptyHtml('wave', 'No listening stats yet', 'Play a song in Collied or import a Rhythm backup to see your charts and Listening DNA.', '<label class="btn pri" for="addfiles">' + IC('plus') + 'Add songs</label>') + '</div>'; return; }
   const rows = (obj, nameFn, n, kind) => Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, n).map((e, i) => { const nm = nameFn(e[0]); return '<div class="top tap" data-k="' + kind + '" data-v="' + h(e[0]) + '" style="--i:' + i + '"><span class="n">' + (i + 1) + '</span><div class="rt"><b>' + nm[0] + '</b>' + (nm[1] ? '<span>' + nm[1] + '</span>' : '') + '</div><div class="rc"><b>' + e[1] + '</b> plays</div></div>'; }).join('');
   const spanD = period === '7' ? 7 : 30;
   const bars = []; const dd = new Date(); dd.setDate(dd.getDate() - (spanD - 1)); let mx = 1;
@@ -572,7 +575,7 @@ function renderDay(){
     '<div class="kpi"><b>' + uniq + '</b><span>Different songs</span></div><div class="kpi"><b>' + (ents.length ? clock(ents[0].startTimestamp) : '-') + '</b><span>' + (ents.length ? 'First play · last ' + clock(ents[ents.length - 1].startTimestamp) : 'First play') + '</span></div></div>' +
     (ents.length ? '<div class="card"><h3>Through the day</h3><div class="bars hr">' + hrs.map((v, i) => '<i class="' + (v ? '' : 'z') + '" style="--i:' + i + ';height:' + Math.max(3, Math.round(v / hmx * 100)) + '%"></i>').join('') + '</div><div class="axis"><span>12 am</span><span>12 pm</span><span>11 pm</span></div></div>' +
       '<div class="card"><h3>What you played</h3>' + ents.slice().reverse().slice(0, 300).map((e, i) => { const n = S.names[e.songId] || {}; return '<div class="top dayrow tap" data-k="song" data-v="' + h(String(e.songId)) + '" style="--i:' + Math.min(i, 12) + '"><span class="tm">' + clock(e.startTimestamp) + '</span><div class="rt"><b>' + h(n.title || e.songTitle || ('Song ' + e.songId)) + '</b><span>' + h(n.artist || e.artistName || '') + (e.src === 'collied' ? ' · Collied' : '') + '</span></div><div class="rc">' + fmt(lisMs(e) / 1000) + '</div></div>'; }).join('') + '</div>'
-      : '<div class="empty">Nothing was played on this day.</div>');
+      : '<div class="empty">' + emptyHtml('moon', 'Quiet day', 'Nothing was played on this day.') + '</div>');
   $('#dprev').onclick = () => shiftDay(-1); $('#dnext').onclick = () => shiftDay(1);
   $('#dinput').onchange = e => { if (e.target.value){ dayPick = e.target.value; renderStats(); } };
   el.querySelectorAll('#dstrip button').forEach(b => b.onclick = () => { dayPick = b.dataset.d; renderStats(); });
@@ -1392,20 +1395,20 @@ function renderList(){
   const songs = list => { const arr = filt(list); arr.forEach((t, i) => el.appendChild(rowEl(t, arr, i))); markCur(); return arr; };
   if (view.k === 'songs'){
     setSub(false, 'Library');
-    if (!tracks.length){ emp.hidden = false; emp.innerHTML = 'No songs yet.<br><label class="btn pri" for="addfiles">' + IC('plus') + 'Add songs</label>'; return; }
+    if (!tracks.length){ emp.hidden = false; emp.innerHTML = emptyHtml('music', 'Your library is empty', 'Add audio files from your device or choose a music folder in Settings.', '<label class="btn pri" for="addfiles">' + IC('plus') + 'Add songs</label>'); return; }
     songs(sortTracks(tracks));
   } else if (view.k === 'remix'){
     setSub(false, 'Library'); const l = tracks.filter(t => t.remix).sort(byTitle);
-    if (!l.length){ emp.hidden = false; emp.innerHTML = 'No remixes yet.<br>Open <b>Settings > Advanced > Remix</b> to mix two songs.'; return; }
+    if (!l.length){ emp.hidden = false; emp.innerHTML = emptyHtml('wave', 'No remixes yet', 'Blend two songs with crossfade or beat overlay right on your device.', '<button class="btn pri" type="button" id="emp-rmx">' + IC('plus') + 'Open Remix Studio</button>'); const er = $('#emp-rmx'); if (er) er.onclick = () => { const b = $('#rmxopen'); if (b) b.click(); }; return; }
     songs(l);
   } else if (view.k === 'favs'){
     setSub(false, 'Library'); const l = favs.map(trBySid).filter(Boolean);
-    if (!l.length){ emp.hidden = false; emp.innerHTML = 'No favourites yet.<br>Open a song\'s menu and choose <b>Add to favourites</b>.'; return; }
+    if (!l.length){ emp.hidden = false; emp.innerHTML = emptyHtml('heart', 'No favourites yet', 'Tap the heart on any song to keep your go-to tracks here.'); return; }
     songs(l);
   } else if (view.k === 'pls'){
     setSub(false, 'Library');
     const b = document.createElement('button'); b.className = 'btn pri'; b.innerHTML = IC('plus') + 'New playlist'; b.onclick = () => newPlaylist(); sa.hidden = false; sa.appendChild(b);
-    if (!pls.length){ emp.hidden = false; emp.innerHTML = 'No playlists yet.<br>Import a Rhythm backup to bring yours in, or create one.'; }
+    if (!pls.length){ emp.hidden = false; emp.innerHTML = emptyHtml('queue', 'No playlists yet', 'Create your first playlist or import a Rhythm backup.'); }
     pls.forEach((p, i) => { const have = p.sids.filter(s => trBySid(s)).length; const r = document.createElement('div'); r.className = 'row'; r.style.setProperty('--i', Math.min(i, 14)); r.innerHTML = '<div class="art">' + IC('music') + '</div><div class="rt"><b></b><span></span></div><button class="more" aria-label="Options">' + IC('more') + '</button>'; $('b', r).textContent = p.name; $('span', r).textContent = have + ' of ' + p.sids.length + ' songs on this phone' + (p.src === 'rhythm' ? ' · from Rhythm' : '');
       const first = p.sids.map(trBySid).find(t => t && t.art); if (first) lazyArt($('.art', r), first);
       r.onclick = e => { if (e.target.closest('.more')) return; openSub({ k: 'pl', id: p.id }); };
@@ -1413,8 +1416,8 @@ function renderList(){
   } else if (view.k === 'albums'){
     setSub(false, 'Library'); const m = {}; tracks.forEach(t => { const a = (t.album || '').trim() || 'Unknown album'; (m[a] = m[a] || []).push(t); });
     const names = Object.keys(m).sort((a, b) => a === 'Unknown album' ? 1 : b === 'Unknown album' ? -1 : a.localeCompare(b)).filter(n => !q || norm(n + ' ' + m[n].map(t => t.artist).join(' ')).includes(q));
-    if (!tracks.length){ emp.hidden = false; emp.innerHTML = 'No songs yet.<br><label class="btn pri" for="addfiles">' + IC('plus') + 'Add songs</label>'; return; }
-    if (!names.length){ emp.hidden = false; emp.textContent = 'No albums found.'; }
+    if (!tracks.length){ emp.hidden = false; emp.innerHTML = emptyHtml('image', 'No albums yet', 'Albums appear automatically as soon as you add songs.', '<label class="btn pri" for="addfiles">' + IC('plus') + 'Add songs</label>'); return; }
+    if (!names.length){ emp.hidden = false; emp.innerHTML = emptyHtml('search', 'No albums found', 'Try a different search term.'); }
     names.forEach((n, i) => {
       const l = m[n], ars = [...new Set(l.map(t => t.artist))], r = document.createElement('div'); r.className = 'alb'; r.style.setProperty('--i', Math.min(i, 14));
       r.innerHTML = '<div class="art"></div><b></b><span></span>'; lazyArt($('.art', r), l.find(t => t.art) || { title: n });
@@ -1426,7 +1429,7 @@ function renderList(){
   } else if (view.k === 'artists'){
     setSub(false, 'Library'); const m = {}; tracks.forEach(t => { (m[t.artist] = m[t.artist] || []).push(t); });
     const names = Object.keys(m).sort((a, b) => a.localeCompare(b)).filter(n => !q || norm(n).includes(q));
-    if (!names.length){ emp.hidden = false; emp.textContent = 'No artists yet.'; }
+    if (!names.length){ emp.hidden = false; emp.innerHTML = emptyHtml(q ? 'search' : 'music', q ? 'No artists found' : 'No artists yet', q ? 'Try a different search term.' : 'Add songs to see your artists grouped here.'); }
     names.forEach((n, i) => { const r = document.createElement('div'); r.className = 'row'; r.style.setProperty('--i', Math.min(i, 14)); r.innerHTML = '<div class="art"></div><div class="rt"><b></b><span></span></div>'; lazyArt($('.art', r), m[n].find(t => t.art) || { title: n }); $('b', r).textContent = n; $('span', r).textContent = m[n].length + (m[n].length === 1 ? ' song' : ' songs'); r.onclick = () => openSub({ k: 'artist', name: n }); el.appendChild(r); });
     $('#libbar').hidden = false;
   } else if (view.k === 'pl'){
@@ -1437,7 +1440,7 @@ function renderList(){
     const ad = document.createElement('button'); ad.className = 'btn'; ad.innerHTML = IC('plus') + 'Add songs'; ad.onclick = () => pickForPlaylist(p);
     sa.hidden = false; sa.appendChild(play); sa.appendChild(sh); sa.appendChild(ad);
     if (l.length > 1){ const ro = document.createElement('button'); ro.className = 'btn'; ro.innerHTML = IC('grip') + 'Reorder'; ro.onclick = () => reorderPlaylist(p); sa.appendChild(ro); }
-    if (!l.length){ emp.hidden = false; emp.textContent = tracks.length ? 'No songs here yet. Tap Add songs to pick from your library.' : 'No songs on this phone yet. Add songs in Library first.'; } else songs(l);
+    if (!l.length){ emp.hidden = false; emp.innerHTML = emptyHtml('queue', 'Playlist is empty', tracks.length ? 'Tap Add songs to pick tracks from your library.' : 'Add songs in Library first.'); } else songs(l);
   } else if (view.k === 'artist'){
     setSub(true, view.name); songs(tracks.filter(t => t.artist === view.name).sort(byTitle));
   }
