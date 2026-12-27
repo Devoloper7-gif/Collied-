@@ -124,6 +124,16 @@ jobs:
               }
 
               static File songFile(Context c, String id) { return new File(songDir(c), safe(id)); }
+              static Uri songUri(Context c, String id) {
+                  File f = songFile(c, id);
+                  if (f.exists()) return Uri.fromFile(f);
+                  try {
+                      String u = c.getSharedPreferences("collied_refs", Context.MODE_PRIVATE).getString(safe(id), null);
+                      if (u != null && u.startsWith("content://")) return Uri.parse(u);
+                  } catch (Exception ignored) { }
+                  return null;
+              }
+              static boolean hasSong(Context c, String id) { return songUri(c, id) != null; }
 
               private static File songDir(Context c) { File d = new File(c.getCacheDir(), "songs"); if (!d.exists()) d.mkdirs(); return d; }
               private static String safe(String id) { return id == null ? "x" : id.replaceAll("[^A-Za-z0-9_-]", "_"); }
@@ -187,6 +197,40 @@ jobs:
                   }, "collied-wave").start();
               }
 
+              /** Registers a content:// URI reference so the native player reads the original file without copying */
+              @PluginMethod
+              public void npRef(PluginCall call) {
+                  String id = safe(call.getString("id"));
+                  String uri = call.getString("uri", "");
+                  if (uri == null || !uri.startsWith("content://")) {
+                      JSObject o = new JSObject(); o.put("ok", false); call.resolve(o); return;
+                  }
+                  try {
+                      getContext().getSharedPreferences("collied_refs", Context.MODE_PRIVATE).edit().putString(id, uri).apply();
+                      JSObject o = new JSObject(); o.put("ok", true); call.resolve(o);
+                  } catch (Exception e) { call.reject("ref: " + e); }
+              }
+
+              /** Deletes copied cache file and/or stored content:// URI reference for a track */
+              @PluginMethod
+              public void npDrop(PluginCall call) {
+                  String id = safe(call.getString("id"));
+                  boolean copy = Boolean.TRUE.equals(call.getBoolean("copy", false));
+                  boolean ref = Boolean.TRUE.equals(call.getBoolean("ref", false));
+                  try {
+                      if (copy) {
+                          File f = new File(songDir(getContext()), id);
+                          if (f.exists()) f.delete();
+                          File part = new File(songDir(getContext()), id + ".part");
+                          if (part.exists()) part.delete();
+                      }
+                      if (ref) {
+                          getContext().getSharedPreferences("collied_refs", Context.MODE_PRIVATE).edit().remove(id).apply();
+                      }
+                      JSObject o = new JSObject(); o.put("ok", true); call.resolve(o);
+                  } catch (Exception e) { call.reject("drop: " + e); }
+              }
+
               /** Is this song already copied next to the player (same size)? */
               @PluginMethod
               public void npHas(PluginCall call) {
@@ -206,11 +250,11 @@ jobs:
                       File part = new File(dir, nm + ".part");
                       Double off = call.getDouble("off", 0.0);
                       byte[] data = Base64.decode(call.getString("b64", ""), Base64.DEFAULT);
-                      java.io.RandomAccessFile raf = new java.io.RandomAccessFile(part, "rw");
-                      if (off != null && off.longValue() == 0) raf.setLength(0);
-                      raf.seek(off == null ? 0 : off.longValue());
-                      raf.write(data);
-                      raf.close();
+                      try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(part, "rw")) {
+                          if (off != null && off.longValue() == 0) raf.setLength(0);
+                          raf.seek(off == null ? 0 : off.longValue());
+                          raf.write(data);
+                      }
                       if (Boolean.TRUE.equals(call.getBoolean("last", false))) {
                           File fin = new File(dir, nm);
                           if (fin.exists()) fin.delete();
@@ -243,10 +287,12 @@ jobs:
 
               @PluginMethod
               public void npLoad(PluginCall call) {
-                  File f = new File(songDir(getContext()), safe(call.getString("id")));
-                  if (!f.exists()) { call.reject("missing"); return; }
-                  f.setLastModified(System.currentTimeMillis());
-                  NativePlayer.get(getContext()).load(call.getString("id"), f);
+                  String id = call.getString("id");
+                  Uri u = songUri(getContext(), id);
+                  if (u == null) { call.reject("missing"); return; }
+                  File f = songFile(getContext(), id);
+                  if (f.exists()) f.setLastModified(System.currentTimeMillis());
+                  NativePlayer.get(getContext()).load(id, u);
                   call.resolve();
               }
 
@@ -1166,7 +1212,7 @@ jobs:
               private boolean advance() {
                   while (!up.isEmpty()) {
                       Item it = up.remove(0);
-                      if (!MediaControlPlugin.songFile(ctx, it.id).exists()) continue;
+                      if (!MediaControlPlugin.hasSong(ctx, it.id)) continue;
                       prevItem = curItem; curItem = it;
                       playItem(it, false);
                       return true;
@@ -1177,7 +1223,7 @@ jobs:
               /** Previous song, straight from here */
               private boolean goBack() {
                   Item pv = prevItem;
-                  if (pv == null || !MediaControlPlugin.songFile(ctx, pv.id).exists()) return false;
+                  if (pv == null || !MediaControlPlugin.hasSong(ctx, pv.id)) return false;
                   if (curItem != null) up.add(0, curItem);
                   curItem = pv; prevItem = null;
                   playItem(pv, true);
@@ -1185,22 +1231,26 @@ jobs:
               }
 
               private void playItem(Item it, boolean back) {
+                  Uri u = MediaControlPlugin.songUri(ctx, it.id);
+                  if (u == null) return;
                   File f = MediaControlPlugin.songFile(ctx, it.id);
                   ExoPlayer x = player();
                   id = it.id;
                   MediaService.title = it.title; MediaService.artist = it.artist; MediaService.album = it.album;
                   MediaService.art = MediaControlPlugin.decode(it.art); MediaService.durMs = 0; MediaService.posMs = it.start;
-                  x.setMediaItem(MediaItem.fromUri(Uri.fromFile(f)));
+                  cachedPos = it.start; cachedDur = 0;
+                  x.setMediaItem(MediaItem.fromUri(u));
                   x.setPlaybackParameters(new PlaybackParameters((float) it.speed, (float) it.pitch));
                   x.prepare();
                   if (it.start > 0) x.seekTo(it.start);
                   userPaused = false; resumeTries = 0;
                   x.setPlayWhenReady(true);
-                  f.setLastModified(System.currentTimeMillis());
+                  if (f.exists()) f.setLastModified(System.currentTimeMillis());
                   JSObject o = new JSObject(); o.put("ev", "advance"); o.put("id", it.id); o.put("back", back);
                   MediaControlPlugin.emitNp(o);
                   pwr = true; pushState();
               }
+              private volatile long cachedPos = 0, cachedDur = 0;
 
               /** A song that played to its end is written down here, so Stats can count it even when the page was asleep */
               private void logPlay(String songId, long durMs) {
@@ -1233,10 +1283,11 @@ jobs:
               private final Runnable tick = new Runnable() {
                   @Override public void run() {
                       if (!ticking || p == null) return;
-                      long pos = p.getCurrentPosition(), dur = dur();
+                      long pos = p.getCurrentPosition(), d = dur();
+                      cachedPos = pos; cachedDur = d;
                       MediaService.posMs = pos;
                       JSObject o = new JSObject();
-                      o.put("ev", "time"); o.put("pos", (double) pos); o.put("dur", (double) dur); o.put("playing", pwr);
+                      o.put("ev", "time"); o.put("pos", (double) pos); o.put("dur", (double) d); o.put("playing", pwr);
                       MediaControlPlugin.emitNp(o);
                       h.postDelayed(this, 250);
                   }
@@ -1253,27 +1304,29 @@ jobs:
 
               private void pushState() {
                   long pos = p == null ? 0 : p.getCurrentPosition();
-                  MediaService.nativeState(pwr, pos, dur());
+                  long d = dur();
+                  cachedPos = pos; cachedDur = d;
+                  MediaService.nativeState(pwr, pos, d);
                   JSObject o = new JSObject();
-                  o.put("ev", "state"); o.put("playing", pwr); o.put("pos", (double) pos); o.put("dur", (double) dur());
+                  o.put("ev", "state"); o.put("playing", pwr); o.put("pos", (double) pos); o.put("dur", (double) d);
                   MediaControlPlugin.emitNp(o);
               }
 
               /** Echo and reverb made by Collied itself (not a system effect), so the phone's own Dolby/equalizer is never touched. */
               static final class Fx extends BaseAudioProcessor {
                   volatile float echo = 0f, rev = 0f;
+                  private float echoCur = 0f, revCur = 0f, alpha = 0.002f;
                   private int ch = 2;
                   private float[][] eb; private int[] ep;
                   private float[][][] cb; private int[][] cp;
                   private float[][][] ab; private int[][] ap;
 
-                  @Override protected AudioFormat onConfigure(AudioFormat f) throws UnhandledAudioFormatException {
-                      if (f.encoding != C.ENCODING_PCM_16BIT) throw new UnhandledAudioFormatException(f);
-                      ch = Math.max(1, f.channelCount); alloc(f.sampleRate); return f;
+                  @Override protected AudioFormat onConfigure(AudioFormat f) {
+                      if (f.encoding != C.ENCODING_PCM_16BIT || f.channelCount < 1 || f.sampleRate <= 0) return AudioFormat.NOT_SET;
+                      ch = Math.max(1, f.channelCount); alloc(Math.max(8000, Math.min(384000, f.sampleRate))); return f;
                   }
-                  private int rateKeep = 44100;
                   private void alloc(int rate) {
-                      rateKeep = rate;
+                      alpha = (float) (1.0 - Math.exp(-1.0 / (0.015 * rate)));
                       eb = new float[ch][Math.max(1, (int) (rate * 0.32))]; ep = new int[ch];
                       double[] cm = {29.7, 37.1, 41.1, 43.7}, am = {5.0, 1.7};
                       cb = new float[ch][4][]; cp = new int[ch][4]; ab = new float[ch][2][]; ap = new int[ch][2];
@@ -1282,67 +1335,117 @@ jobs:
                           for (int k = 0; k < 2; k++) ab[c][k] = new float[Math.max(1, (int) (rate * am[k] / 1000.0))];
                       }
                   }
+                  private void clearBuffers() {
+                      if (eb != null) for (int c = 0; c < eb.length; c++) { java.util.Arrays.fill(eb[c], 0f); ep[c] = 0; }
+                      if (cb != null) for (int c = 0; c < cb.length; c++) for (int k = 0; k < cb[c].length; k++) { java.util.Arrays.fill(cb[c][k], 0f); cp[c][k] = 0; }
+                      if (ab != null) for (int c = 0; c < ab.length; c++) for (int k = 0; k < ab[c].length; k++) { java.util.Arrays.fill(ab[c][k], 0f); ap[c][k] = 0; }
+                      echoCur = echo; revCur = rev;
+                  }
+                  @Override protected void onFlush() { clearBuffers(); }
+                  @Override protected void onReset() { clearBuffers(); }
+                  private static float sanitize(float v) { return (!Float.isFinite(v) || Math.abs(v) < 1e-18f) ? 0f : v; }
                   @Override public void queueInput(ByteBuffer in) {
                       int n = in.remaining(); if (n == 0) return;
                       ByteBuffer out = replaceOutputBuffer(n);
-                      float e = echo, r = rev;
-                      if (e < 0.01f && r < 0.01f) { out.put(in); out.flip(); return; }
+                      float eT = echo, rT = rev;
+                      if (eT < 0.01f && rT < 0.01f && echoCur < 0.002f && revCur < 0.002f) { echoCur = 0f; revCur = 0f; out.put(in); out.flip(); return; }
                       int c = 0;
                       while (in.remaining() >= 2) {
+                          if (c == 0) { echoCur += (eT - echoCur) * alpha; revCur += (rT - revCur) * alpha; }
                           float x = in.getShort() / 32768f, y = x;
-                          if (e > 0.01f) { float[] b = eb[c]; int p = ep[c]; float d = b[p]; b[p] = x + d * 0.38f; ep[c] = (p + 1) % b.length; y += d * e * 0.6f; }
-                          if (r > 0.01f) {
+                          if (echoCur > 0.001f || eT > 0.01f) { float[] b = eb[c]; int p = ep[c]; float d = b[p]; b[p] = sanitize(x + d * 0.38f); ep[c] = (p + 1) % b.length; y += d * echoCur * 0.6f; }
+                          if (revCur > 0.001f || rT > 0.01f) {
                               float sum = 0f;
-                              for (int k = 0; k < 4; k++) { float[] b = cb[c][k]; int p = cp[c][k]; float d = b[p]; b[p] = x + d * 0.76f; cp[c][k] = (p + 1) % b.length; sum += d; }
+                              for (int k = 0; k < 4; k++) { float[] b = cb[c][k]; int p = cp[c][k]; float d = b[p]; b[p] = sanitize(x + d * 0.76f); cp[c][k] = (p + 1) % b.length; sum += d; }
                               float a = sum * 0.25f;
-                              for (int k = 0; k < 2; k++) { float[] b = ab[c][k]; int p = ap[c][k]; float d = b[p]; float o = -a + d; b[p] = a + d * 0.5f; ap[c][k] = (p + 1) % b.length; a = o; }
-                              y += a * r * 0.9f;
+                              for (int k = 0; k < 2; k++) { float[] b = ab[c][k]; int p = ap[c][k]; float d = b[p]; float o = -a + d; b[p] = sanitize(a + d * 0.5f); ap[c][k] = (p + 1) % b.length; a = o; }
+                              y += a * revCur * 0.9f;
                           }
-                          if (y > 1f) y = 1f; else if (y < -1f) y = -1f;
-                          out.putShort((short) (y * 32767f));
+                          if (!Float.isFinite(y)) y = 0f;
+                          if (Math.abs(y) > 0.85f) y = (float) Math.tanh(y);
+                          out.putShort((short) Math.max(-32767, Math.min(32767, Math.round(y * 32767f))));
                           c = (c + 1) % ch;
                       }
+                      while (in.remaining() > 0) out.put(in.get());
                       out.flip();
                   }
               }
               private final Fx fx = new Fx();
               void setFx(float echo, float rev) { fx.echo = Math.max(0f, Math.min(1f, echo)); fx.rev = Math.max(0f, Math.min(1f, rev)); keep("fx_e", fx.echo); keep("fx_r", fx.rev); }
               private void keep(String k, float v) { try { ctx.getSharedPreferences("collied", Context.MODE_PRIVATE).edit().putFloat(k, v).apply(); } catch (Exception ignored) { } }
-              /** Wide stereo: bass below 150 Hz is kept mono and centred, everything above gets a wider side signal (mid/side). Pure maths, no Android classes. */
+              /** Wide stereo: bass below 150 Hz is kept mono and centred, everything above gets a wider side signal (mid/side). Thread-safe, denormal-safe pure maths. */
               static final class WideDsp {
                   static final double FC = 150.0;
-                  private double[] b0 = new double[2], b1 = new double[2], b2 = new double[2], a1 = new double[2], a2 = new double[2];   // [0] low-pass, [1] high-pass (Butterworth 2nd order; two in a row = Linkwitz-Riley 4th order)
-                  private final double[][] z1 = new double[4][2], z2 = new double[4][2];                                               // [channel*2 + stage][low/high]
+                  static final class Coeffs {
+                      final double b0L, b1L, b2L, a1L, a2L, b0H, b1H, b2H, a1H, a2H;
+                      final float alpha;
+                      Coeffs(int rate) {
+                          int r = Math.max(8000, Math.min(384000, rate));
+                          double w = 2 * Math.PI * FC / r, cs = Math.cos(w), al = Math.sin(w) / (2 * 0.70710678118), a0 = 1 + al;
+                          a1L = a1H = -2 * cs / a0; a2L = a2H = (1 - al) / a0;
+                          b0L = (1 - cs) / 2 / a0; b1L = (1 - cs) / a0; b2L = b0L;
+                          b0H = (1 + cs) / 2 / a0; b1H = -(1 + cs) / a0; b2H = b0H;
+                          alpha = (float) (1.0 - Math.exp(-1.0 / (0.011 * r)));
+                      }
+                  }
+                  private volatile Coeffs cf = new Coeffs(44100);
+                  private volatile boolean needReset = false;
+                  private final double[][] z1 = new double[4][2], z2 = new double[4][2];
                   float width = 1f, wet = 0f;
                   void configure(int rate) {
-                      double w = 2 * Math.PI * FC / rate, cs = Math.cos(w), al = Math.sin(w) / (2 * 0.70710678118), a0 = 1 + al;
-                      a1[0] = a1[1] = -2 * cs / a0; a2[0] = a2[1] = (1 - al) / a0;
-                      b0[0] = (1 - cs) / 2 / a0; b1[0] = (1 - cs) / a0; b2[0] = b0[0];
-                      b0[1] = (1 + cs) / 2 / a0; b1[1] = -(1 + cs) / a0; b2[1] = b0[1];
-                      for (double[] a : z1) { a[0] = 0; a[1] = 0; } for (double[] a : z2) { a[0] = 0; a[1] = 0; }
+                      if (rate <= 0) rate = 44100;
+                      cf = new Coeffs(rate);
+                      needReset = true;
                   }
-                  private double bq(int k, int t, double x) {                      // k = channel*2+stage, t = 0 low / 1 high
-                      double y = b0[t] * x + z1[k][t]; z1[k][t] = b1[t] * x - a1[t] * y + z2[k][t]; z2[k][t] = b2[t] * x - a2[t] * y; return y;
+                  void reset() {
+                      for (double[] a : z1) { a[0] = 0; a[1] = 0; }
+                      for (double[] a : z2) { a[0] = 0; a[1] = 0; }
+                      needReset = false;
+                  }
+                  private static double flush(double v) { return (!Double.isFinite(v) || Math.abs(v) < 1e-20) ? 0.0 : v; }
+                  private double bq(Coeffs c, int k, int t, double x) {
+                      double b0 = t == 0 ? c.b0L : c.b0H, b1 = t == 0 ? c.b1L : c.b1H, b2 = t == 0 ? c.b2L : c.b2H;
+                      double a1 = t == 0 ? c.a1L : c.a1H, a2 = t == 0 ? c.a2L : c.a2H;
+                      double y = flush(b0 * x + z1[k][t]);
+                      z1[k][t] = flush(b1 * x - a1 * y + z2[k][t]);
+                      z2[k][t] = flush(b2 * x - a2 * y);
+                      return y;
                   }
                   /** One stereo frame in, one out (values -1..1). target = wanted wet amount 0..1, w = wanted width. */
                   void frame(float l, float r, float target, float w, float[] out) {
-                      width += (w - width) * 0.002f; wet += (target - wet) * 0.002f;
-                      double lowL = bq(1, 0, bq(0, 0, l)), lowR = bq(3, 0, bq(2, 0, r));
-                      double hiL = bq(1, 1, bq(0, 1, l)), hiR = bq(3, 1, bq(2, 1, r));
+                      Coeffs c = cf;
+                      if (needReset) reset();
+                      if (!Float.isFinite(l)) l = 0f;
+                      if (!Float.isFinite(r)) r = 0f;
+                      if (!Float.isFinite(target)) target = 0f;
+                      if (!Float.isFinite(w)) w = 1f;
+                      w = Math.max(0.5f, Math.min(2.5f, w));
+                      target = Math.max(0f, Math.min(1f, target));
+                      width += (w - width) * c.alpha; wet += (target - wet) * c.alpha;
+                      double lowL = bq(c, 1, 0, bq(c, 0, 0, l)), lowR = bq(c, 3, 0, bq(c, 2, 0, r));
+                      double hiL = bq(c, 1, 1, bq(c, 0, 1, l)), hiR = bq(c, 3, 1, bq(c, 2, 1, r));
                       double low = 0.5 * (lowL + lowR), m = 0.5 * (hiL + hiR), s = 0.5 * (hiL - hiR) * width;
                       double comp = 1.0 / (1.0 + 0.2 * (width - 1.0));
                       double ol = (low + m + s) * comp, or = (low + m - s) * comp;
                       double a = wet, b = 1 - wet;
-                      out[0] = (float) (l * b + ol * a); out[1] = (float) (r * b + or * a);
+                      double yl = l * b + ol * a, yr = r * b + or * a;
+                      if (!Double.isFinite(yl) || !Double.isFinite(yr)) { reset(); yl = l; yr = r; }
+                      if (a > 0.0001) {
+                          if (Math.abs(yl) > 0.92) yl = Math.tanh(yl);
+                          if (Math.abs(yr) > 0.92) yr = Math.tanh(yr);
+                      }
+                      out[0] = (float) yl; out[1] = (float) yr;
                   }
               }
               static final class Wide extends BaseAudioProcessor {
                   volatile float level = 0f;                                        // 0 = off, 0.3 low, 0.6 mid, 0.9 high
                   private final WideDsp dsp = new WideDsp(); private final float[] o = new float[2];
                   @Override protected AudioFormat onConfigure(AudioFormat f) {
-                      if (f.encoding != C.ENCODING_PCM_16BIT || f.channelCount != 2) return AudioFormat.NOT_SET;   // mono or other formats: stay out of the way
+                      if (f.encoding != C.ENCODING_PCM_16BIT || f.channelCount != 2 || f.sampleRate <= 0) return AudioFormat.NOT_SET;
                       dsp.configure(f.sampleRate); return f;
                   }
+                  @Override protected void onFlush() { dsp.reset(); }
+                  @Override protected void onReset() { dsp.reset(); }
                   @Override public void queueInput(ByteBuffer in) {
                       int n = in.remaining(); if (n == 0) return;
                       ByteBuffer out = replaceOutputBuffer(n);
@@ -1359,7 +1462,7 @@ jobs:
                               out.putShort((short) (y * 32767f)); out.putShort((short) (z * 32767f));
                           }
                       } catch (RuntimeException e) { dsp.wet = 0f; level = 0f; }
-                      while (in.remaining() > 0) out.put(in.get());                    // keep any leftover bytes so no audio is lost
+                      while (in.remaining() > 0) out.put(in.get());
                       out.flip();
                   }
               }
@@ -1406,15 +1509,19 @@ jobs:
                       }
                       @Override public void onIsPlayingChanged(boolean isPlaying) { if (isPlaying) startTick(); else stopTick(); pushState(); }   // every play, pause and focus change refreshes the media session
                       @Override public void onPlayerError(PlaybackException e) {
+                          pwr = false;
+                          stopTick();
+                          pushState();
                           lastErr = String.valueOf(e.getErrorCodeName());
                           JSObject o = new JSObject(); o.put("ev", "error"); o.put("msg", lastErr);
                           MediaControlPlugin.emitNp(o);
                       }
-                      @Override public void onAudioSessionIdChanged(int sid) { dropViz(); if (levelsOn) levels(true); }
+                      @Override public void onAudioSessionIdChanged(int sid) { bbSession = -1; if (bassStr > 0) applyBass(); dropViz(); if (levelsOn) levels(true); }
                   });
                   p = x;
                   return x;
               }
+              private int bbSession = -1;
 
               /** True when this player has a song loaded (then the notification and quick tile control it directly) */
               static boolean active() { NativePlayer n = inst; return n != null && n.p != null && !n.id.isEmpty(); }
@@ -1427,23 +1534,27 @@ jobs:
                   else if (a.equals("pause")) n.pause();
                   else if (a.equals("toggle")) n.toggle();
                   else if (a.equals("seek")) n.seek(arg);
-                  else if (a.equals("next")) { if (n.up.isEmpty()) return false; n.run(new Runnable() { @Override public void run() { n.advance(); } }); }
+                  else if (a.equals("next")) {
+                      n.run(new Runnable() { @Override public void run() { if (!n.advance()) MediaControlPlugin.emit("next"); } });
+                  }
                   else if (a.equals("prev")) {
-                      if (n.prevRestart && n.p.getCurrentPosition() > 3000) n.seek(0);
-                      else if (n.prevItem != null && MediaControlPlugin.songFile(n.ctx, n.prevItem.id).exists()) n.run(new Runnable() { @Override public void run() { if (!n.goBack()) MediaControlPlugin.emit("prev"); } });
-                      else return false;
+                      n.run(new Runnable() { @Override public void run() {
+                          if (n.prevRestart && n.p != null && n.p.getCurrentPosition() > 3000) n.seek(0);
+                          else if (n.prevItem != null && MediaControlPlugin.hasSong(n.ctx, n.prevItem.id)) { if (!n.goBack()) MediaControlPlugin.emit("prev"); }
+                          else MediaControlPlugin.emit("prev");
+                      } });
                   }
                   else return false;
                   return true;
               }
 
-              void load(final String songId, final File f) {
+              void load(final String songId, final Uri u) {
                   run(new Runnable() { @Override public void run() {
                       ExoPlayer x = player();
-                      id = songId; pwr = false;
+                      id = songId; pwr = false; cachedPos = 0; cachedDur = 0;
                       up.clear(); prevItem = null; curItem = null;   // the page chose this song: old neighbours are stale until it sends fresh ones
                       x.setPlayWhenReady(false);
-                      x.setMediaItem(MediaItem.fromUri(Uri.fromFile(f)));
+                      x.setMediaItem(MediaItem.fromUri(u));
                       x.prepare();
                   } });
               }
@@ -1475,7 +1586,7 @@ jobs:
 
               void toggle() { run(new Runnable() { @Override public void run() { if (p == null) return; if (p.getPlayWhenReady()) pause(); else play(); } }); }
 
-              void seek(final long ms) { run(new Runnable() { @Override public void run() { if (p != null) { p.seekTo(Math.max(0, ms)); MediaService.posMs = Math.max(0, ms); } } }); }
+              void seek(final long ms) { run(new Runnable() { @Override public void run() { if (p != null) { long pos = Math.max(0, ms); p.seekTo(pos); cachedPos = pos; MediaService.posMs = pos; } } }); }
 
               void rate(final float speed, final float pitch) { run(new Runnable() { @Override public void run() { if (p != null) p.setPlaybackParameters(new PlaybackParameters(speed, pitch)); } }); }
 
@@ -1484,13 +1595,19 @@ jobs:
 
               private void applyBass() {
                   try {
-                      if (bassStr <= 0) { if (bb != null) { try { bb.setEnabled(false); bb.release(); } catch (Exception ignored) { } bb = null; } return; }
+                      if (bassStr <= 0) { if (bb != null) { try { bb.setEnabled(false); bb.release(); } catch (Exception ignored) { } bb = null; bbSession = -1; } return; }
                       if (p == null) return;
-                      if (bb != null) { try { bb.release(); } catch (Exception ignored) { } bb = null; }
-                      BassBoost x = new BassBoost(0, p.getAudioSessionId());
+                      int sid = p.getAudioSessionId();
+                      if (bb != null && bbSession == sid) {
+                          bb.setStrength((short) bassStr);
+                          if (!bb.getEnabled()) bb.setEnabled(true);
+                          return;
+                      }
+                      if (bb != null) { try { bb.release(); } catch (Exception ignored) { } bb = null; bbSession = -1; }
+                      BassBoost x = new BassBoost(0, sid);
                       if (!x.getStrengthSupported()) { x.release(); lastErr = "bass: not supported"; return; }
-                      x.setStrength((short) bassStr); x.setEnabled(true); bb = x;
-                  } catch (Exception e) { bb = null; lastErr = "bass: " + e; }
+                      x.setStrength((short) bassStr); x.setEnabled(true); bb = x; bbSession = sid;
+                  } catch (Exception e) { bb = null; bbSession = -1; lastErr = "bass: " + e; }
               }
 
               void volume(final float v) { run(new Runnable() { @Override public void run() { if (p != null) p.setVolume(Math.max(0f, Math.min(1f, v))); } }); }
@@ -1498,7 +1615,7 @@ jobs:
               JSObject status() {
                   JSObject o = new JSObject();
                   o.put("id", id); o.put("playing", pwr);
-                  o.put("pos", (double) (p == null ? 0 : p.getCurrentPosition())); o.put("dur", (double) dur());
+                  o.put("pos", (double) cachedPos); o.put("dur", (double) cachedDur);
                   o.put("err", lastErr); o.put("viz", viz != null);
                   return o;
               }
@@ -1689,7 +1806,7 @@ jobs:
                    '    <uses-permission android:name="android.permission.WAKE_LOCK" />\n'
                    '    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n'
                    '    <uses-permission android:name="android.permission.VIBRATE" />\n    ')
-          svc = '<service android:name=".MediaService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    '
+          svc = '<service android:name=".MediaService" android:exported="false" android:foregroundServiceType="mediaPlayback"><intent-filter><action android:name="android.intent.action.MEDIA_BUTTON" /></intent-filter></service>\n    '
           svc += '<service android:name=".CollTile" android:exported="true" android:label="Collied" android:icon="@drawable/ic_c_play" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter></service>\n    '
           svc += '<receiver android:name="androidx.media.session.MediaButtonReceiver" android:exported="true"><intent-filter><action android:name="android.intent.action.MEDIA_BUTTON" /></intent-filter></receiver>\n    '
           if '<application' not in m or '</application>' not in m: print('manifest unexpected'); sys.exit(1)
@@ -1779,7 +1896,7 @@ jobs:
               @Override
               public void onPause() {
                   super.onPause();
-                  if (MediaService.instance != null) {   // also while paused: otherwise the page freezes and the notification buttons do nothing
+                  if (MediaService.playing) {
                       try { getBridge().getWebView().onResume(); getBridge().getWebView().resumeTimers(); } catch (Exception e) { }
                   }
               }

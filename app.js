@@ -1545,11 +1545,34 @@ $('#bkpbtn').onclick = async () => {
 $('#bkpfile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   let j; try { j = JSON.parse(await f.text()); } catch (x) { toast('This is not a Collied backup.'); return; }
-  if (!j || j.app !== 'collied' || !j.kv){ toast('This is not a Collied backup.'); return; }
+  if (!j || j.app !== 'collied' || !j.kv || typeof j.kv !== 'object' || Array.isArray(j.kv)){ toast('This is not a Collied backup.'); return; }
   if (!confirm('Restore this backup? Playlists, likes, plays and settings in the file replace the ones on this phone.')) return;
-  for (const k of BKEYS) if (j.kv[k] !== undefined) await kvSet(k, j.kv[k]);
-  if (j.lyr && typeof j.lyr === 'object'){ for (const k in j.lyr) if (k.startsWith('lyr:')) await kvSet(k, j.lyr[k]); }
-  try { for (const k in (j.ls || {})) if (k.startsWith('collied_')) localStorage.setItem(k, j.ls[k]); } catch (x) {}
+  const ARR_KEYS = new Set(['favs', 'pls', 'local']);
+  const isPlain = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  for (const k of BKEYS){
+    if (!Object.prototype.hasOwnProperty.call(j.kv, k) || j.kv[k] === undefined || j.kv[k] === null) continue;
+    if (ARR_KEYS.has(k) ? !Array.isArray(j.kv[k]) : !isPlain(j.kv[k])) continue;
+    await kvSet(k, j.kv[k]);
+  }
+  if (isPlain(j.lyr)){
+    for (const k of Object.keys(j.lyr)){
+      if (k.startsWith('lyr:') && isPlain(j.lyr[k])) await kvSet(k, j.lyr[k]);
+    }
+  }
+  const LS_ALLOW = new Set(['collied_abmem','collied_anim','collied_aod','collied_aoddeg','collied_ap','collied_counts','collied_fade','collied_fref','collied_fscan','collied_haptic','collied_hp','collied_lang','collied_ledlead','collied_lpbg','collied_lyrglow','collied_manlang','collied_mode','collied_native','collied_online','collied_prevrestart','collied_rep','collied_saver','collied_sg','collied_shuf','collied_sort','collied_surf','collied_sysvol','collied_theme','collied_tsync','collied_vol','collied_widelv']);
+  const ENUMS = { collied_mode: ['oled','dark','light'], collied_surf: ['glass','soft','flat'], collied_anim: ['full','calm','off'], collied_lang: ['en','ja'] };
+  if (isPlain(j.ls)){
+    try {
+      for (const k of Object.keys(j.ls)){
+        if (!LS_ALLOW.has(k)) continue;
+        const val = j.ls[k];
+        if (typeof val !== 'string') continue;
+        if (ENUMS[k] && !ENUMS[k].includes(val)) continue;
+        if (k === 'collied_ap' || k === 'collied_theme'){ try { JSON.parse(val); } catch (x) { continue; } }
+        localStorage.setItem(k, val);
+      }
+    } catch (x) {}
+  }
   toast('Restored. Reloading…'); setTimeout(() => location.reload(), 900);
 };
 // storage (the Android player keeps its own copy of each song)
@@ -2428,21 +2451,20 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   // track change: save the wave of the old song, load the new one
   new MutationObserver(() => { loadWave(); }).observe($('#m-title'), { childList: true, characterData: true, subtree: true });
   setInterval(() => { if (!longMode && dirty > 20 && wid && audio.paused){ kvSet('wv:' + wid, wv.map(v => Math.round(v * 100))).catch(() => {}); dirty = 0; } }, 15000);
-  // taps: closed -> open; open: art/title -> big player, anywhere else -> close
+  // taps: directly open the full player (no 90px jump under the finger causing accidental seeks)
   mini.onclick = e => {
     if (mini._swiped) return;
-    if (!open){ setOpen(true); return; }
-    const hit = document.elementFromPoint(e.clientX, e.clientY) || e.target;   // pointer capture makes e.target the whole bar, so look at what is under the finger
-    if (hit.closest('button')) return;
-    if (hit.closest('.m-head')){ clearTimeout(idle); setOpen(false); openFull(); return; }
-    setOpen(false);
+    if (e.target && e.target.closest && e.target.closest('button, #m-wave')) return;
+    clearTimeout(idle);
+    if (open) setOpen(false);
+    openFull();
   };
-  // gestures on the bar: left = next song, right = previous song, up = open / big player, down = close
+  // gestures on the bar: left = next song, right = previous song, up = expand wave / open full, down = close wave
   let sw = null; const sh = 'transform .34s cubic-bezier(.22,1,.36,1), opacity .25s';
   mini.addEventListener('pointerdown', e => { if (e.target.closest('#m-wave,#m-play')) { sw = null; return; } sw = { x: e.clientX, y: e.clientY, dx: 0, dy: 0, m: null }; });
   mini.addEventListener('pointermove', e => {
     if (!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
-    if (!sw.m){ if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.4) sw.m = 'h'; else if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx) * 1.2) sw.m = 'v'; else return; mini._swiped = true; clearTimeout(idle); }
+    if (!sw.m){ if (Math.abs(dx) > 18 && Math.abs(dx) > Math.abs(dy) * 1.4) sw.m = 'h'; else if (Math.abs(dy) > 18 && Math.abs(dy) > Math.abs(dx) * 1.2) sw.m = 'v'; else return; mini._swiped = true; clearTimeout(idle); }
     mini.style.transition = 'none'; sw.dx = dx; sw.dy = dy;
     if (sw.m === 'h'){ mini.style.transform = 'translateX(' + (dx * 0.45) + 'px)'; mini.style.opacity = String(Math.max(0.35, 1 - Math.abs(dx) / 400)); }
     else { const lim = open ? (dy > 0 ? dy : dy * 0.3) : (dy < 0 ? dy * 0.5 : dy * 0.15); mini.style.transform = 'translateY(' + lim * 0.6 + 'px)'; }
@@ -2933,6 +2955,7 @@ window.addEventListener('collied-lang', () => {
   let el = null, S = { a: null, b: null, as: 0, al: 0, bs: 0, bl: 0, mode: 'fade', fade: 6, delay: 0, va: 100, vb: 100 }, out = null, busy = false;
   const q = x => el.querySelector(x), nm = t => t ? t.title + (t.artist && t.artist !== 'Unknown artist' ? ' — ' + t.artist : '') : 'Choose a song';
   const num = v => Math.max(0, +String(v).replace(',', '.') || 0);
+  const revokeOut = () => { if (out && out.url){ try { URL.revokeObjectURL(out.url); } catch (e) {} } out = null; };
   const saveDraft = () => { kvSet('rmxdraft', { a: S.a && S.a.id, b: S.b && S.b.id, as: S.as, al: S.al, bs: S.bs, bl: S.bl, mode: S.mode, fade: S.fade, delay: S.delay, va: S.va, vb: S.vb }).catch(() => {}); };
   const span = (t, st, len) => { const d = t ? t.dur || 0 : 0; const a = Math.min(st, Math.max(0, d - 1)); const l = len > 0 ? Math.min(len, d - a) : d - a; return { a, l: Math.max(0, l) }; };
   function plan(){
@@ -2961,7 +2984,7 @@ window.addEventListener('collied-lang', () => {
         const w = i.value.trim().toLowerCase(), all = tracks.slice().sort(byTitle).filter(t => !w || (t.title + ' ' + t.artist).toLowerCase().includes(w)).slice(0, 60); res.innerHTML = '';
         if (!all.length){ res.innerHTML = '<div class="note">Nothing found.</div>'; return; }
         all.forEach(t => { const b = document.createElement('button'); b.className = 'opt le-pk'; const a = document.createElement('span'); a.dataset.noi18n = '1'; a.textContent = t.title + (t.artist && t.artist !== 'Unknown artist' ? ' — ' + t.artist : ''); b.appendChild(a);
-          b.onclick = () => { S[which] = t; if (which === 'a'){ S.as = 0; S.al = 0; } else { S.bs = 0; S.bl = 0; } out = null; q('.rx-res').hidden = true; saveDraft(); close(); setTimeout(draw, 0); }; res.appendChild(b); });
+          b.onclick = () => { S[which] = t; if (which === 'a'){ S.as = 0; S.al = 0; } else { S.bs = 0; S.bl = 0; } revokeOut(); q('.rx-res').hidden = true; q('.rx-pv').removeAttribute('src'); saveDraft(); close(); setTimeout(draw, 0); }; res.appendChild(b); });
       }; i.oninput = d; d();
     });
   }
@@ -2994,21 +3017,22 @@ window.addEventListener('collied-lang', () => {
         mk(bb, S.delay, p.B.a, p.B.l, g => g.setValueAtTime(S.vb / 100 * 0.8, 0));
       }
       const mixed = await oc.startRendering(); st.textContent = 'Saving the file…'; await new Promise(r => setTimeout(r, 30));
-      const blob = wav(mixed); if (out && out.url) URL.revokeObjectURL(out.url); out = { blob, url: URL.createObjectURL(blob), dur: p.total };
+      const blob = wav(mixed); revokeOut(); out = { blob, url: URL.createObjectURL(blob), dur: p.total };
       const au = q('.rx-pv'); au.src = out.url; q('.rx-name').value = (S.a.title + ' x ' + S.b.title + ' (Remix)').slice(0, 80);
       st.hidden = true; q('.rx-res').hidden = false; toast('Remix is ready');
     } catch (e) { st.textContent = 'Could not make the remix: ' + (e && e.message || e) + '. Try shorter parts.'; }
     busy = false; info();
   }
   async function save(){
-    if (!out) return; let name = (q('.rx-name').value || 'Remix').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Remix', t = null, k = 1;
-    const file = () => new File([out.blob], name + '.wav', { type: 'audio/wav' });
-    while (tracks.some(x => x.id === hid(name + '.wav|' + out.blob.size))) name = name.replace(/ \d+$/, '') + ' ' + (++k);
+    if (!out) return; let baseName = (q('.rx-name').value || 'Remix').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Remix', name = baseName, t = null, k = 1;
+    const blob = out.blob, dur = out.dur;
+    const file = () => new File([blob], name + '.wav', { type: 'audio/wav' });
+    while (tracks.some(x => x.id === hid(name + '.wav|' + blob.size))) name = baseName + ' (' + (++k) + ')';
     const f = file(); await addFilesList([f]); t = tracks.find(x => x.id === hid(f.name + '|' + f.size));
     if (!t){ toast('Could not save the remix'); return; }
-    t.remix = true; t.album = 'Remix'; t.artist = 'Remix'; t.title = name; t.dur = t.dur || out.dur;
+    t.remix = true; t.album = 'Remix'; t.artist = 'Remix'; t.title = name; t.dur = t.dur || dur;
     try { const r = await trGet(t.id); await trPut(Object.assign({}, r, t)); } catch (e) {}
-    out = null; q('.rx-res').hidden = true; q('.rx-pv').removeAttribute('src'); popUI(); view = { k: 'remix' }; renderList(); toast('Saved in the Remix list');
+    revokeOut(); q('.rx-res').hidden = true; q('.rx-pv').removeAttribute('src'); popUI(); view = { k: 'remix' }; renderList(); toast('Saved in the Remix list');
   }
   function build(){
     const e = document.createElement('div'); e.id = 'rmx'; e.hidden = true;
@@ -3023,19 +3047,19 @@ window.addEventListener('collied-lang', () => {
       '<div class="rx-card rx-res" hidden><h4>Your remix</h4><audio class="rx-pv" controls></audio><input type="text" class="rx-name" maxlength="80"><div class="rx-two"><button class="btn pri rx-save">Save to Remix</button><button class="btn rx-drop">Discard</button></div></div></div>';
     document.body.appendChild(e);
     e.querySelector('.rx-a .rx-pick').onclick = () => choose('a'); e.querySelector('.rx-b .rx-pick').onclick = () => choose('b');
-    const nb = (sel, k) => e.querySelector(sel).oninput = ev => { S[k] = num(ev.target.value); out = null; saveDraft(); info(); };
+    const nb = (sel, k) => e.querySelector(sel).oninput = ev => { S[k] = num(ev.target.value); revokeOut(); e.querySelector('.rx-res').hidden = true; e.querySelector('.rx-pv').removeAttribute('src'); saveDraft(); info(); };
     nb('.as', 'as'); nb('.al', 'al'); nb('.bs', 'bs'); nb('.bl', 'bl');
     [['fade', v => v + ' s'], ['delay', v => v + ' s'], ['va', v => v + '%'], ['vb', v => v + '%']].forEach(([k, f]) => { const r = e.querySelector('.s-' + k); r.oninput = () => { S[k] = +r.value; r.nextElementSibling.textContent = f(S[k]); saveDraft(); info(); }; });
     e.querySelectorAll('.rx-modes button').forEach(b => b.onclick = () => { S.mode = b.dataset.m; saveDraft(); info(); });
     e.querySelector('.rx-go').onclick = make; e.querySelector('.rx-save').onclick = save;
-    e.querySelector('.rx-drop').onclick = () => { out = null; e.querySelector('.rx-res').hidden = true; e.querySelector('.rx-pv').removeAttribute('src'); };
+    e.querySelector('.rx-drop').onclick = () => { revokeOut(); e.querySelector('.rx-res').hidden = true; e.querySelector('.rx-pv').removeAttribute('src'); };
     e.querySelector('.rx-pv').addEventListener('play', () => { try { if (!audio.paused) audio.pause(); } catch (x) {} });
     return e;
   }
   async function open(first){
     if (!el) el = build();
     try { const d = await kvGet('rmxdraft'); if (d && !S._loaded){ S._loaded = true; S.a = tracks.find(t => t.id === d.a) || null; S.b = tracks.find(t => t.id === d.b) || null; ['as', 'al', 'bs', 'bl', 'mode', 'fade', 'delay', 'va', 'vb'].forEach(k => { if (d[k] != null) S[k] = d[k]; }); } } catch (e) {}   // the last remix setup comes back next time
-    if (first && first.id){ S.a = first; S.as = 0; S.al = 0; out = null; el.querySelector('.rx-res').hidden = true; saveDraft(); }
+    if (first && first.id){ S.a = first; S.as = 0; S.al = 0; revokeOut(); el.querySelector('.rx-res').hidden = true; el.querySelector('.rx-pv').removeAttribute('src'); saveDraft(); }
     draw(); el.hidden = false; el.classList.remove('closing'); void el.offsetWidth; el.classList.add('open');
     let done = false;
     const close = () => { if (done) return; done = true; el.classList.remove('open'); try { el.querySelector('.rx-pv').pause(); } catch (x) {} if (noAnim()){ el.hidden = true; return; } el.classList.add('closing'); setTimeout(() => { if (!el.classList.contains('open')){ el.hidden = true; el.classList.remove('closing'); } }, 260); };
