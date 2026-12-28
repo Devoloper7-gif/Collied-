@@ -2,6 +2,13 @@
 
 All notable changes to **Collied** are documented here, ordered newest first.
 
+## v2.49 — Real Waveform Generation Fix (`content://` + JS Fallback)
+
+- **Native Android `npWave` fix for `Play from original files`:** Updated `npWave` in `MediaControlPlugin.java` to resolve zero-copy `content://` URIs via `songUri()` + `ParcelFileDescriptor` (with `setDataSource(ctx, uri, null)` fallback), instead of rejecting `"no file"` whenever a song wasn't copied into app cache. Also added duration-hint fallback, multi-PCM decoding (`16-bit`, `32-bit float`, `8-bit`, `24-bit packed`, `32-bit`), `INFO_OUTPUT_FORMAT_CHANGED` tracking, safe buffer slicing, and empty/broken-PTS rejection.
+- **Web Audio `decodeAudioData` fallback & cache validation:** Added `OfflineAudioContext` waveform decoding fallback in `app.js` when running in the browser/PWA or if native `npWave` fails (safe size caps, zero leftover contexts). Validates cached `wr:<id>` arrays and automatically clears/regenerates corrupt or all-zero entries, prevents duplicate concurrent decodes, allows retrying transient failures, and triggers waveform checks on `paintNow()`, `openFull()`, and `loadedmetadata`.
+- **Unclipped live waveform dynamics:** Removed the `* 1.6` saturation sent to `window.__lvCb` (which pinned loud tracks into a flat wall of identical max-height bars), replaced peak-hold clipping with smoothed per-bin RMS averaging, and added dynamic percentile scaling on live fallback bars in both `#f-wave` and `#m-wave`.
+- **Cache:** Bumped `sw.js` cache to `collied-v249`.
+
 ## v2.48 — Liquid Silver Minimal Glass & Calm iOS Animations
 
 - **Liquid Silver Minimal Glass (`surf-glass` default):** Implemented the user-selected **Liquid Silver** glass preset across `#mini`, `#mini.open`, `#nav`, `header#top`, `.f-ext`, and `#f-close`/`#f-qtop` — **Reflection `120%`**, **Blur `14px`**, **Edge bend `16`** (static rounded-capsule SVG convex-lens refraction), **Tint `13%`**, **Sheen `0.34`** (calm static `118°` studio reflection ribbon — zero jittery pointer-tracking), **Bounce `0.20`**, and **Grain `0.04`**.

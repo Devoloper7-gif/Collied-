@@ -65,6 +65,7 @@ jobs:
           import android.os.Build;
           import android.os.Handler;
           import android.os.Looper;
+          import android.os.ParcelFileDescriptor;
           import android.util.Base64;
           import java.io.File;
 
@@ -72,6 +73,7 @@ jobs:
 
           import com.getcapacitor.JSArray;
           import com.getcapacitor.JSObject;
+          import android.media.AudioFormat;
           import android.media.MediaCodec;
           import android.media.MediaExtractor;
           import android.media.MediaFormat;
@@ -139,61 +141,137 @@ jobs:
               private static File songDir(Context c) { File d = new File(c.getCacheDir(), "songs"); if (!d.exists()) d.mkdirs(); return d; }
               private static String safe(String id) { return id == null ? "x" : id.replaceAll("[^A-Za-z0-9_-]", "_"); }
 
-              /** Real waveform: decodes the copied song and returns n loudness values (0-100). Runs on its own thread. */
+              /** Real waveform: decodes the copied or content:// song and returns n loudness values (0-100). Runs on its own thread. */
               @PluginMethod
               public void npWave(PluginCall call) {
-                  final File f = new File(songDir(getContext()), safe(call.getString("id")));
-                  final int n = Math.max(20, Math.min(400, call.getInt("n", 120)));
+                  final String id = call.getString("id");
+                  if (id == null || id.isEmpty()) { call.reject("no id"); return; }
+                  Integer nObj = call.getInt("n", 120);
+                  final int n = Math.max(20, Math.min(400, nObj == null ? 120 : nObj));
+                  Double durObj = call.getDouble("dur", 0.0);
+                  final double durHintSec = durObj == null ? 0.0 : durObj;
+                  final Context ctx = getContext();
                   new Thread(() -> {
-                      MediaExtractor ex = null; MediaCodec mc = null;
+                      MediaExtractor ex = null; MediaCodec mc = null; ParcelFileDescriptor pfd = null;
+                      boolean settled = false;
                       try {
-                          if (!f.exists()) { call.reject("no file"); return; }
-                          ex = new MediaExtractor(); ex.setDataSource(f.getAbsolutePath());
+                          File f = songFile(ctx, id);
+                          ex = new MediaExtractor();
+                          if (f.exists()) {
+                              ex.setDataSource(f.getAbsolutePath());
+                          } else {
+                              Uri u = songUri(ctx, id);
+                              if (u == null) { settled = true; call.reject("no file"); return; }
+                              try {
+                                  pfd = ctx.getContentResolver().openFileDescriptor(u, "r");
+                                  if (pfd != null) ex.setDataSource(pfd.getFileDescriptor());
+                                  else ex.setDataSource(ctx, u, null);
+                              } catch (Throwable openErr) {
+                                  try { if (pfd != null) { pfd.close(); pfd = null; } } catch (Throwable ignored) {}
+                                  try { ex.release(); } catch (Throwable ignored) {}
+                                  ex = new MediaExtractor();
+                                  ex.setDataSource(ctx, u, null);
+                              }
+                          }
                           int tr = -1; MediaFormat fm = null;
-                          for (int i = 0; i < ex.getTrackCount(); i++) { MediaFormat t = ex.getTrackFormat(i); String mime = t.getString(MediaFormat.KEY_MIME); if (mime != null && mime.startsWith("audio/")) { tr = i; fm = t; break; } }
-                          if (tr < 0) { call.reject("no audio"); return; }
+                          for (int i = 0; i < ex.getTrackCount(); i++) {
+                              MediaFormat t = ex.getTrackFormat(i);
+                              String mime = t.getString(MediaFormat.KEY_MIME);
+                              if (mime != null && mime.startsWith("audio/")) { tr = i; fm = t; break; }
+                          }
+                          if (tr < 0 || fm == null) { settled = true; call.reject("no audio"); return; }
                           ex.selectTrack(tr);
-                          long dur = fm.containsKey(MediaFormat.KEY_DURATION) ? fm.getLong(MediaFormat.KEY_DURATION) : 0;
-                          if (dur <= 0) { call.reject("no duration"); return; }
-                          mc = MediaCodec.createDecoderByType(fm.getString(MediaFormat.KEY_MIME));
-                          mc.configure(fm, null, null, 0); mc.start();
+                          long dur = fm.containsKey(MediaFormat.KEY_DURATION) ? fm.getLong(MediaFormat.KEY_DURATION) : 0L;
+                          if (dur <= 0 && durHintSec > 0) dur = (long) (durHintSec * 1_000_000.0);
+                          if (dur <= 0) { settled = true; call.reject("no duration"); return; }
+                          String mime = fm.getString(MediaFormat.KEY_MIME);
+                          if (mime == null) { settled = true; call.reject("no mime"); return; }
+                          mc = MediaCodec.createDecoderByType(mime);
+                          mc.configure(fm, null, null, 0);
+                          mc.start();
+                          int pcmEnc = fm.containsKey(MediaFormat.KEY_PCM_ENCODING) ? fm.getInteger(MediaFormat.KEY_PCM_ENCODING) : AudioFormat.ENCODING_PCM_16BIT;
                           double[] sum = new double[n]; long[] cnt = new long[n];
                           MediaCodec.BufferInfo bi = new MediaCodec.BufferInfo();
-                          boolean inDone = false, outDone = false; long t0 = System.currentTimeMillis();
+                          boolean inDone = false, outDone = false; long t0 = System.currentTimeMillis(); long totFrames = 0;
                           while (!outDone) {
-                              if (System.currentTimeMillis() - t0 > 90000) { call.reject("timeout"); return; }
+                              if (System.currentTimeMillis() - t0 > 90000) { settled = true; call.reject("timeout"); return; }
                               if (!inDone) {
                                   int ii = mc.dequeueInputBuffer(10000);
                                   if (ii >= 0) {
                                       ByteBuffer ib = mc.getInputBuffer(ii);
-                                      int sz = ex.readSampleData(ib, 0);
-                                      if (sz < 0) { mc.queueInputBuffer(ii, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true; }
-                                      else { mc.queueInputBuffer(ii, 0, sz, ex.getSampleTime(), 0); ex.advance(); }
+                                      if (ib != null) {
+                                          ib.clear();
+                                          int sz = ex.readSampleData(ib, 0);
+                                          if (sz < 0) { mc.queueInputBuffer(ii, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true; }
+                                          else { long pt = Math.max(0L, ex.getSampleTime()); mc.queueInputBuffer(ii, 0, sz, pt, 0); ex.advance(); }
+                                      } else {
+                                          mc.queueInputBuffer(ii, 0, 0, 0, 0);
+                                      }
                                   }
                               }
                               int oi = mc.dequeueOutputBuffer(bi, 10000);
-                              if (oi >= 0) {
+                              if (oi == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                                  try {
+                                      MediaFormat of = mc.getOutputFormat();
+                                      if (of.containsKey(MediaFormat.KEY_PCM_ENCODING)) pcmEnc = of.getInteger(MediaFormat.KEY_PCM_ENCODING);
+                                  } catch (Throwable ignored) {}
+                              } else if (oi >= 0) {
                                   if (bi.size > 0) {
-                                      ByteBuffer ob = mc.getOutputBuffer(oi); ob.position(bi.offset); ob.limit(bi.offset + bi.size);
-                                      java.nio.ShortBuffer sb = ob.order(ByteOrder.nativeOrder()).asShortBuffer();
-                                      int b = (int) Math.min(n - 1, Math.max(0, bi.presentationTimeUs * (long) n / dur));
-                                      int len = sb.remaining(), step = 4; double acc = 0; int c = 0;
-                                      for (int k = 0; k < len; k += step) { double v = sb.get(k) / 32768.0; acc += v * v; c++; }
-                                      sum[b] += acc; cnt[b] += c;
+                                      ByteBuffer ob = mc.getOutputBuffer(oi);
+                                      if (ob != null && bi.offset >= 0 && bi.offset + bi.size <= ob.capacity()) {
+                                          ob.position(bi.offset); ob.limit(bi.offset + bi.size);
+                                          ByteBuffer slice = ob.slice().order(ByteOrder.nativeOrder());
+                                          int b = (int) Math.min(n - 1, Math.max(0, (Math.max(0L, bi.presentationTimeUs) * (long) n) / dur));
+                                          double acc = 0; int c = 0;
+                                          if (pcmEnc == AudioFormat.ENCODING_PCM_FLOAT) {
+                                              java.nio.FloatBuffer fb = slice.asFloatBuffer();
+                                              int len = fb.remaining(), step = Math.max(1, Math.min(4, len));
+                                              for (int k = 0; k < len; k += step) {
+                                                  float fv = fb.get(k);
+                                                  if (Float.isFinite(fv)) { double v = Math.max(-1.0, Math.min(1.0, fv)); acc += v * v; c++; }
+                                              }
+                                          } else if (pcmEnc == AudioFormat.ENCODING_PCM_8BIT) {
+                                              int len = slice.remaining(), step = Math.max(1, Math.min(4, len));
+                                              for (int k = 0; k < len; k += step) { double v = ((slice.get(k) & 0xFF) - 128) / 128.0; acc += v * v; c++; }
+                                          } else if (pcmEnc == 22) { // ENCODING_PCM_32BIT
+                                              java.nio.IntBuffer ibuf = slice.asIntBuffer();
+                                              int len = ibuf.remaining(), step = Math.max(1, Math.min(4, len));
+                                              for (int k = 0; k < len; k += step) { double v = ibuf.get(k) / 2147483648.0; acc += v * v; c++; }
+                                          } else if (pcmEnc == 21) { // ENCODING_PCM_24BIT_PACKED
+                                              int len = slice.remaining() / 3, step = Math.max(1, Math.min(4, len));
+                                              for (int k = 0; k < len; k += step) {
+                                                  int o3 = k * 3;
+                                                  int s24 = (slice.get(o3) & 0xFF) | ((slice.get(o3 + 1) & 0xFF) << 8) | (slice.get(o3 + 2) << 16);
+                                                  double v = s24 / 8388608.0; acc += v * v; c++;
+                                              }
+                                          } else {
+                                              java.nio.ShortBuffer sb = slice.asShortBuffer();
+                                              int len = sb.remaining(), step = Math.max(1, Math.min(4, len));
+                                              for (int k = 0; k < len; k += step) { double v = sb.get(k) / 32768.0; acc += v * v; c++; }
+                                          }
+                                          sum[b] += acc; cnt[b] += c; totFrames++;
+                                      }
                                   }
                                   mc.releaseOutputBuffer(oi, false);
                                   if ((bi.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outDone = true;
                               }
                           }
-                          JSArray arr = new JSArray(); double mx = 1e-9; double[] r = new double[n];
-                          for (int i = 0; i < n; i++) { r[i] = cnt[i] > 0 ? Math.sqrt(sum[i] / cnt[i]) : 0; if (r[i] > mx) mx = r[i]; }
+                          double mx = 0; double[] r = new double[n]; int populated = 0;
+                          for (int i = 0; i < n; i++) {
+                              r[i] = cnt[i] > 0 ? Math.sqrt(sum[i] / cnt[i]) : 0;
+                              if (cnt[i] > 0) populated++;
+                              if (r[i] > mx) mx = r[i];
+                          }
+                          if (mx <= 1e-9 || (totFrames > 40 && populated <= 2)) { settled = true; call.reject("empty wave"); return; }
+                          JSArray arr = new JSArray();
                           for (int i = 0; i < n; i++) arr.put((int) Math.round(r[i] / mx * 100));
-                          JSObject o = new JSObject(); o.put("w", arr); call.resolve(o);
+                          JSObject o = new JSObject(); o.put("w", arr); settled = true; call.resolve(o);
                       } catch (Throwable e) {
-                          call.reject("wave: " + e);
+                          if (!settled) call.reject("wave: " + e);
                       } finally {
                           try { if (mc != null) { mc.stop(); mc.release(); } } catch (Throwable e) {}
                           try { if (ex != null) ex.release(); } catch (Throwable e) {}
+                          try { if (pfd != null) pfd.close(); } catch (Throwable e) {}
                       }
                   }, "collied-wave").start();
               }

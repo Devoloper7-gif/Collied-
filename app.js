@@ -4,7 +4,7 @@
   window.addEventListener('unhandledrejection', e => put('promise: ' + ((e.reason && (e.reason.stack || e.reason.message)) || e.reason))); })();
 'use strict';
 window.LOC = window.LOC || (() => undefined);   // i18n.js adds the real one
-const VERSION = 'v2.48';
+const VERSION = 'v2.49';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -868,7 +868,7 @@ function paintNow(){
   $('#mini').hidden = false;
   $('#m-title').textContent = t.title; $('#m-artist').textContent = t.artist;
   $('#f-title').textContent = t.title; $('#f-artist').textContent = t.artist;
-  setArt($('#m-art'), t); setArt($('#f-art'), t); paintFav(); syncPlay(); if (window.__lpPaint) window.__lpPaint(); if (window.__dynAccent) window.__dynAccent(t);
+  setArt($('#m-art'), t); setArt($('#f-art'), t); paintFav(); syncPlay(); if (window.__lpPaint) window.__lpPaint(); if (window.__dynAccent) window.__dynAccent(t); if (window.__loadWave) window.__loadWave();
   const fa = $('#f-art'), ft = $('.f-t');
   fa.classList.remove('swl', 'swr', 'dtap', 'swap-next', 'swap-prev');
   if (ft) ft.classList.remove('swap-next', 'swap-prev');
@@ -936,6 +936,7 @@ function openFull(){
   }
   setTimeout(() => f.classList.remove('moving'), 460);
   clearTimeout(f._st); f._st = setTimeout(() => f.classList.add('settled'), 900);
+  if (window.__checkWave) window.__checkWave();
   pushUI(closeFull);
 }
 $('#f-close').onclick = () => popUI();
@@ -2069,8 +2070,8 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
     if ((flip ^= 1)) return;
     let t; if (audio.isNative){ const L = audio.lv; t = [L[0] * 1.25, L[1] * 1.35, L[2] * 1.9]; } else { an.getByteFrequencyData(fb); t = [avg(1, 7) * 1.5, avg(7, 28) * 1.9, avg(28, 90) * 3.4]; }
     const v = Math.min(1, (t[0] + t[1] + t[2]) / 3 * 1.3); lv += (v - lv) * (v > lv ? 0.7 : 0.16);
-    lyrE.style.setProperty('--ll', Math.min(1, lv * 1.6).toFixed(2));
-    if (window.__lvCb) window.__lvCb(Math.min(1, lv * 1.6));
+    lyrE.style.setProperty('--ll', Math.min(1, lv * 1.45).toFixed(2));
+    if (window.__lvCb) window.__lvCb(Math.min(1, Math.max(0, lv)));
   }
   function stop(){ if (raf){ cancelAnimationFrame(raf); raf = 0; } lv = 0; lyrE.style.setProperty('--ll', '0'); if (audio.isNative){ try { NPM.npLevels({ on: false }); } catch (e) {} } }
   const kick = () => { if (!audio.paused && ((lyrOn && shown()) || window.__waveOn)){ hook(); if (!raf) raf = requestAnimationFrame(loop); } else if (raf || audio.isNative) stop(); };
@@ -2636,7 +2637,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // ================= v2.6 island mini player (wave follows the music) + big player extras =================
 (function(){
   const mini = $('#mini'), cv = $('#m-wave'), cx = cv.getContext('2d'), N = 120, WAVE_MAX_SEC = 720, WAVE_MAX_BYTES = 28 * 1024 * 1024;
-  let open = false, idle = 0, wv = new Array(N).fill(0), rw = null, rwLo = 0, rwHi = 1, wid = null, dirty = 0, seeking = false, ml = 0, longMode = false;
+  let open = false, idle = 0, wv = new Array(N).fill(0), wcnt = new Array(N).fill(0), rw = null, rwLo = 0, rwHi = 1, wid = null, dirty = 0, seeking = false, ml = 0, longMode = false;
+  const okWave = arr => Array.isArray(arr) && arr.length === N && arr.some(v => Number.isFinite(+v) && +v > 0);
   const setRw = arr => {
     rw = arr;
     if (arr && arr.length){
@@ -2679,45 +2681,110 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   };
   const want = () => { window.__waveOn = !mini.hidden && !longMode && !rw && !audio.paused && !document.hidden; if (window.__glow) window.__glow.kick(); };
   window.__wantWave = want;
-  const setOpen = o => { open = o; mini.classList.toggle('open', o); document.body.classList.toggle('mini-open', o); clearTimeout(idle); if (o) idle = setTimeout(() => setOpen(false), 8000); draw(); };
+  const setOpen = o => { open = o; mini.classList.toggle('open', o); document.body.classList.toggle('mini-open', o); clearTimeout(idle); if (o){ idle = setTimeout(() => setOpen(false), 8000); checkWave(); } draw(); };
   const pos = () => { const d = audio.duration; return d > 0 && isFinite(d) ? Math.min(1, Math.max(0, audio.currentTime / d)) : 0; };
+  const bad = {}, inflight = {};   // transient decode failures allow up to 2 retries; inflight prevents duplicate decodes
+  const checkWave = () => { if (wid && !rw && !longMode && !inflight[wid] && (bad[wid] || 0) < 2) realWave(wid); };
+  window.__checkWave = checkWave;
+  async function decodeWaveJS(blob){
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!OAC && !AC) throw new Error('no audio ctx');
+    const raw = await blob.arrayBuffer();
+    if (!raw || !raw.byteLength) throw new Error('empty blob');
+    const ctx = OAC ? new OAC(1, 1, 44100) : new AC();
+    try {
+      const ab = await new Promise((res, rej) => {
+        try {
+          const p = ctx.decodeAudioData(raw, res, rej);
+          if (p && p.then) p.then(res, rej);
+        } catch (e) { rej(e); }
+      });
+      const len = ab.length, ch = Math.max(1, ab.numberOfChannels);
+      if (!len || len < N) throw new Error('short audio');
+      const bsz = len / N, stride = Math.max(1, Math.floor(bsz / 1200));
+      const chans = [];
+      for (let c = 0; c < ch; c++) chans.push(ab.getChannelData(c));
+      const r = new Array(N); let mx = 0;
+      for (let i = 0; i < N; i++){
+        const s0 = Math.floor(i * bsz), s1 = Math.min(len, Math.floor((i + 1) * bsz));
+        let acc = 0, cnt = 0;
+        for (let k = s0; k < s1; k += stride){
+          let v = 0; for (let c = 0; c < ch; c++) v += chans[c][k];
+          v /= ch; acc += v * v; cnt++;
+        }
+        r[i] = cnt ? Math.sqrt(acc / cnt) : 0;
+        if (r[i] > mx) mx = r[i];
+      }
+      if (mx <= 1e-9) throw new Error('silent');
+      return r.map(v => Math.round(v / mx * 100));
+    } finally {
+      if (!OAC && ctx && ctx.close) ctx.close().catch(() => {});
+    }
+  }
   async function loadWave(){
-    const t = pr(); const id = t ? t.id : null; if (id === wid) return;
+    const t = pr(); const id = t ? t.id : null;
+    if (id === wid){ checkWave(); return; }
     if (wid && !longMode && dirty > 20){ const k = 'wv:' + wid, a = wv.map(v => Math.round(v * 100)); kvSet(k, a).catch(() => {}); }
-    wid = id; dirty = 0; wv = new Array(N).fill(0); setRw(null); longMode = isLong(t, false);
+    wid = id; dirty = 0; wv = new Array(N).fill(0); wcnt = new Array(N).fill(0); setRw(null); longMode = isLong(t, false);
     if (id && !longMode){
       try { const a = await kvGet('wv:' + id); if (wid === id && !longMode && Array.isArray(a) && a.length === N) wv = a.map(v => v / 100); } catch (e) {}
     }
     want(); draw(); if (window.__paintBig) window.__paintBig();
     if (id && !longMode) realWave(id);
   }
-  const bad = {};   // songs whose decode failed: do not retry every time
+  window.__loadWave = loadWave;
   async function realWave(id){   // true amplitude wave (<= 12 min & <= 28 MB only to protect RAM)
+    if (!id || inflight[id]) return;
+    inflight[id] = 1;
     try {
       const t = pr(); if (!t || t.id !== id || isLong(t, false)){ if (wid === id){ longMode = true; setRw(null); want(); draw(); if (window.__paintBig) window.__paintBig(); } return; }
       let a = await kvGet('wr:' + id);
-      if (!(Array.isArray(a) && a.length === N)){
-        if (!NPM || bad[id]) return;
+      if (!okWave(a)){
+        if (a != null) kvDel('wr:' + id).catch(() => {});
+        if ((bad[id] || 0) >= 2) return;
         const f = await trGet(id); if (!f) return;
-        const sz = (f.blob && f.blob.size) || f.size || 0;
-        if (sz > WAVE_MAX_BYTES || (f.dur && f.dur > WAVE_MAX_SEC)){ if (wid === id){ longMode = true; setRw(null); want(); draw(); if (window.__paintBig) window.__paintBig(); } return; }
-        await audio.prep(id, f);
-        const r = await NPM.npWave({ id, n: N }); a = r && r.w;
-        if (!(Array.isArray(a) && a.length === N)) throw new Error('bad wave');
+        const sz = (f.blob && f.blob.size) || f.size || t.size || 0;
+        const dur = (isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (f.dur || t.dur || 0));
+        if (sz > WAVE_MAX_BYTES || (dur && dur > WAVE_MAX_SEC)){ if (wid === id){ longMode = true; setRw(null); want(); draw(); if (window.__paintBig) window.__paintBig(); } return; }
+        a = null;
+        if (NPM){
+          try {
+            await audio.prep(id, f);
+            const r = await NPM.npWave({ id, n: N, dur });
+            if (r && okWave(r.w)) a = r.w;
+            else throw new Error('empty native wave');
+          } catch (ne) {
+            window.__waveErr = id + ': native: ' + ((ne && ne.message) || ne);
+          }
+        }
+        if (!okWave(a)){
+          let bl = f.blob || null;
+          if (!bl && f.uri && sz <= 18 * 1024 * 1024) bl = await trBlob(t).catch(() => null);
+          if (bl) a = await decodeWaveJS(bl);
+        }
+        if (!okWave(a)) throw new Error('bad wave');
         kvSet('wr:' + id, a).catch(() => {});
+        delete bad[id];
       }
-      if (wid === id && !longMode){ setRw(a.map(v => v / 100)); draw(); if (window.__paintBig) window.__paintBig(); if (window.__wantWave) window.__wantWave(); }
-    } catch (e) { bad[id] = 1; }
+      if (wid === id && !longMode){ setRw(a.map(v => Math.min(1, Math.max(0, (+v || 0) / 100)))); draw(); if (window.__paintBig) window.__paintBig(); if (window.__wantWave) window.__wantWave(); }
+    } catch (e) {
+      bad[id] = (bad[id] || 0) + 1;
+      window.__waveErr = id + ': ' + ((e && e.message) || e);
+    } finally {
+      delete inflight[id];
+    }
   }
   function checkLong(){
     const t = pr();
     if (t && !longMode && isLong(t, true)){ longMode = true; setRw(null); dirty = 0; want(); draw(); if (window.__paintBig) window.__paintBig(); }
+    else if (t && !longMode && !rw) checkWave();
   }
   ['loadedmetadata', 'durationchange'].forEach(ev => audio.addEventListener(ev, checkLong));
   function draw(){
     if (!open){ return; }
-    const w = cv.clientWidth, h = cv.clientHeight; if (!w) return; const r = window.devicePixelRatio || 1;
-    if (cv.width !== Math.round(w * r)){ cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
+    const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; const r = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)){ cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
     cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, w, h);
     const p = pos(), d = audio.duration || 0;
     $('#m-cur').textContent = fmt(audio.currentTime); $('#m-left').textContent = '-' + fmt(Math.max(0, d - audio.currentTime));
@@ -2732,10 +2799,14 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
       }
       cx.globalAlpha = 1; const px2 = Math.min(w - 2, p * w); cx.fillStyle = head; if (!seeking){ cx.shadowColor = ac; cx.shadowBlur = 8; } cx.fillRect(px2 - 1.5, 2, 3, h - 4); cx.shadowBlur = 0; return;
     }
-    let mx = 0.25; for (let i = 0; i <= idx; i++) mx = Math.max(mx, wv[i]);
+    const nz = []; for (let i = 0; i <= idx; i++) if (wv[i] > 0) nz.push(wv[i]);
+    let lo = 0, hi = 0.25;
+    if (nz.length >= 8){ nz.sort((x, y) => x - y); lo = nz[Math.floor(nz.length * 0.1)]; hi = Math.max(lo + 0.12, nz[Math.floor(nz.length * 0.96)]); }
+    else if (nz.length){ hi = Math.max(0.25, Math.max(...nz)); }
+    const span = hi - lo;
     for (let i = 0; i < N; i++){
       const x = i * st + (st - bw) / 2;
-      if (i <= idx){ const bh = Math.max(3, Math.pow(wv[i] / mx, 0.85) * (h - 6)); cx.fillStyle = ac; cx.globalAlpha = i === idx ? 1 : 0.9; cx.fillRect(x, (h - bh) / 2, bw, bh); }
+      if (i <= idx){ const q = wv[i] > 0 ? Math.min(1, Math.max(0, (wv[i] - lo) / span)) : 0; const bh = Math.max(3, (0.14 + 0.86 * Math.pow(q, 0.85)) * (h - 6)); cx.fillStyle = ac; cx.globalAlpha = i === idx ? 1 : 0.9; cx.fillRect(x, (h - bh) / 2, bw, bh); }
       else { cx.fillStyle = idleC; cx.globalAlpha = 1; cx.fillRect(x, h / 2 - 1.5, bw, 3); }
     }
     cx.globalAlpha = 1; const px = Math.min(w - 2, p * w); cx.fillStyle = head; if (!seeking){ cx.shadowColor = ac; cx.shadowBlur = 8; } cx.fillRect(px - 1.5, 2, 3, h - 4); cx.shadowBlur = 0;
@@ -2748,12 +2819,17 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
     const p = bdrag ? fsk.value / 1000 : pos(), ac = cssVar('--ac', '#c8ff3d');
     const key = [w, h, Math.round(p * 3000), longMode ? 'L' : (rw ? 1 : 0), dirty, wid, ac, document.documentElement.className].join('|');
     if (!force && key === bkey) return; bkey = key;
-    const r = window.devicePixelRatio || 1; if (bc.width !== Math.round(w * r)){ bc.width = Math.round(w * r); bc.height = Math.round(h * r); }
+    const r = window.devicePixelRatio || 1; if (bc.width !== Math.round(w * r) || bc.height !== Math.round(h * r)){ bc.width = Math.round(w * r); bc.height = Math.round(h * r); }
     bx.setTransform(r, 0, 0, r, 0, 0); bx.clearRect(0, 0, w, h);
     if (longMode){ drawBar(bx, w, h, p, 5, 7); return; }
     const dim = cssVar('--wave-dim', 'rgba(255,255,255,.34)'), head = cssVar('--tx', '#fff'), st = w / N, bw = Math.max(1.6, st * 0.58), idx = Math.min(N - 1, Math.floor(p * N));
     let a = rw, lo = rwLo, hi = rwHi;
-    if (!rw){ a = wv; lo = 0; let mx = 0.25; for (let i = 0; i < N; i++) mx = Math.max(mx, wv[i]); hi = mx; }
+    if (!rw){
+      a = wv;
+      const nz = []; for (let i = 0; i < N; i++) if (wv[i] > 0) nz.push(wv[i]);
+      if (nz.length >= 8){ nz.sort((x, y) => x - y); lo = nz[Math.floor(nz.length * 0.1)]; hi = Math.max(lo + 0.12, nz[Math.floor(nz.length * 0.96)]); }
+      else { lo = 0; hi = Math.max(0.25, nz.length ? Math.max(...nz) : 0.25); }
+    }
     const span = hi - lo;
     for (let i = 0; i < N; i++){
       const x = i * st + (st - bw) / 2, q = Math.min(1, Math.max(0, (a[i] - lo) / span)), known = rw || a[i] > 0, bh = known ? Math.max(4, (0.12 + 0.88 * q) * (h - 6)) : 4;
@@ -2774,11 +2850,17 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   bc.addEventListener('pointerup', bend); bc.addEventListener('pointercancel', bend);
   window.__lvCb = v => {
     ml += (v - ml) * 0.6; mini.style.setProperty('--ml', ml.toFixed(2));
-    if (!longMode && audio.duration > 0 && !seeking){ const i = Math.min(N - 1, Math.floor(pos() * N)); const q = Math.pow(v, 0.8); if (q > wv[i]){ wv[i] = wv[i] * 0.4 + q * 0.6; dirty++; } else if (wv[i] === 0) wv[i] = q; }
+    if (!longMode && !rw && audio.duration > 0 && !seeking){
+      const i = Math.min(N - 1, Math.floor(pos() * N));
+      const n = Math.min(12, wcnt[i] + 1);
+      wcnt[i] = n;
+      wv[i] = wv[i] === 0 ? v : wv[i] + (v - wv[i]) / n;
+      dirty++;
+    }
     draw();
   };
   audio.addEventListener('timeupdate', () => { if (open && audio.paused) draw(); else if (open && !window.__waveOn) draw(); });
-  audio.addEventListener('play', want); audio.addEventListener('playing', want);
+  audio.addEventListener('play', () => { want(); checkWave(); }); audio.addEventListener('playing', () => { want(); checkWave(); });
   ['pause', 'ended', 'emptied'].forEach(ev => audio.addEventListener(ev, () => { mini.style.setProperty('--ml', '0'); want(); draw(); }));
   document.addEventListener('visibilitychange', want);
   new MutationObserver(want).observe(mini, { attributes: true, attributeFilter: ['hidden'] }); new MutationObserver(want).observe(document.body, { attributes: true, attributeFilter: ['class'] });
