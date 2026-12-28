@@ -2205,3 +2205,127 @@ html.noanim #mini::after,html.noanim #mini::before,html.noanim #nav::after,html.
   #mini,#mini .m-ex,.chips .pill-ind,#nav .nav-pill,.snav-pill,#sheet .sh-box,#full .f-art,#lyr p{transition:none!important;animation:none!important}
 }
 
+/* ================= v2.50: Scrub bubble, Landscape split player, Smart playlists, Exclude & Recap ================= */
+#full .f-meta{display:contents}
+
+/* Liquid Silver waveform scrub bubble */
+#wave-tip{
+  position:fixed;z-index:80;pointer-events:none;
+  padding:5px 12px;border-radius:999px;
+  font-size:13px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;
+  color:#f8fafc;
+  background:rgba(16,18,24,0.72);
+  border:1px solid rgba(255,255,255,0.34);
+  -webkit-backdrop-filter:blur(14px) saturate(1.55);
+  backdrop-filter:blur(14px) saturate(1.55);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.42),0 8px 20px -6px rgba(0,0,0,0.55);
+  transform:translate3d(-50%,-100%,0);
+  white-space:nowrap;
+  transition:opacity .12s ease;
+}
+html.mode-light #wave-tip{
+  color:#14171f;background:rgba(255,255,255,0.82);border-color:rgba(20,23,31,0.16);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.92),0 8px 20px -8px rgba(15,23,42,0.22);
+}
+
+/* Folder exclude input inside settings card */
+.excl-wrap{padding:2px 14px 12px}
+.excl-wrap input{
+  width:100%;box-sizing:border-box;
+  padding:10px 12px;border-radius:12px;
+  border:1px solid var(--line);background:var(--bg2);color:var(--tx);
+  font-size:13px;outline:none;
+}
+.excl-wrap input:focus{border-color:var(--ac)}
+
+/* Smart playlist section label & subtle badge */
+.pl-sec{
+  font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
+  color:var(--mut);padding:10px 4px 4px;margin:0;
+}
+.row.smart .art{
+  background:linear-gradient(135deg,color-mix(in srgb,var(--ac) 26%,transparent),color-mix(in srgb,var(--ac2) 22%,transparent));
+  color:var(--ac);border:1px solid color-mix(in srgb,var(--ac) 34%,transparent);
+}
+
+/* Recap preview image inside sheet */
+.recap-pv{
+  width:100%;max-height:54vh;object-fit:contain;border-radius:18px;
+  border:1px solid rgba(255,255,255,0.16);background:#000;display:block;margin:8px 0 12px;
+}
+
+/* Crossfade segmented buttons fit cleanly on narrow phones */
+#t-cf button{min-width:0;padding:8px 6px;font-size:13px}
+
+/* Landscape split player (phones & compact tablets) */
+@media (orientation:landscape) and (max-height:620px){
+  #full{
+    display:grid!important;
+    grid-template-columns:minmax(0,43%) minmax(0,57%)!important;
+    grid-template-rows:auto minmax(0,1fr)!important;
+    grid-template-areas:"top top" "stage meta"!important;
+    gap:4px 18px!important;
+    padding:calc(8px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))!important;
+    align-items:center!important;
+    overflow:hidden!important;
+  }
+  #full .f-top{
+    position:relative!important;top:auto!important;left:auto!important;right:auto!important;width:100%!important;
+    grid-area:top!important;grid-column:1 / -1!important;grid-row:1!important;
+    display:flex!important;align-items:center!important;justify-content:space-between!important;
+    margin:0!important;padding:0!important;min-height:44px!important;z-index:5!important;
+  }
+  #full .f-stage{
+    grid-area:stage!important;grid-column:1!important;grid-row:2!important;
+    height:100%!important;width:100%!important;min-height:0!important;
+    max-height:calc(100vh - 70px)!important;margin:0!important;
+    display:flex!important;align-items:center!important;justify-content:center!important;
+    border-radius:22px!important;overflow:hidden!important;aspect-ratio:auto!important;
+  }
+  #full .f-art{
+    width:auto!important;height:min(100%,calc(100vh - 76px))!important;
+    max-width:100%!important;max-height:calc(100vh - 76px)!important;
+    aspect-ratio:1/1!important;margin:0 auto!important;
+  }
+  #full #lyr{height:100%!important;max-height:calc(100vh - 72px)!important;width:100%!important}
+  #full .f-meta{
+    grid-area:meta!important;grid-column:2!important;grid-row:2!important;
+    display:flex!important;flex-direction:column!important;justify-content:center!important;
+    gap:6px!important;min-width:0!important;min-height:0!important;width:100%!important;
+    padding:0 2px!important;max-height:calc(100vh - 70px)!important;box-sizing:border-box!important;
+  }
+  #full .f-t{
+    grid-column:auto!important;grid-row:auto!important;
+    margin:0!important;padding:0 2px!important;width:100%!important;box-sizing:border-box!important;
+  }
+  #full .f-t b{font-size:20px!important;line-height:1.18!important}
+  #full .f-t span{font-size:13px!important;margin-top:2px!important}
+  #full #f-wave{
+    grid-column:auto!important;grid-row:auto!important;
+    width:100%!important;height:42px!important;margin:0!important;
+  }
+  #full .f-times{
+    grid-column:auto!important;grid-row:auto!important;
+    width:100%!important;margin:-2px 0 0!important;padding:0 2px!important;
+    font-size:11px!important;box-sizing:border-box!important;
+  }
+  #full .f-ctl{
+    grid-column:auto!important;grid-row:auto!important;
+    width:100%!important;margin:2px 0!important;padding:0!important;box-sizing:border-box!important;
+  }
+  #full .f-ctl button{width:40px!important;height:40px!important}
+  #full .f-ctl .big{width:54px!important;height:54px!important}
+  #full .f-ext{
+    grid-column:auto!important;grid-row:auto!important;
+    display:grid!important;grid-template-columns:repeat(4,1fr)!important;flex-direction:row!important;
+    width:100%!important;height:auto!important;min-height:52px!important;
+    margin:4px 0 0!important;padding:5px 8px!important;gap:4px!important;
+    border-radius:26px!important;box-sizing:border-box!important;
+  }
+  #full .f-ext button{
+    display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+    padding:5px 2px!important;gap:2px!important;font-size:11px!important;width:100%!important;min-height:0!important;
+  }
+}
+
+

@@ -521,22 +521,179 @@ jobs:
               }
 
               @PluginMethod
-              public void npStatus(PluginCall call) { call.resolve(NativePlayer.get(getContext()).status()); }
+              public void npCrossfade(PluginCall call) {
+                  Integer s = call.getInt("sec", 0);
+                  NativePlayer.get(getContext()).setCrossfade(s == null ? 0 : s);
+                  call.resolve();
+              }
 
               @PluginMethod
+              public void npGain(PluginCall call) {
+                  Double g = call.getDouble("g", 1.0);
+                  NativePlayer.get(getContext()).setNormGain(g == null ? 1f : g.floatValue());
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void npStatus(PluginCall call) { call.resolve(NativePlayer.get(getContext()).status()); }
+
+              /** v2.50: Lyrics glow now runs from real decoded waveform energy (zero RECORD_AUDIO permission needed). */
+              @PluginMethod
               public void npLevels(PluginCall call) {
-                  boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
-                  NativePlayer.get(getContext()).setLevels(on);
                   JSObject o = new JSObject();
-                  o.put("granted", ContextCompat.checkSelfPermission(getContext(), Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED);
+                  o.put("granted", false);
+                  o.put("waveMode", true);
                   call.resolve(o);
               }
 
-              /** Asks for the microphone permission, which Android requires to read the music level for the glow (nothing is recorded) */
               @PluginMethod
               public void npAskLevels(PluginCall call) {
-                  try { androidx.core.app.ActivityCompat.requestPermissions(getActivity(), new String[] { Manifest.permission.RECORD_AUDIO }, 7731); } catch (Exception e) { MediaService.lastError = "rec: " + e; }
-                  call.resolve();
+                  JSObject o = new JSObject();
+                  o.put("granted", false);
+                  o.put("waveMode", true);
+                  call.resolve(o);
+              }
+
+              /** v2.50: Saves a backup JSON, recap PNG, or remix WAV directly to Downloads/Collied (Android 10+ MediaStore) with optional Share sheet. */
+              @PluginMethod
+              public void saveFile(final PluginCall call) {
+                  final String rawName = call.getString("name", "collied_export.bin");
+                  final String safeName = (rawName == null ? "collied_export.bin" : rawName).replaceAll("[\\\\/:*?\"<>|\\r\\n]+", "_").trim();
+                  final String name = safeName.isEmpty() ? "collied_export.bin" : safeName;
+                  final String mime = call.getString("mime", "application/octet-stream");
+                  final String text = call.getString("content", null);
+                  final String b64 = call.getString("b64", null);
+                  final boolean share = Boolean.TRUE.equals(call.getBoolean("share", false));
+                  final Context ctx = getContext();
+                  new Thread(() -> {
+                      try {
+                          byte[] data;
+                          if (b64 != null && !b64.isEmpty()) {
+                              data = Base64.decode(b64, Base64.DEFAULT);
+                          } else if (text != null) {
+                              data = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                          } else {
+                              call.reject("empty data");
+                              return;
+                          }
+                          Uri savedUri = null;
+                          String displayPath = "Downloads/Collied/" + name;
+                          if (Build.VERSION.SDK_INT >= 29) {
+                              android.content.ContentValues cv = new android.content.ContentValues();
+                              cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+                              cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime == null ? "application/octet-stream" : mime);
+                              cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/Collied");
+                              cv.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+                              android.content.ContentResolver cr = ctx.getContentResolver();
+                              savedUri = cr.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                              if (savedUri == null) throw new java.io.IOException("MediaStore insert failed");
+                              try (java.io.OutputStream os = cr.openOutputStream(savedUri)) {
+                                  if (os == null) throw new java.io.IOException("Stream null");
+                                  os.write(data);
+                                  os.flush();
+                              }
+                              cv.clear();
+                              cv.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+                              cr.update(savedUri, cv, null, null);
+                          } else {
+                              File dir = new File(ctx.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS), "Collied");
+                              if (!dir.exists()) dir.mkdirs();
+                              File outF = new File(dir, name);
+                              try (java.io.FileOutputStream fos = new java.io.FileOutputStream(outF)) {
+                                  fos.write(data);
+                                  fos.flush();
+                              }
+                              displayPath = outF.getAbsolutePath();
+                          }
+                          if (share && savedUri != null) {
+                              final Uri fUri = savedUri;
+                              final String fMime = mime == null ? "*/*" : mime;
+                              try {
+                                  getActivity().runOnUiThread(() -> {
+                                      try {
+                                          Intent si = new Intent(Intent.ACTION_SEND);
+                                          si.setType(fMime);
+                                          si.putExtra(Intent.EXTRA_STREAM, fUri);
+                                          si.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                          Intent ch = Intent.createChooser(si, "Share " + name);
+                                          ch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                          ctx.startActivity(ch);
+                                      } catch (Exception ignored) { }
+                                  });
+                              } catch (Exception ignored) { }
+                          }
+                          JSObject o = new JSObject();
+                          o.put("ok", true);
+                          o.put("name", name);
+                          o.put("path", displayPath);
+                          o.put("bytes", data.length);
+                          if (savedUri != null) o.put("uri", savedUri.toString());
+                          call.resolve(o);
+                      } catch (Throwable e) {
+                          call.reject("saveFile: " + e.getMessage());
+                      }
+                  }, "collied-save").start();
+              }
+
+              /** v2.50: Immediate milestone / alert notification */
+              @PluginMethod
+              public void notifyMsg(PluginCall call) {
+                  try {
+                      Integer idObj = call.getInt("id", 9100);
+                      int id = idObj == null ? 9100 : idObj;
+                      String title = call.getString("title", "Collied");
+                      String body = call.getString("body", "");
+                      String url = call.getString("url", "");
+                      AlertReceiver.show(getContext(), id, title, body, url);
+                      JSObject o = new JSObject(); o.put("ok", true); call.resolve(o);
+                  } catch (Exception e) { call.reject("notify: " + e); }
+              }
+
+              /** v2.50: Schedules an inexact peak-listening-hour update notification (no SCHEDULE_EXACT_ALARM needed) */
+              @PluginMethod
+              public void scheduleAlert(PluginCall call) {
+                  try {
+                      Double atObj = call.getDouble("at", 0.0);
+                      long atMs = atObj == null ? 0L : atObj.longValue();
+                      Integer idObj = call.getInt("id", 9250);
+                      int id = idObj == null ? 9250 : idObj;
+                      String title = call.getString("title", "Collied update available");
+                      String body = call.getString("body", "Tap to view the latest release.");
+                      String url = call.getString("url", "");
+                      Context ctx = getContext();
+                      if (atMs <= System.currentTimeMillis() + 5000L) {
+                          AlertReceiver.show(ctx, id, title, body, url);
+                      } else {
+                          Intent i = new Intent(ctx, AlertReceiver.class);
+                          i.putExtra("id", id);
+                          i.putExtra("title", title);
+                          i.putExtra("body", body);
+                          i.putExtra("url", url);
+                          int flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? android.app.PendingIntent.FLAG_IMMUTABLE : 0);
+                          android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(ctx, id, i, flags);
+                          android.app.AlarmManager am = (android.app.AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                          if (am != null) {
+                              if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, atMs, pi);
+                              else am.set(android.app.AlarmManager.RTC_WAKEUP, atMs, pi);
+                          }
+                      }
+                      JSObject o = new JSObject(); o.put("ok", true); o.put("at", atMs); call.resolve(o);
+                  } catch (Exception e) { call.reject("alert: " + e); }
+              }
+
+              @PluginMethod
+              public void cancelAlert(PluginCall call) {
+                  try {
+                      Integer idObj = call.getInt("id", 9250);
+                      int id = idObj == null ? 9250 : idObj;
+                      Context ctx = getContext();
+                      Intent i = new Intent(ctx, AlertReceiver.class);
+                      int flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? android.app.PendingIntent.FLAG_IMMUTABLE : 0);
+                      android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(ctx, id, i, flags);
+                      android.app.AlarmManager am = (android.app.AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                      if (am != null) am.cancel(pi);
+                      call.resolve();
+                  } catch (Exception e) { call.resolve(); }
               }
 
               /** Android 13+: shows the system "add tile" question */
@@ -1266,6 +1423,10 @@ jobs:
               private BassBoost bb;
               private int bassStr = 0;
               private boolean levelsOn = false, ticking = false;
+              private float userVol = 1f, normGain = 1f, cfFade = 1f;
+              private int crossfadeSec = 0;
+              private long cfFadeInAt = 0L;
+              private boolean cfAdvancing = false;
               String id = "";
               boolean pwr = false;
               /** true = the user (app button, notification, control panel, headset, sleep timer) paused it, so it must stay paused */
@@ -1282,6 +1443,26 @@ jobs:
               boolean prevRestart = true;   // Previous restarts the song first when it is past 3 s   // the song played before this one, and this one (so Previous works without the page)
 
               void setPrevRestart(boolean b) { if (prevRestart == b) return; prevRestart = b; try { ctx.getSharedPreferences("collied", Context.MODE_PRIVATE).edit().putBoolean("prev_restart", b).apply(); } catch (Exception ignored) { } }
+
+              void setCrossfade(final int sec) {
+                  final int clamped = Math.max(0, Math.min(10, sec));
+                  run(() -> {
+                      crossfadeSec = clamped;
+                      cfAdvancing = false;
+                      if (clamped == 0) { cfFade = 1f; cfFadeInAt = 0L; applyVol(); }
+                      try { ctx.getSharedPreferences("collied", Context.MODE_PRIVATE).edit().putInt("crossfade", clamped).apply(); } catch (Exception ignored) { }
+                  });
+              }
+
+              void setNormGain(final float g) {
+                  final float clamped = Float.isFinite(g) ? Math.max(0.25f, Math.min(1f, g)) : 1f;
+                  run(() -> { normGain = clamped; applyVol(); });
+              }
+
+              private void applyVol() {
+                  if (p == null) return;
+                  p.setVolume(Math.max(0f, Math.min(1f, userVol * normGain * cfFade)));
+              }
 
               void setQueue(final java.util.List<Item> items, final int rep, final Item prev, final Item cur) {
                   run(new Runnable() { @Override public void run() { up.clear(); up.addAll(items); repeat = rep; prevItem = prev; if (cur != null) curItem = cur; } });
@@ -1318,6 +1499,10 @@ jobs:
                   MediaService.title = it.title; MediaService.artist = it.artist; MediaService.album = it.album;
                   MediaService.art = MediaControlPlugin.decode(it.art); MediaService.durMs = 0; MediaService.posMs = it.start;
                   cachedPos = it.start; cachedDur = 0;
+                  cfAdvancing = false;
+                  if (crossfadeSec > 0 && !back) { cfFade = 0f; cfFadeInAt = System.currentTimeMillis(); }
+                  else { cfFade = 1f; cfFadeInAt = 0L; }
+                  applyVol();
                   x.setMediaItem(MediaItem.fromUri(u));
                   x.setPlaybackParameters(new PlaybackParameters((float) it.speed, (float) it.pitch));
                   x.prepare();
@@ -1354,21 +1539,59 @@ jobs:
                       android.content.SharedPreferences sp = c.getSharedPreferences("collied", Context.MODE_PRIVATE);
                       fx.echo = sp.getFloat("fx_e", 0f); fx.rev = sp.getFloat("fx_r", 0f); wide.level = sp.getFloat("wide", 0f);
                       prevRestart = sp.getBoolean("prev_restart", true);
+                      crossfadeSec = Math.max(0, Math.min(10, sp.getInt("crossfade", 0)));
                   } catch (Exception ignored) { }
               }
 
               private void run(Runnable r) { if (Looper.myLooper() == Looper.getMainLooper()) r.run(); else h.post(r); }
 
+              private int tickStep = 0;
               private final Runnable tick = new Runnable() {
                   @Override public void run() {
                       if (!ticking || p == null) return;
                       long pos = p.getCurrentPosition(), d = dur();
                       cachedPos = pos; cachedDur = d;
                       MediaService.posMs = pos;
-                      JSObject o = new JSObject();
-                      o.put("ev", "time"); o.put("pos", (double) pos); o.put("dur", (double) d); o.put("playing", pwr);
-                      MediaControlPlugin.emitNp(o);
-                      h.postDelayed(this, 250);
+                      boolean fadingNow = false;
+                      if (crossfadeSec > 0 && pwr) {
+                          long halfMs = (crossfadeSec * 1000L) / 2L;
+                          if (cfFadeInAt > 0L) {
+                              long el = System.currentTimeMillis() - cfFadeInAt;
+                              float k = Math.min(1f, Math.max(0f, el / (float) Math.max(250L, halfMs)));
+                              cfFade = (float) Math.sin(k * Math.PI * 0.5);
+                              applyVol();
+                              fadingNow = k < 1f;
+                              if (k >= 1f) cfFadeInAt = 0L;
+                          } else if (d > crossfadeSec * 2000L && !cfAdvancing) {
+                              long rem = d - pos;
+                              if (rem > 0 && rem <= halfMs) {
+                                  float k = Math.min(1f, Math.max(0f, (halfMs - rem) / (float) Math.max(250L, halfMs)));
+                                  cfFade = (float) Math.cos(k * Math.PI * 0.5);
+                                  applyVol();
+                                  fadingNow = true;
+                                  if (rem <= 180L) {
+                                      cfAdvancing = true;
+                                      logPlay(id, d);
+                                      if (repeat == 2) {
+                                          p.seekTo(0); cfFade = 0f; cfFadeInAt = System.currentTimeMillis(); cfAdvancing = false; applyVol();
+                                          JSObject o = new JSObject(); o.put("ev", "loop"); MediaControlPlugin.emitNp(o);
+                                      } else if (!advance()) {
+                                          cfFade = 1f; applyVol();
+                                      }
+                                      h.postDelayed(this, 60);
+                                      return;
+                                  }
+                              } else if (cfFade < 0.99f) {
+                                  cfFade = 1f; applyVol();
+                              }
+                          }
+                      }
+                      if (!fadingNow || (tickStep++ % 4 == 0)) {
+                          JSObject o = new JSObject();
+                          o.put("ev", "time"); o.put("pos", (double) pos); o.put("dur", (double) d); o.put("playing", pwr);
+                          MediaControlPlugin.emitNp(o);
+                      }
+                      h.postDelayed(this, fadingNow ? 60 : 250);
                   }
               };
 
@@ -1631,6 +1854,7 @@ jobs:
                   run(new Runnable() { @Override public void run() {
                       ExoPlayer x = player();
                       id = songId; pwr = false; cachedPos = 0; cachedDur = 0;
+                      cfAdvancing = false; cfFade = 1f; cfFadeInAt = 0L; applyVol();
                       up.clear(); prevItem = null; curItem = null;   // the page chose this song: old neighbours are stale until it sends fresh ones
                       x.setPlayWhenReady(false);
                       x.setMediaItem(MediaItem.fromUri(u));
@@ -1665,7 +1889,7 @@ jobs:
 
               void toggle() { run(new Runnable() { @Override public void run() { if (p == null) return; if (p.getPlayWhenReady()) pause(); else play(); } }); }
 
-              void seek(final long ms) { run(new Runnable() { @Override public void run() { if (p != null) { long pos = Math.max(0, ms); p.seekTo(pos); cachedPos = pos; MediaService.posMs = pos; } } }); }
+              void seek(final long ms) { run(new Runnable() { @Override public void run() { if (p != null) { long pos = Math.max(0, ms); p.seekTo(pos); cachedPos = pos; MediaService.posMs = pos; cfAdvancing = false; cfFade = 1f; cfFadeInAt = 0L; applyVol(); } } }); }
 
               void rate(final float speed, final float pitch) { run(new Runnable() { @Override public void run() { if (p != null) p.setPlaybackParameters(new PlaybackParameters(speed, pitch)); } }); }
 
@@ -1689,45 +1913,20 @@ jobs:
                   } catch (Exception e) { bb = null; bbSession = -1; lastErr = "bass: " + e; }
               }
 
-              void volume(final float v) { run(new Runnable() { @Override public void run() { if (p != null) p.setVolume(Math.max(0f, Math.min(1f, v))); } }); }
+              void volume(final float v) { run(new Runnable() { @Override public void run() { userVol = Math.max(0f, Math.min(1f, v)); applyVol(); } }); }
 
               JSObject status() {
                   JSObject o = new JSObject();
                   o.put("id", id); o.put("playing", pwr);
                   o.put("pos", (double) cachedPos); o.put("dur", (double) cachedDur);
-                  o.put("err", lastErr); o.put("viz", viz != null);
+                  o.put("err", lastErr); o.put("viz", false);
                   return o;
               }
 
-              /** Level bars for the glow. Android only allows this with the microphone permission (nothing is recorded). */
-              void setLevels(final boolean on) { run(new Runnable() { @Override public void run() { levelsOn = on; levels(on); } }); }
+              /** v2.50: Lyrics glow now uses decoded waveform energy (zero RECORD_AUDIO permission). */
+              void setLevels(final boolean on) { levelsOn = false; }
 
-              private void levels(boolean on) {
-                  if (!on) {
-                      if (viz != null) { try { viz.setEnabled(false); } catch (Exception ignored) { } }   // only switched off, not released: making and freeing it again on every lyrics open/close can upset the audio session
-                      return;
-                  }
-                  if (viz != null) { try { viz.setEnabled(true); } catch (Exception ignored) { } return; }
-                  if (p == null) return;
-                  if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return;
-                  try {
-                      Visualizer v = new Visualizer(p.getAudioSessionId());
-                      int[] r = Visualizer.getCaptureSizeRange();
-                      v.setCaptureSize(Math.min(r[1], 512));
-                      v.setDataCaptureListener(new Visualizer.OnDataCaptureListener() {
-                          @Override public void onWaveFormDataCapture(Visualizer vis, byte[] w, int rate) { }
-                          @Override public void onFftDataCapture(Visualizer vis, byte[] fft, int rate) {
-                              int bins = fft.length / 2;
-                              double b = band(fft, 2, 14), m = band(fft, 14, 56), t = band(fft, 56, Math.min(bins, 180));
-                              JSObject o = new JSObject();
-                              o.put("ev", "lv"); o.put("b", b); o.put("m", m); o.put("t", t);
-                              MediaControlPlugin.emitNp(o);
-                          }
-                      }, Visualizer.getMaxCaptureRate(), false, true);
-                      v.setEnabled(true);
-                      viz = v;
-                  } catch (Exception e) { viz = null; lastErr = "viz: " + e; }
-              }
+              private void levels(boolean on) { dropViz(); }
 
               private void dropViz() { if (viz != null) { try { viz.setEnabled(false); viz.release(); } catch (Exception ignored) { } viz = null; } }
 
@@ -1740,6 +1939,65 @@ jobs:
                       n++;
                   }
                   return n == 0 ? 0 : s / n;
+              }
+          }
+          NATIVEEOF
+          cat > native/AlertReceiver.java <<'NATIVEEOF'
+          package com.collied.player;
+
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Build;
+          import androidx.core.app.NotificationCompat;
+
+          /** Posts milestone (every 100 plays) and scheduled peak-listening-hour update notifications. */
+          public class AlertReceiver extends BroadcastReceiver {
+              static final String CH_ID = "collied_alerts";
+
+              @Override
+              public void onReceive(Context ctx, Intent i) {
+                  if (ctx == null || i == null) return;
+                  int id = i.getIntExtra("id", 9250);
+                  String title = i.getStringExtra("title");
+                  String body = i.getStringExtra("body");
+                  String url = i.getStringExtra("url");
+                  show(ctx, id, title == null ? "Collied" : title, body == null ? "" : body, url == null ? "" : url);
+              }
+
+              static void show(Context ctx, int id, String title, String body, String url) {
+                  try {
+                      NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+                      if (nm == null) return;
+                      if (Build.VERSION.SDK_INT >= 26) {
+                          NotificationChannel ch = new NotificationChannel(CH_ID, "Collied alerts", NotificationManager.IMPORTANCE_DEFAULT);
+                          ch.setDescription("Song milestones and update notifications");
+                          nm.createNotificationChannel(ch);
+                      }
+                      Intent tap;
+                      if (url != null && url.startsWith("https://")) {
+                          tap = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                      } else {
+                          tap = new Intent(ctx, MainActivity.class);
+                          tap.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                      }
+                      tap.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                      int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+                      PendingIntent pi = PendingIntent.getActivity(ctx, id, tap, flags);
+                      NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CH_ID)
+                          .setSmallIcon(R.drawable.ic_c_play)
+                          .setContentTitle(title)
+                          .setContentText(body)
+                          .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+                          .setAutoCancel(true)
+                          .setContentIntent(pi)
+                          .setPriority(NotificationCompat.PRIORITY_DEFAULT);
+                      nm.notify(id, b.build());
+                  } catch (Throwable ignored) { }
               }
           }
           NATIVEEOF
@@ -1873,7 +2131,7 @@ jobs:
           import glob
           pkg = 'android/app/src/main/java/com/collied/player'
           os.makedirs(pkg, exist_ok=True)
-          for f in ('MediaControlPlugin.java', 'MediaService.java', 'NativePlayer.java', 'CollTile.java'):
+          for f in ('MediaControlPlugin.java', 'MediaService.java', 'NativePlayer.java', 'CollTile.java', 'AlertReceiver.java'):
               shutil.copy('native/' + f, pkg + '/' + f)
           dr = res + '/drawable'; os.makedirs(dr, exist_ok=True)
           for f in os.listdir('native/res/drawable'):
@@ -1883,11 +2141,11 @@ jobs:
                    '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />\n'
                    '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
                    '    <uses-permission android:name="android.permission.WAKE_LOCK" />\n'
-                   '    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n'
                    '    <uses-permission android:name="android.permission.VIBRATE" />\n    ')
           svc = '<service android:name=".MediaService" android:exported="false" android:foregroundServiceType="mediaPlayback"><intent-filter><action android:name="android.intent.action.MEDIA_BUTTON" /></intent-filter></service>\n    '
           svc += '<service android:name=".CollTile" android:exported="true" android:label="Collied" android:icon="@drawable/ic_c_play" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter></service>\n    '
           svc += '<receiver android:name="androidx.media.session.MediaButtonReceiver" android:exported="true"><intent-filter><action android:name="android.intent.action.MEDIA_BUTTON" /></intent-filter></receiver>\n    '
+          svc += '<receiver android:name=".AlertReceiver" android:exported="false" />\n    '
           if '<application' not in m or '</application>' not in m: print('manifest unexpected'); sys.exit(1)
           m = m.replace('<application', perms + '<application', 1).replace('</application>', svc + '</application>', 1)
           # v2.15: "Open with" for audio files, resizable window (split screen / small window)

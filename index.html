@@ -135,13 +135,15 @@ r.classList.toggle('noblur',bl===0);r.classList.toggle('nobend',bd===0)}catch(e)
       <label class="sw"><span><b>Headphone autoplay</b><small>Play on connect</small></span><input type="checkbox" id="hpsw"></label>
       <label class="sw"><span><b>Previous restarts the song</b><small>Restart after 3s first</small></span><input type="checkbox" id="prevsw"></label>
       <label class="sw"><span><b>Circle to dim</b><small>Draw circle on cover</small></span><input type="checkbox" id="aodsw"></label>
+      <label class="sw"><span><b>Loudness balance</b><small>Normalize song volume</small></span><input type="checkbox" id="normsw"></label>
       <label class="sw"><span><b>Native player</b><small>Android ExoPlayer</small></span><input type="checkbox" id="nativesw"></label>
     </div>
+    <div class="slist card col"><div class="gl">Crossfade <b id="v-cf">Off</b></div><div class="pre" id="t-cf"><button data-cf="0">Off</button><button data-cf="2">2s</button><button data-cf="4">4s</button><button data-cf="6">6s</button><button data-cf="8">8s</button><button data-cf="10">10s</button></div></div>
     <div class="slist card col" id="aodcard"><div class="gl">Circle size</div><div class="pre" id="t-aod"><button data-d="240">Easy</button><button data-d="300">Normal</button><button data-d="360">Full</button></div></div>
     <p class="note" id="natnote"></p>
     <div class="slist card">
       <button class="btn lk" id="tilebtn" hidden>Add Collied to quick settings</button>
-      <button class="btn lk" id="recbtn" hidden>Allow glow (microphone)</button>
+      <button class="btn lk" id="recbtn" hidden style="display:none">Allow glow (microphone)</button>
       <button class="btn lk" id="mcbtn">Check media notification</button>
     </div>
     <div id="mcinfo" class="note" style="white-space:pre-wrap"></div></div>
@@ -175,6 +177,8 @@ r.classList.toggle('noblur',bl===0);r.classList.toggle('nobend',bd===0)}catch(e)
       <div class="slist card"><button class="btn lk pri" id="fldpick">Choose music folder</button>
         <label class="sw"><span><b>Scan on every app open</b><small>Auto-add new songs</small></span><input type="checkbox" id="fldsw"></label>
         <label class="sw"><span><b>Play from original files</b><small>No duplicate copies</small></span><input type="checkbox" id="frefsw"></label>
+        <label class="sw"><span><b>Exclude voice notes &amp; clips</b><small>Skip matching folders/names</small></span><input type="checkbox" id="exclsw"></label>
+        <div class="excl-wrap"><input id="exclpat" type="text" placeholder="whatsapp, call, recording, ringtone, notification" aria-label="Excluded folder or filename keywords"></div>
         <button class="btn lk" id="fldnow">Scan now</button><button class="btn lk" id="fldfree">Free up space (use original files)</button><button class="btn lk" id="fldmiss">Check missing files</button><button class="btn lk danger" id="fldstop">Stop watching this folder</button></div>
       <h4>Covers &amp; lyrics</h4>
       <div class="slist card"><label class="sw"><span><b>Find missing ones on start</b><small>iTunes &amp; lrclib.net</small></span><input type="checkbox" id="autosw"></label>
@@ -186,6 +190,7 @@ r.classList.toggle('noblur',bl===0);r.classList.toggle('nobend',bd===0)}catch(e)
       <div id="impinfo" class="note"></div>
       <h4>Data</h4><p class="note" id="stoinfo" style="margin-top:0"></p>
       <div class="slist card"><button class="btn lk" id="bkpbtn">Back up Collied data</button><label class="btn lk" for="bkpfile">Restore Collied data</label><input id="bkpfile" type="file" accept=".json,application/json" hidden>
+        <button class="btn lk" id="dupbtn">Find duplicate songs</button>
         <button class="btn lk" id="rematch">Re-match songs with Rhythm</button>
         <button class="btn lk danger" id="clearlib">Remove all songs</button><button class="btn lk danger" id="clearstats">Reset Collied plays</button></div></div>
     <div class="sgroup" data-g="advanced" hidden>
@@ -205,6 +210,7 @@ r.classList.toggle('noblur',bl===0);r.classList.toggle('nobend',bd===0)}catch(e)
       <h4>Updates</h4>
       <div class="slist card"><button class="btn lk pri" id="updbtn">Check for updates</button><button class="btn lk" id="updrepo">Change repo</button></div>
       <div id="updinfo" class="note"></div>
+      <div id="updsched" class="note"></div>
       <h4>Help &amp; license</h4>
       <div class="slist card"><button class="btn lk manbtn">Open user manual</button><button class="btn lk" id="licbtn">Open source license (Apache 2.0)</button></div>
       <p class="note" id="ver"></p></div>
@@ -213,10 +219,12 @@ r.classList.toggle('noblur',bl===0);r.classList.toggle('nobend',bd===0)}catch(e)
 
 <div id="mini" hidden><i class="m-grab"></i><div class="m-head"><div class="m-art art" id="m-art"></div><div class="m-t"><b id="m-title"></b><span id="m-artist"></span></div><div class="m-eq" aria-hidden="true"><i></i><i></i><i></i></div><button id="m-play" aria-label="Play or pause"><svg class="i"><use href="#i-play"/></svg></button></div><div class="m-ex"><canvas id="m-wave" aria-label="Song wave, tap to seek"></canvas><div class="m-tm"><span id="m-cur">0:00</span><span id="m-left">-0:00</span></div></div><div id="m-bar"><i id="m-fill"></i></div></div>
 
+<div id="wave-tip" hidden aria-hidden="true">0:00</div>
+
 <div id="full" hidden>
   <div class="f-top"><button id="f-close" aria-label="Close"><svg class="i"><use href="#i-down"/></svg></button><button id="f-sleep" class="chip" aria-label="Sleep timer" hidden></button><button id="f-qtop" aria-label="Up next"><svg class="i"><use href="#i-queue"/></svg></button></div>
   <div class="f-stage"><div class="f-art art" id="f-art"></div><div id="lyr" hidden></div></div>
-  <div class="f-t"><div class="f-tt"><b id="f-title"></b><span id="f-artist"></span></div><button id="f-heart" aria-label="Like"><svg class="i"><use href="#i-heart"/></svg></button></div>
+  <div class="f-meta"><div class="f-t"><div class="f-tt"><b id="f-title"></b><span id="f-artist"></span></div><button id="f-heart" aria-label="Like"><svg class="i"><use href="#i-heart"/></svg></button></div>
   <canvas id="f-wave" aria-label="Song wave, drag to seek"></canvas><input id="f-seek" type="range" min="0" max="1000" value="0" aria-label="Seek position"><div class="f-times"><span id="f-cur">0:00</span><span id="f-dur">0:00</span></div>
   <div class="f-ctl"><button id="f-shuf" aria-label="Shuffle"><svg class="i"><use href="#i-shuffle"/></svg></button><button id="f-prev" aria-label="Previous"><svg class="i"><use href="#i-prev"/></svg></button><button id="f-play" class="big" aria-label="Play or pause"><svg class="i"><use href="#i-play"/></svg></button><button id="f-next" aria-label="Next"><svg class="i"><use href="#i-next"/></svg></button><button id="f-rep" aria-label="Repeat"><svg class="i"><use href="#i-repeat"/></svg></button></div>
   <div class="f-ext">
@@ -225,7 +233,7 @@ r.classList.toggle('noblur',bl===0);r.classList.toggle('nobend',bd===0)}catch(e)
     <button id="f-dev" aria-label="System volume and bass"><svg class="i"><use href="#i-speaker"/></svg><span id="f-devn">System</span></button>
     <button id="f-more" aria-label="More"><svg class="i"><use href="#i-more"/></svg><span>More</span></button>
     <div hidden><button id="f-q"></button><button id="f-sleepbtn"></button><button id="f-fav"></button></div>
-  </div>
+  </div></div>
 </div>
 
 <div id="lpage" hidden><div class="lp-bg" id="lp-bg"></div><div class="lp-top"><button id="lp-back" aria-label="Back"><svg class="i"><use href="#i-left"/></svg></button><div class="lp-ti"><b id="lp-t"></b><span id="lp-a"></span></div></div><div class="lp-body"></div></div>

@@ -2,6 +2,18 @@
 
 All notable changes to **Collied** are documented here, ordered newest first.
 
+## v2.50 — Crossfade, Loudness Balance, Mic-Free Stability, Smart Playlists, Backup/Remix/Updater Fixes & Notifications
+
+- **Fixed Backup Export & Recap PNG Export (Android WebView):** Added native `saveFile` (`MediaStore.Downloads/Collied` on Android 10+, app downloads dir fallback on Android 9, optional `ACTION_SEND` share sheet) and unified `exportFile()` helper — fixing **Export merged backup**, **Back up Collied data**, **Recap PNG**, and **Remix WAV export** (plus Copy JSON fallback on unsupported browsers).
+- **Fixed Update Checker + Daily Peak-Hour Alerts:** Fixed the `ReferenceError: num is not defined` bug inside `newer(num(tag), num(VERSION))` so **Check for updates** works accurately with clear HTTP/rate-limit/timeout status. Added a daily background check that schedules an update notification (`AlarmManager.setAndAllowWhileIdle` via `AlertReceiver` — no `SCHEDULE_EXACT_ALARM` needed) at the user's **most listening hour of the week**.
+- **Fixed Remix Studio:** Fixed `setValueCurveAtTime` overlap crash, enabled mixing songs with unprobed `dur === 0`, cut peak RAM by >60% with decode-trim-release (`32 kHz` auto-step for mixes >3 min), added `au.load()`, skipped wasted online metadata lookups on local remixes, and added **Export WAV**.
+- **100-Play Milestone Notifications:** Celebrates every multiple of 100 plays per song (`100`, `200`, `300`...) with an in-app celebratory toast + native Android notification (no duplicates, tracks both live and background native plays).
+- **Auto Crossfade (`Off / 2s–10s`) & Loudness Balance:** Equal-power tail fade-out / fade-in transitions on both ExoPlayer and Web `<audio>`, plus optional RMS-based volume normalization computed from each song's decoded `wr:` waveform.
+- **Mic-Free Background Stability:** Removed `RECORD_AUDIO` permission from `AndroidManifest.xml` and drove lyrics glow directly from decoded real waveform energy (eliminating Android `killBackgroundUserProcessesWithAudioRecordPermission`).
+- **Waveform Scrub Bubble, Landscape Split Player & Recap Preview:** Floating **Liquid Silver** timestamp pill with second-boundary haptic tick while dragging `#f-wave`/`#m-wave`, 2-column landscape player layout (`@media (orientation: landscape)`), and **Monthly Recap Card** preview sheet with **Save PNG** and **Share**.
+- **Smart Playlists, Duplicate Song Finder & Folder Exclude:** Auto-updating **Most Played**, **Recently Added**, **Forgotten Favorites**, and **Night Listening** playlists; one-tap duplicate cleanup (preserving stats); and configurable exclude keywords (e.g. `whatsapp, call, recording, ringtone, notification`) during folder scans and imports.
+- **Cache:** Bumped `sw.js` cache to `collied-v250`.
+
 ## v2.49 — Real Waveform Generation Fix (`content://` + JS Fallback)
 
 - **Native Android `npWave` fix for `Play from original files`:** Updated `npWave` in `MediaControlPlugin.java` to resolve zero-copy `content://` URIs via `songUri()` + `ParcelFileDescriptor` (with `setDataSource(ctx, uri, null)` fallback), instead of rejecting `"no file"` whenever a song wasn't copied into app cache. Also added duration-hint fallback, multi-PCM decoding (`16-bit`, `32-bit float`, `8-bit`, `24-bit packed`, `32-bit`), `INFO_OUTPUT_FORMAT_CHANGED` tracking, safe buffer slicing, and empty/broken-PTS rejection.
