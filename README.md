@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/Devoloper7-gif/Collied-/actions/workflows/build.yml"><img src="https://github.com/Devoloper7-gif/Collied-/actions/workflows/build.yml/badge.svg" alt="Build APK" /></a>
-    <img src="https://img.shields.io/badge/version-v2.47-c8ff3d?style=flat-square&labelColor=111114" alt="Version v2.47" />
+    <img src="https://img.shields.io/badge/version-v2.48-c8ff3d?style=flat-square&labelColor=111114" alt="Version v2.48" />
     <img src="https://img.shields.io/badge/platform-Android%20%7C%20PWA-7c5cff?style=flat-square&labelColor=111114" alt="Platform Android & PWA" />
     <img src="https://img.shields.io/badge/license-Apache%202.0-f4f4f7?style=flat-square&labelColor=111114" alt="License Apache 2.0" />
     <img src="https://img.shields.io/badge/privacy-100%25%20offline--first-10b981?style=flat-square&labelColor=111114" alt="Offline-First" />
@@ -153,7 +153,7 @@ No analytics, telemetry, ads, or accounts exist anywhere in Collied.
 
 - **Separate storage:** Browser PWA storage and Android APK storage are independent — use Collied's backup export/import to move playlists, likes, stats, and settings between them.
 - **Permissions (Android 13+):** Allow notifications for the lock-screen media card, and set Battery usage to **Unrestricted** for reliable background playback.
-- **Latest release:** `v2.47` adds a direct **Mini player background** setting (`Match` / `Solid` / `Frosted` / `Clear`), fixes the Glass **Opacity** slider (`20%–100%`) across OLED Black, Dark, and Light modes, fixes expanded mini-player WebView blur, and locks `#f-close` and `#f-qtop` to identical transparent frosted circles in every mode/surface/fallback state. Read the full history in **[docs/CHANGELOG.md](docs/CHANGELOG.md)**.
+- **Latest release:** `v2.48` brings **Liquid Silver** minimal glass (`reflection 120%`, `blur 14px`, `edge-bend 16`, `tint 13%`, static `118°` sheen `0.34`, bounce `0.20`, grain `0.04`) with zero touch jitter, plus calm iOS-style deceleration animations across tabs, sheets, mini-player expansion, and full-player transitions. Read the full history in **[docs/CHANGELOG.md](docs/CHANGELOG.md)**.
 
 ---
 

@@ -1877,3 +1877,331 @@ html.mode-light.noblur #full:not(.aod) .f-top #f-qtop{
 #full .f-top #f-qtop .i{
   width:22px!important;height:22px!important;stroke-width:2.1!important;opacity:1!important;
 }
+
+/* ============================================================================
+   v2.48: Liquid Silver Minimal Glass + Calm iOS-Style Animations
+   Exact user-selected specs:
+     reflection: 120% (--ed: 1.2) | blur: 14px (--bl: 14px) | edge-bend: 16 (--bd: 16)
+     tint: 13% (--gt: 0.13) | sheen: 0.34 | bounce: 0.20 | grain: 0.04
+   Zero pointer-tracking jitter / zero nervous blur shifting on touch.
+   ============================================================================ */
+
+:root{
+  --bl:14px;
+  --gt:0.13;
+  --ed:1.2;
+  --bd:16;
+  --lg-sheen:0.34;
+  --lg-bounce:0.20;
+  --lg-grain:0.04;
+  --ios-ease:cubic-bezier(0.32,0.72,0,1);
+  --ios-settle:cubic-bezier(0.22,1,0.36,1);
+  --ls-grain-img:url("data:image/svg+xml,%3Csvg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  /* Replace rubbery bounce overshoot with calm Apple iOS deceleration */
+  --spring:cubic-bezier(0.32,0.72,0,1);
+  --sp-snappy:cubic-bezier(0.32,0.72,0,1);
+  --sp-smooth:cubic-bezier(0.22,1,0.36,1);
+  --sp-gentle:cubic-bezier(0.25,0.1,0.25,1);
+}
+@supports (transition-timing-function: linear(0, 1)){
+  :root{
+    --sp-snappy:cubic-bezier(0.32,0.72,0,1);
+    --sp-smooth:cubic-bezier(0.22,1,0.36,1);
+    --sp-gentle:cubic-bezier(0.25,0.1,0.25,1);
+  }
+}
+
+/* --- 1. Liquid Silver Glass Chrome (OLED & Dark) --- */
+html.surf-glass header#top,
+html.mode-oled.surf-glass header#top,
+html.mode-dark.surf-glass header#top{
+  background:rgba(240,244,250,var(--gt))!important;
+  -webkit-backdrop-filter:blur(var(--bl)) saturate(1.55) brightness(1.06)!important;
+  backdrop-filter:blur(var(--bl)) saturate(1.55) brightness(1.06)!important;
+  border-bottom:1px solid rgba(255,255,255,calc(0.18 * min(1,var(--ed))))!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,calc(0.28 * min(1,var(--ed)))),inset 0 -1px 0 rgba(255,255,255,0.08)!important;
+}
+html.mode-light.surf-glass header#top{
+  background:rgba(255,255,255,calc(var(--gt) + 0.34))!important;
+  -webkit-backdrop-filter:blur(var(--bl)) saturate(1.35) brightness(1.03)!important;
+  backdrop-filter:blur(var(--bl)) saturate(1.35) brightness(1.03)!important;
+  border-bottom:1px solid rgba(15,23,42,0.08)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.85)!important;
+}
+
+/* Floating Liquid Silver Mini Player + Bottom Nav + Full-Player Dock */
+html.surf-glass #mini,
+html.surf-glass #mini.open,
+html.mode-oled.surf-glass #mini,
+html.mode-oled.surf-glass #mini.open,
+html.mode-dark.surf-glass #mini,
+html.mode-dark.surf-glass #mini.open,
+html.mini-clear #mini,
+html.mini-clear #mini.open,
+html.mode-oled.mini-clear #mini,
+html.mode-oled.mini-clear #mini.open,
+html.mode-dark.mini-clear #mini,
+html.mode-dark.mini-clear #mini.open{
+  background:rgba(240,244,250,var(--gt))!important;
+  border:1px solid rgba(255,255,255,calc(0.26 * min(1.15,var(--ed))))!important;
+  -webkit-backdrop-filter:blur(var(--bl)) saturate(1.55) brightness(1.08)!important;
+  backdrop-filter:url(#lg-refract-pill) blur(var(--bl)) saturate(1.55) brightness(1.08)!important;
+  box-shadow:
+    inset 0 1px 0.5px rgba(255,255,255,calc(0.46 * min(1.2,var(--ed)))),
+    inset 0 -1px 1px rgba(0,0,0,0.20),
+    0 18px 40px -16px rgba(0,0,0,0.56)!important;
+}
+html.mode-light.surf-glass #mini,
+html.mode-light.surf-glass #mini.open,
+html.mode-light.mini-clear #mini,
+html.mode-light.mini-clear #mini.open{
+  background:rgba(255,255,255,calc(var(--gt) + 0.28))!important;
+  border:1px solid rgba(255,255,255,0.72)!important;
+  -webkit-backdrop-filter:blur(var(--bl)) saturate(1.35) brightness(1.04)!important;
+  backdrop-filter:url(#lg-refract-pill) blur(var(--bl)) saturate(1.35) brightness(1.04)!important;
+  box-shadow:
+    inset 0 1px 0.5px rgba(255,255,255,0.92),
+    inset 0 -1px 1px rgba(15,23,42,0.08),
+    0 16px 34px -16px rgba(15,23,42,0.22)!important;
+}
+
+/* Keep mini-frosted distinct as richer smoked frost, mini-solid 100% opaque */
+html.mini-frosted #mini,
+html.mini-frosted #mini.open,
+html.mode-oled.mini-frosted #mini,
+html.mode-oled.mini-frosted #mini.open{
+  background:rgba(14,16,22,0.72)!important;
+  backdrop-filter:blur(var(--bl)) saturate(1.6)!important;
+  -webkit-backdrop-filter:blur(var(--bl)) saturate(1.6)!important;
+}
+html.mode-dark.mini-frosted #mini,
+html.mode-dark.mini-frosted #mini.open{
+  background:rgba(22,26,36,0.76)!important;
+}
+html.mode-light.mini-frosted #mini,
+html.mode-light.mini-frosted #mini.open{
+  background:rgba(255,255,255,0.82)!important;
+}
+
+/* Bottom Nav Pill — Liquid Silver */
+html.surf-glass #nav,
+html.mode-oled.surf-glass #nav,
+html.mode-dark.surf-glass #nav{
+  background:rgba(240,244,250,var(--gt))!important;
+  border-top:1px solid rgba(255,255,255,calc(0.24 * min(1.15,var(--ed))))!important;
+  -webkit-backdrop-filter:blur(var(--bl)) saturate(1.55) brightness(1.06)!important;
+  backdrop-filter:blur(var(--bl)) saturate(1.55) brightness(1.06)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,calc(0.42 * min(1.15,var(--ed)))),0 -10px 30px -16px rgba(0,0,0,0.45)!important;
+}
+html.mode-light.surf-glass #nav{
+  background:rgba(255,255,255,calc(var(--gt) + 0.34))!important;
+  border-top:1px solid rgba(15,23,42,0.08)!important;
+  -webkit-backdrop-filter:blur(var(--bl)) saturate(1.35) brightness(1.03)!important;
+  backdrop-filter:blur(var(--bl)) saturate(1.35) brightness(1.03)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.88),0 -6px 20px -12px rgba(15,23,42,0.12)!important;
+}
+
+/* Full-player floating dock — Liquid Silver (preserves v2.46.1 no-box active buttons) */
+html.surf-glass .f-ext{
+  background:rgba(240,244,250,var(--gt))!important;
+  border:1px solid rgba(255,255,255,calc(0.28 * min(1.15,var(--ed))))!important;
+  -webkit-backdrop-filter:blur(var(--bl)) saturate(1.55) brightness(1.08)!important;
+  backdrop-filter:url(#lg-refract-pill) blur(var(--bl)) saturate(1.55) brightness(1.08)!important;
+  box-shadow:inset 0 1px 0.5px rgba(255,255,255,calc(0.48 * min(1.15,var(--ed)))),inset 0 -1px 1px rgba(0,0,0,0.20),0 14px 32px -14px rgba(0,0,0,0.52)!important;
+}
+html.mode-light.surf-glass .f-ext{
+  background:rgba(255,255,255,calc(var(--gt) + 0.34))!important;
+  border:1px solid rgba(255,255,255,0.72)!important;
+  box-shadow:inset 0 1px 0.5px rgba(255,255,255,0.90),0 12px 26px -14px rgba(15,23,42,0.18)!important;
+}
+
+/* Keep mini & nav content sharp above static sheen pseudo-layer */
+#mini .m-head,#mini .m-ex,#mini #m-bar,#mini .m-grab,#nav button,.f-ext button{position:relative;z-index:1}
+#mini .m-grab{position:absolute}
+#mini #m-bar{position:absolute}
+
+/* Subtle crisp readability shadow over bright album covers inside clear Liquid Silver */
+html.surf-glass:not(.mode-light):not(.mini-solid) #mini .m-t b,
+html.surf-glass:not(.mode-light) #nav button,
+html.surf-glass:not(.mode-light) header#top h1{
+  text-shadow:0 1px 8px rgba(0,0,0,0.42);
+}
+
+/* Static angled Liquid Silver reflection ribbon (sheen: 0.34, bounce: 0.20, grain: 0.04)
+   — NEVER shifts or jitters on touch/pointer move */
+html.surf-glass:not(.mini-solid):not(.saver):not(.noblur) #mini::after,
+html.mini-clear:not(.saver):not(.noblur) #mini::after,
+html.surf-glass:not(.saver):not(.noblur) #nav::after,
+html.surf-glass:not(.saver):not(.noblur) .f-ext::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  pointer-events:none;
+  z-index:0;
+  opacity:min(1.2,var(--ed));
+  background:
+    /* Clean diagonal studio reflection ribbon (sheen 0.34) */
+    linear-gradient(
+      118deg,
+      transparent 14%,
+      rgba(255,255,255,calc(var(--lg-sheen) * 0.38)) 27%,
+      rgba(255,255,255,var(--lg-sheen)) 32%,
+      rgba(255,255,255,calc(var(--lg-sheen) * 0.14)) 38%,
+      transparent 52%
+    ),
+    /* Quiet top meniscus gloss + lower bounce light (bounce 0.20) */
+    linear-gradient(
+      180deg,
+      rgba(255,255,255,0.22) 0%,
+      rgba(255,255,255,0.03) 28%,
+      transparent 64%,
+      rgba(255,255,255,var(--lg-bounce)) 100%
+    );
+}
+/* Whisper micro-grain (grain: 0.04) on #mini, #nav & dock */
+html.surf-glass:not(.mini-solid):not(.saver):not(.noblur) #mini::before,
+html.mini-clear:not(.saver):not(.noblur) #mini::before,
+html.surf-glass:not(.saver):not(.noblur) .f-ext::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  pointer-events:none;
+  z-index:0;
+  opacity:var(--lg-grain);
+  background-image:var(--ls-grain-img);
+  background-size:110px 110px;
+  mix-blend-mode:overlay;
+}
+html.mode-light.surf-glass:not(.mini-solid):not(.saver):not(.noblur) #mini::after,
+html.mode-light.mini-clear:not(.saver):not(.noblur) #mini::after,
+html.mode-light.surf-glass:not(.saver):not(.noblur) #nav::after,
+html.mode-light.surf-glass:not(.saver):not(.noblur) .f-ext::after{
+  opacity:min(1.0,calc(var(--ed) * 0.85));
+}
+html.surf-glass:not(.saver):not(.noblur) #nav::after{
+  opacity:min(0.68,calc(var(--ed) * 0.56));
+}
+
+/* Disable SVG displacement cleanly when Edge bend = 0, Battery saver, or Blur = 0 */
+html.nobend #mini,html.nobend #mini.open,
+html.surf-glass.nobend #mini,html.surf-glass.nobend #mini.open,
+html.mode-oled.surf-glass.nobend #mini,html.mode-oled.surf-glass.nobend #mini.open,
+html.mode-dark.surf-glass.nobend #mini,html.mode-dark.surf-glass.nobend #mini.open,
+html.mode-light.surf-glass.nobend #mini,html.mode-light.surf-glass.nobend #mini.open,
+html.mini-clear.nobend #mini,html.mini-clear.nobend #mini.open,
+html.surf-glass.nobend .f-ext,html.mode-light.surf-glass.nobend .f-ext,
+html.saver #mini,html.saver #mini.open,html.saver .f-ext,
+html.noblur #mini,html.noblur #mini.open,html.noblur .f-ext{
+  backdrop-filter:blur(var(--bl)) saturate(1.55) brightness(1.06)!important;
+}
+html.saver #mini,html.saver #mini.open,html.saver #nav,html.saver header#top,html.saver .f-ext,
+html.noblur #mini,html.noblur #mini.open,html.noblur #nav,html.noblur header#top,html.noblur .f-ext{
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+}
+html.saver #mini,html.saver #mini.open,html.saver #nav,html.saver header#top,
+html.noblur #mini,html.noblur #mini.open,html.noblur #nav,html.noblur header#top{
+  background:var(--s1)!important;
+}
+html.mode-light.saver #mini,html.mode-light.saver #mini.open,html.mode-light.saver #nav,html.mode-light.saver header#top,
+html.mode-light.noblur #mini,html.mode-light.noblur #mini.open,html.mode-light.noblur #nav,html.mode-light.noblur header#top{
+  background:#ffffff!important;
+}
+
+/* --- 2. Bulletproof Identical Liquid Silver Top Player Buttons (#f-close & #f-qtop) --- */
+#full .f-top #f-close,
+#full .f-top #f-qtop,
+html.surf-glass #full .f-top #f-close,
+html.surf-glass #full .f-top #f-qtop,
+html.surf-soft #full .f-top #f-close,
+html.surf-soft #full .f-top #f-qtop,
+html.surf-flat #full .f-top #f-close,
+html.surf-flat #full .f-top #f-qtop{
+  position:relative!important;overflow:hidden!important;
+  background:rgba(240,244,250,0.16)!important;
+  border:1px solid rgba(255,255,255,0.34)!important;
+  color:#fff!important;
+  -webkit-backdrop-filter:blur(14px) saturate(1.55) brightness(1.06)!important;
+  backdrop-filter:url(#lg-refract-circle) blur(14px) saturate(1.55) brightness(1.06)!important;
+  box-shadow:inset 0 1px 0.5px rgba(255,255,255,0.52),inset 0 -1px 1px rgba(0,0,0,0.22),0 8px 20px -10px rgba(0,0,0,0.46)!important;
+}
+#full .f-top #f-close::after,
+#full .f-top #f-qtop::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:
+    linear-gradient(122deg,transparent 18%,rgba(255,255,255,0.30) 34%,rgba(255,255,255,0.06) 44%,transparent 58%),
+    linear-gradient(180deg,rgba(255,255,255,0.20) 0%,transparent 48%,rgba(255,255,255,0.16) 100%);
+}
+html.mode-light #full:not(.aod) .f-top #f-close,
+html.mode-light #full:not(.aod) .f-top #f-qtop{
+  background:rgba(255,255,255,0.52)!important;
+  color:#14171f!important;
+  border:1px solid rgba(255,255,255,0.78)!important;
+  box-shadow:inset 0 1px 0.5px rgba(255,255,255,0.92),inset 0 -1px 1px rgba(15,23,42,0.08),0 8px 18px -10px rgba(15,23,42,0.20)!important;
+}
+html.nobend #full .f-top #f-close,html.nobend #full .f-top #f-qtop,
+html.surf-glass.nobend #full .f-top #f-close,html.surf-glass.nobend #full .f-top #f-qtop,
+html.surf-soft.nobend #full .f-top #f-close,html.surf-soft.nobend #full .f-top #f-qtop,
+html.surf-flat.nobend #full .f-top #f-close,html.surf-flat.nobend #full .f-top #f-qtop{
+  backdrop-filter:blur(14px) saturate(1.55) brightness(1.06)!important;
+}
+html.saver #full .f-top #f-close,html.saver #full .f-top #f-qtop,
+html.noblur #full .f-top #f-close,html.noblur #full .f-top #f-qtop{
+  background:rgba(20,22,30,0.58)!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html.saver #full .f-top #f-close::after,html.saver #full .f-top #f-qtop::after,
+html.noblur #full .f-top #f-close::after,html.noblur #full .f-top #f-qtop::after{
+  display:none!important;
+}
+html.mode-light.saver #full:not(.aod) .f-top #f-close,html.mode-light.saver #full:not(.aod) .f-top #f-qtop,
+html.mode-light.noblur #full:not(.aod) .f-top #f-close,html.mode-light.noblur #full:not(.aod) .f-top #f-qtop{
+  background:rgba(255,255,255,0.82)!important;
+}
+
+/* --- 3. Calm, Silky iOS-Style Animations (zero jitter, zero rubber wobble) --- */
+/* Remove nervous album-art breathing pulse inside mini player */
+#mini.playing #m-art{animation:none!important}
+
+/* Weighted iOS deceleration on rows, cards, buttons & sliding pills */
+@keyframes rin{from{opacity:0;transform:translate3d(0,6px,0)}to{opacity:1;transform:none}}
+@keyframes tabGlide{from{opacity:0;transform:translate3d(0,6px,0)}to{opacity:1;transform:none}}
+.row{animation:rin .36s var(--ios-ease) both;animation-delay:calc(var(--i,0) * 18ms)}
+.row:active{transform:scale(0.98);transition-duration:.12s}
+.alb:active{transform:scale(0.975);transition-duration:.12s}
+.btn:active,.rb:active,.chip:active,.f-ctl button:active,.f-ext button:active,.pre button:active,.daystrip button:active,.ac-sw:active{
+  transform:scale(0.94);transition-duration:.12s;
+}
+.f-ctl .big:active{transform:scale(0.91);transition-duration:.12s}
+
+/* Silky iOS expansion on #mini.open without jumpy blur shifting */
+#mini{transition:height .44s var(--ios-ease),border-radius .44s var(--ios-ease),transform .34s var(--ios-ease),opacity .2s ease}
+#mini .m-ex{transition:opacity .24s var(--ios-settle),transform .36s var(--ios-ease)}
+#mini.open .m-ex{transition-delay:.08s}
+
+/* Silky iOS sliding pill glides (zero overshoot) */
+.chips .pill-ind,#nav .nav-pill,.snav-pill{
+  transition:transform .38s var(--ios-ease),width .38s var(--ios-ease),opacity .18s ease!important;
+}
+
+/* Calm iOS sheet & overlay transitions */
+#sheet .sh-box{transition:transform .38s var(--ios-ease)}
+#sheet.closing .sh-box{transition:transform .26s var(--ios-ease)}
+#sheet .sh-bg{transition:opacity .26s ease}
+#spa,#led,#man,#rmx{transition:opacity .3s var(--ios-settle),transform .4s var(--ios-ease)}
+
+/* Smooth Apple-Music cover play/pause depth (zero bounce) */
+#full .f-art{transition:transform .52s var(--ios-ease),opacity .36s var(--ios-settle),filter .38s ease,border-radius .44s var(--ios-ease)}
+#full.paused .f-art{transform:scale(0.92) translate3d(0,6px,0);border-radius:26px!important}
+#lyr p,#lpage #lyr p{transition:opacity .34s var(--ios-settle),transform .38s var(--ios-ease),color .28s ease}
+
+/* Honor Calm, Off, and prefers-reduced-motion cleanly */
+html.noanim #mini::after,html.noanim #mini::before,html.noanim #nav::after,html.noanim .f-ext::after,html.noanim .f-ext::before{
+  opacity:calc(var(--lg-sheen) * 0.5);
+}
+@media (prefers-reduced-motion:reduce){
+  #mini,#mini .m-ex,.chips .pill-ind,#nav .nav-pill,.snav-pill,#sheet .sh-box,#full .f-art,#lyr p{transition:none!important;animation:none!important}
+}
+

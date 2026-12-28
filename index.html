@@ -54,9 +54,11 @@ html.mode-light.surf-soft #boot-skel .bs-mini{box-shadow:5px 5px 14px rgba(18,22
 r.classList.remove('surf-glass','surf-soft','surf-flat');r.classList.add('surf-'+sf);
 if(['match','solid','frosted','clear'].indexOf(mb)<0)mb='match';
 r.classList.remove('mini-match','mini-solid','mini-frosted','mini-clear');r.classList.add('mini-'+mb);
-var d=function(v,x){return v==null?x:v};var bl=d(c.blur,18);
-r.style.setProperty('--bl',bl+'px');r.style.setProperty('--gt',d(c.tint,72)/100);r.style.setProperty('--ed',d(c.edge,100)/100);r.style.setProperty('--so',d(c.soft,100)/100);r.style.setProperty('--rad',d(c.rad,16)+'px');
-r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
+var d=function(v,x){return v==null?x:v};var bl=d(c.blur,14),bd=d(c.bend,16);
+r.style.setProperty('--bl',bl+'px');r.style.setProperty('--gt',d(c.tint,13)/100);r.style.setProperty('--ed',d(c.edge,120)/100);r.style.setProperty('--bd',bd);r.style.setProperty('--so',d(c.soft,100)/100);r.style.setProperty('--rad',d(c.rad,16)+'px');
+var dp=document.getElementById('lg-disp-pill'),dc=document.getElementById('lg-disp-circle');
+if(dp)dp.setAttribute('scale',String(bd));if(dc)dc.setAttribute('scale',String(Math.round(bd*0.72)));
+r.classList.toggle('noblur',bl===0);r.classList.toggle('nobend',bd===0)}catch(e){}};window.__ap();</script>
 </head><body>
 <div id="boot-skel" aria-hidden="true">
   <div class="bs-top"><i class="bs-h1"></i><i class="bs-ico"></i></div>
@@ -75,6 +77,16 @@ r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
 </div>
 <script>setTimeout(function(){var s=document.getElementById('boot-skel');if(s&&!s.classList.contains('out')){s.classList.add('out');setTimeout(function(){if(s.parentNode)s.remove();},320);}},1600);</script>
 <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+<defs>
+  <filter id="lg-refract-pill" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+    <feImage id="lg-map-pill" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="m"/>
+    <feDisplacementMap id="lg-disp-pill" in="SourceGraphic" in2="m" scale="16" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+  <filter id="lg-refract-circle" x="-14%" y="-14%" width="128%" height="128%" color-interpolation-filters="sRGB">
+    <feImage id="lg-map-circle" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="m"/>
+    <feDisplacementMap id="lg-disp-circle" in="SourceGraphic" in2="m" scale="12" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</defs>
 <symbol id="i-grip" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14" fill="none"/></symbol>
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/></symbol>
@@ -142,8 +154,9 @@ r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
         <div class="gl">Mini player background</div><div class="pre" id="t-minibg"><button data-mb="match">Match</button><button data-mb="solid">Solid</button><button data-mb="frosted">Frosted</button><button data-mb="clear">Clear</button></div>
         <button class="btn lk" id="surftune">Tune surface</button>
         <div id="glbox" hidden><div class="gl">Blur <b id="v-blur"></b></div><input type="range" id="gl-blur" min="0" max="30" step="1" aria-label="Blur strength">
-        <div class="gl">Opacity <b id="v-tint"></b></div><input type="range" id="gl-tint" min="20" max="100" step="1" aria-label="Glass opacity">
-        <div class="gl">Edge light <b id="v-edge"></b></div><input type="range" id="gl-edge" min="0" max="200" step="5" aria-label="Edge highlight intensity"></div>
+        <div class="gl">Opacity <b id="v-tint"></b></div><input type="range" id="gl-tint" min="0" max="100" step="1" aria-label="Glass opacity">
+        <div class="gl">Reflection <b id="v-edge"></b></div><input type="range" id="gl-edge" min="0" max="150" step="5" aria-label="Glass reflection intensity">
+        <div class="gl">Edge bend <b id="v-bend"></b></div><input type="range" id="gl-bend" min="0" max="28" step="1" aria-label="Glass edge refraction"></div>
         <div id="sobox" hidden><div class="gl">Softness <b id="v-soft"></b></div><input type="range" id="so-int" min="0" max="200" step="5" aria-label="Surface softness">
         <div class="gl">Roundness <b id="v-rad"></b></div><input type="range" id="so-rad" min="8" max="28" step="1" aria-label="Corner roundness"></div>
         <button class="btn lk" id="surfreset">Reset appearance</button>

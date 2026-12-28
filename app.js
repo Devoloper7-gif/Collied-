@@ -4,7 +4,7 @@
   window.addEventListener('unhandledrejection', e => put('promise: ' + ((e.reason && (e.reason.stack || e.reason.message)) || e.reason))); })();
 'use strict';
 window.LOC = window.LOC || (() => undefined);   // i18n.js adds the real one
-const VERSION = 'v2.47';
+const VERSION = 'v2.48';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -2576,7 +2576,40 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   window.__settingsShown = () => showSg(sbs.find(b => b.classList.contains('on')).dataset.g);
   let cfg = {}; try { cfg = JSON.parse(localStorage.getItem('collied_ap') || '{}') || {}; } catch (e) {}
   const get = (k, d) => cfg[k] == null ? d : cfg[k];
-  const sliders = [['gl-blur', 'blur', 18, 'v-blur', v => v + ' px'], ['gl-tint', 'tint', 72, 'v-tint', v => v + '%'], ['gl-edge', 'edge', 100, 'v-edge', v => v + '%'], ['so-int', 'soft', 100, 'v-soft', v => v + '%'], ['so-rad', 'rad', 16, 'v-rad', v => v + ' px']];
+  // v2.48: static rounded-capsule convex-lens normal maps for Liquid Silver glass (generated once, zero touch jitter)
+  (function initLensMaps(){
+    const mp = document.getElementById('lg-map-pill'), mc = document.getElementById('lg-map-circle');
+    if (!mp && !mc) return;
+    const makeLens = (w, h, r, bezel) => {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const ctx = c.getContext('2d'); if (!ctx) return '';
+      const img = ctx.createImageData(w, h), d = img.data;
+      const hw = w / 2, hh = h / 2, rx = Math.max(1, hw - r), ry = Math.max(1, hh - r);
+      for (let y = 0; y < h; y++){
+        for (let x = 0; x < w; x++){
+          const px = x + 0.5 - hw, py = y + 0.5 - hh;
+          const qx = Math.abs(px) - rx, qy = Math.abs(py) - ry;
+          const sd = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+          const di = -sd; let R = 128, G = 128;
+          if (di >= 0 && di < bezel){
+            let nx = 0, ny = 0;
+            if (qx > 0 && qy > 0){ const l = Math.hypot(qx, qy) || 1; nx = (qx / l) * Math.sign(px); ny = (qy / l) * Math.sign(py); }
+            else if (qx > qy) nx = Math.sign(px);
+            else ny = Math.sign(py);
+            const m = Math.pow(1 - di / bezel, 2.2);
+            R = Math.round(128 - nx * m * 120); G = Math.round(128 - ny * m * 120);
+          }
+          const i = (y * w + x) * 4;
+          d[i] = Math.max(0, Math.min(255, R)); d[i + 1] = Math.max(0, Math.min(255, G)); d[i + 2] = 128; d[i + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      return c.toDataURL('image/png');
+    };
+    if (mp) mp.setAttribute('href', makeLens(320, 74, 26, 18));
+    if (mc) mc.setAttribute('href', makeLens(52, 52, 26, 16));
+  })();
+  const sliders = [['gl-blur', 'blur', 14, 'v-blur', v => v + ' px'], ['gl-tint', 'tint', 13, 'v-tint', v => v + '%'], ['gl-edge', 'edge', 120, 'v-edge', v => v + '%'], ['gl-bend', 'bend', 16, 'v-bend', v => String(v)], ['so-int', 'soft', 100, 'v-soft', v => v + '%'], ['so-rad', 'rad', 16, 'v-rad', v => v + ' px']];
   const save = () => { try { localStorage.setItem('collied_ap', JSON.stringify(cfg)); } catch (e) {} window.__ap && window.__ap(); };
   const surf = () => { let v = 'glass'; try { v = localStorage.getItem('collied_surf') || 'glass'; } catch (e) {} return v; };
   const miniBg = () => { let v = 'match'; try { v = localStorage.getItem('collied_mini_bg') || 'match'; } catch (e) {} return ['match','solid','frosted','clear'].includes(v) ? v : 'match'; };

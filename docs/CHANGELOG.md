@@ -2,6 +2,13 @@
 
 All notable changes to **Collied** are documented here, ordered newest first.
 
+## v2.48 — Liquid Silver Minimal Glass & Calm iOS Animations
+
+- **Liquid Silver Minimal Glass (`surf-glass` default):** Implemented the user-selected **Liquid Silver** glass preset across `#mini`, `#mini.open`, `#nav`, `header#top`, `.f-ext`, and `#f-close`/`#f-qtop` — **Reflection `120%`**, **Blur `14px`**, **Edge bend `16`** (static rounded-capsule SVG convex-lens refraction), **Tint `13%`**, **Sheen `0.34`** (calm static `118°` studio reflection ribbon — zero jittery pointer-tracking), **Bounce `0.20`**, and **Grain `0.04`**.
+- **Updated `Tune surface` sliders:** Expanded **Opacity** to **`0%–100%`** (default `13%`), renamed **Edge light** → **Reflection** (`0%–150%`, default `120%`), lowered default **Blur** to `14 px`, and added **Edge bend** (`0–28`, default `16`). Preserves **Mini player background (`Match / Solid / Frosted / Clear`)** and clean `saver`/`noblur`/`nobend` fallbacks.
+- **Calm iOS-style animations:** Replaced rubbery bounce overshoot with Apple-style deceleration (`cubic-bezier(0.32, 0.72, 0, 1)`) across sliding pills, sheets, full-player open/close, `#mini.open` expansion, lyrics depth, and tactile presses. Removed the nervous `#mini.playing #m-art` breathing pulse and switched song-row entrance to a subtle vertical glide (`6px`).
+- **Cache:** Bumped `sw.js` cache to `collied-v248`.
+
 ## v2.47 — Mini Player Background Controls, Live Glass Opacity & Bulletproof Player Top Buttons
 
 - **Direct Mini Player Background setting:** Added **Match / Solid / Frosted / Clear** (`collied_mini_bg`) directly under **Settings → Look → Surface style**, applying immediately to both collapsed `#mini` and expanded `#mini.open` across **OLED Black**, **Dark**, **Light**, **Glass**, **Soft**, and **Flat** (and included in backup restore allowlist, **Reset appearance**, and **Repair display**).
