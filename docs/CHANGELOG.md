@@ -2,6 +2,15 @@
 
 All notable changes to **Collied** are documented here, ordered newest first.
 
+## v2.47 — Mini Player Background Controls, Live Glass Opacity & Bulletproof Player Top Buttons
+
+- **Direct Mini Player Background setting:** Added **Match / Solid / Frosted / Clear** (`collied_mini_bg`) directly under **Settings → Look → Surface style**, applying immediately to both collapsed `#mini` and expanded `#mini.open` across **OLED Black**, **Dark**, **Light**, **Glass**, **Soft**, and **Flat** (and included in backup restore allowlist, **Reset appearance**, and **Repair display**).
+- **Fixed Glass Opacity slider across all modes:** Removed the Dark Mode (`--mini-bg` / `--sheet-bg`) and Light Mode hardcoded overrides that previously ignored the Glass Opacity (`--gt`) slider. Renamed **Transparency** → **Opacity** and expanded its range to **`20%–100%`** (`100%` = fully solid) so `#mini`, `#mini.open`, `header#top`, `#nav`, `.sh-box`, and cards all respond live in **OLED**, **Dark**, and **Light**.
+- **Fixed expanded mini-player Android WebView blur:** Removed permanent `will-change: transform` from `#mini` so Android WebView composites `backdrop-filter: blur(var(--bl))` properly over scrolled library rows instead of showing unblurred clear text through the waveform.
+- **Smart `Tune surface` toggle:** Blur and Opacity sliders now appear whenever **Surface style** is Frosted glass **or** **Mini player background** is set to **Frosted** / **Clear**.
+- **Bulletproof `#f-close` & `#f-qtop` parity:** Explicitly scoped both IDs with matching `opacity: 1`, `filter: none`, frosted translucent background, `backdrop-filter: blur(16px)`, border, shadow, and `22px` icon sizing across every mode, surface style, `saver`, and `noblur` state.
+- **Cache:** Bumped `sw.js` cache to `collied-v247`.
+
 ## v2.46.2 — Ghost Loader, Unified Transparent Controls & Rhythm UI Polish
 
 - **0.5s Ghost / Skeleton Loading Screen:** Added an instant zero-flash inline `#boot-skel` shimmer overlay (header, chips, search bar, 6 song rows, mini-player capsule, and bottom nav) that stays visible until the inner Library loads (~`0.5s` minimum, `1.6s` failsafe) before fading out smoothly. Adapts to **OLED Black**, **Dark**, **Light**, and **Glass / Soft / Flat**, and respects `Calm`, `Off`, and `prefers-reduced-motion`.

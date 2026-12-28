@@ -4,7 +4,7 @@
   window.addEventListener('unhandledrejection', e => put('promise: ' + ((e.reason && (e.reason.stack || e.reason.message)) || e.reason))); })();
 'use strict';
 window.LOC = window.LOC || (() => undefined);   // i18n.js adds the real one
-const VERSION = 'v2.46.2';
+const VERSION = 'v2.47';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -1784,8 +1784,8 @@ $('#bkpfile').onchange = async e => {
       if (k.startsWith('lyr:') && isPlain(j.lyr[k])) await kvSet(k, j.lyr[k]);
     }
   }
-  const LS_ALLOW = new Set(['collied_abmem','collied_anim','collied_aod','collied_aoddeg','collied_ap','collied_counts','collied_fade','collied_fref','collied_fscan','collied_haptic','collied_hp','collied_lang','collied_ledlead','collied_lpbg','collied_lyrglow','collied_manlang','collied_mode','collied_native','collied_online','collied_prevrestart','collied_rep','collied_saver','collied_sg','collied_shuf','collied_sort','collied_surf','collied_sysvol','collied_theme','collied_tsync','collied_vol','collied_widelv']);
-  const ENUMS = { collied_mode: ['oled','dark','light'], collied_surf: ['glass','soft','flat'], collied_anim: ['full','calm','off'], collied_lang: ['en','ja'] };
+  const LS_ALLOW = new Set(['collied_abmem','collied_anim','collied_aod','collied_aoddeg','collied_ap','collied_counts','collied_fade','collied_fref','collied_fscan','collied_haptic','collied_hp','collied_lang','collied_ledlead','collied_lpbg','collied_lyrglow','collied_manlang','collied_mini_bg','collied_mode','collied_native','collied_online','collied_prevrestart','collied_rep','collied_saver','collied_sg','collied_shuf','collied_sort','collied_surf','collied_sysvol','collied_theme','collied_tsync','collied_vol','collied_widelv']);
+  const ENUMS = { collied_mode: ['oled','dark','light'], collied_surf: ['glass','soft','flat'], collied_mini_bg: ['match','solid','frosted','clear'], collied_anim: ['full','calm','off'], collied_lang: ['en','ja'] };
   if (isPlain(j.ls)){
     try {
       for (const k of Object.keys(j.ls)){
@@ -1818,7 +1818,7 @@ $('#prevsw').checked = prevRestart;
 $('#prevsw').onchange = e => { prevRestart = e.target.checked; try { localStorage.setItem('collied_prevrestart', prevRestart ? 'on' : 'off'); } catch (x) {} syncNativeQueue(); };
 { let on = true; try { on = localStorage.getItem('collied_counts') !== 'off'; } catch (x) {} document.documentElement.classList.toggle('nocnt', !on); $('#cntsw').checked = on;
   $('#cntsw').onchange = e => { document.documentElement.classList.toggle('nocnt', !e.target.checked); try { localStorage.setItem('collied_counts', e.target.checked ? 'on' : 'off'); } catch (x) {} }; }
-$('#fixbtn').onclick = () => { try { ['collied_ap', 'collied_anim', 'collied_saver'].forEach(k => localStorage.removeItem(k)); localStorage.setItem('collied_surf', 'glass'); localStorage.setItem('collied_mode', 'oled'); } catch (e) {} toast('Display repaired'); setTimeout(() => location.reload(), 500); };
+$('#fixbtn').onclick = () => { try { ['collied_ap', 'collied_anim', 'collied_saver', 'collied_mini_bg'].forEach(k => localStorage.removeItem(k)); localStorage.setItem('collied_surf', 'glass'); localStorage.setItem('collied_mode', 'oled'); } catch (e) {} toast('Display repaired'); setTimeout(() => location.reload(), 500); };
 $('#hapsw').onchange = e => { hapOn = e.target.checked; try { localStorage.setItem('collied_haptic', hapOn ? 'on' : 'off'); } catch (x) {} buzz(15); };
 
 // ================= tabs + boot =================
@@ -2579,18 +2579,23 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   const sliders = [['gl-blur', 'blur', 18, 'v-blur', v => v + ' px'], ['gl-tint', 'tint', 72, 'v-tint', v => v + '%'], ['gl-edge', 'edge', 100, 'v-edge', v => v + '%'], ['so-int', 'soft', 100, 'v-soft', v => v + '%'], ['so-rad', 'rad', 16, 'v-rad', v => v + ' px']];
   const save = () => { try { localStorage.setItem('collied_ap', JSON.stringify(cfg)); } catch (e) {} window.__ap && window.__ap(); };
   const surf = () => { let v = 'glass'; try { v = localStorage.getItem('collied_surf') || 'glass'; } catch (e) {} return v; };
+  const miniBg = () => { let v = 'match'; try { v = localStorage.getItem('collied_mini_bg') || 'match'; } catch (e) {} return ['match','solid','frosted','clear'].includes(v) ? v : 'match'; };
   let tuneOpen = false;
   const tb = $('#surftune');
   const paint = () => {
-    const sv = surf(); document.querySelectorAll('#t-surf button').forEach(b => b.classList.toggle('on', b.dataset.s === sv));
-    if (tb){ tb.hidden = sv === 'flat'; tb.classList.toggle('open', tuneOpen); }
-    $('#glbox').hidden = !tuneOpen || sv !== 'glass'; $('#sobox').hidden = !tuneOpen || sv !== 'soft';
+    const sv = surf(), mb = miniBg();
+    document.querySelectorAll('#t-surf button').forEach(b => b.classList.toggle('on', b.dataset.s === sv));
+    document.querySelectorAll('#t-minibg button').forEach(b => b.classList.toggle('on', b.dataset.mb === mb));
+    const hasGlass = sv === 'glass' || mb === 'frosted' || mb === 'clear';
+    if (tb){ tb.hidden = !hasGlass && sv === 'flat'; tb.classList.toggle('open', tuneOpen); }
+    $('#glbox').hidden = !tuneOpen || !hasGlass; $('#sobox').hidden = !tuneOpen || sv !== 'soft';
     sliders.forEach(x => { const el = $('#' + x[0]); el.value = get(x[1], x[2]); $('#' + x[3]).textContent = x[4](+el.value); });
   };
   if (tb) tb.onclick = () => { tuneOpen = !tuneOpen; paint(); };
   sliders.forEach(x => { const el = $('#' + x[0]); el.oninput = () => { cfg[x[1]] = +el.value; $('#' + x[3]).textContent = x[4](+el.value); save(); }; });
   document.querySelectorAll('#t-surf button').forEach(b => b.onclick = () => { try { localStorage.setItem('collied_surf', b.dataset.s); } catch (e) {} window.__ap && window.__ap(); paint(); });
-  $('#surfreset').onclick = () => { cfg = {}; tuneOpen = false; try { localStorage.removeItem('collied_ap'); localStorage.setItem('collied_surf', 'glass'); } catch (e) {} window.__ap && window.__ap(); paint(); toast('Appearance reset'); };
+  document.querySelectorAll('#t-minibg button').forEach(b => b.onclick = () => { try { localStorage.setItem('collied_mini_bg', b.dataset.mb); } catch (e) {} window.__ap && window.__ap(); paint(); buzz(6); });
+  $('#surfreset').onclick = () => { cfg = {}; tuneOpen = false; try { localStorage.removeItem('collied_ap'); localStorage.removeItem('collied_mini_bg'); localStorage.setItem('collied_surf', 'glass'); } catch (e) {} window.__ap && window.__ap(); paint(); toast('Appearance reset'); };
   paint();
 })();
 

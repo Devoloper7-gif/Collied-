@@ -50,8 +50,10 @@ html.mode-light.surf-soft #boot-skel .bs-mini{box-shadow:5px 5px 14px rgba(18,22
 <script>try{var m=localStorage.getItem('collied_mode')||'oled';var r=document.documentElement;r.classList.remove('mode-oled','mode-dark','mode-light');r.classList.add('mode-'+m);var tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=m==='light'?'#f4f5f8':m==='dark'?'#0e1015':'#000000';}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 <script>window.__bootT0=performance.now();try{var a=localStorage.getItem('collied_anim');if(a==='off')document.documentElement.classList.add('noanim');if(a==='calm')document.documentElement.classList.add('calm');if(localStorage.getItem('collied_saver')==='on')document.documentElement.classList.add('saver')}catch(e){}</script>
-<script>window.__ap=function(){try{var r=document.documentElement,sf=localStorage.getItem('collied_surf')||'glass',c={};try{c=JSON.parse(localStorage.getItem('collied_ap')||'{}')||{}}catch(e){}
+<script>window.__ap=function(){try{var r=document.documentElement,sf=localStorage.getItem('collied_surf')||'glass',mb=localStorage.getItem('collied_mini_bg')||'match',c={};try{c=JSON.parse(localStorage.getItem('collied_ap')||'{}')||{}}catch(e){}
 r.classList.remove('surf-glass','surf-soft','surf-flat');r.classList.add('surf-'+sf);
+if(['match','solid','frosted','clear'].indexOf(mb)<0)mb='match';
+r.classList.remove('mini-match','mini-solid','mini-frosted','mini-clear');r.classList.add('mini-'+mb);
 var d=function(v,x){return v==null?x:v};var bl=d(c.blur,18);
 r.style.setProperty('--bl',bl+'px');r.style.setProperty('--gt',d(c.tint,72)/100);r.style.setProperty('--ed',d(c.edge,100)/100);r.style.setProperty('--so',d(c.soft,100)/100);r.style.setProperty('--rad',d(c.rad,16)+'px');
 r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
@@ -137,9 +139,10 @@ r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
       <div class="slist card col"><div class="gl">Accent colour<b id="v-ac"></b></div><div class="ac-top" id="t-ac-top"></div><div class="ac-grid" id="t-ac"></div></div>
       <div class="slist card col"><div class="gl">Font</div><div class="pre" id="t-font"></div></div>
       <div class="slist card col"><div class="gl">Surface style</div><div class="pre" id="t-surf"><button data-s="glass">Frosted glass</button><button data-s="soft">Soft</button><button data-s="flat">Flat</button></div>
+        <div class="gl">Mini player background</div><div class="pre" id="t-minibg"><button data-mb="match">Match</button><button data-mb="solid">Solid</button><button data-mb="frosted">Frosted</button><button data-mb="clear">Clear</button></div>
         <button class="btn lk" id="surftune">Tune surface</button>
         <div id="glbox" hidden><div class="gl">Blur <b id="v-blur"></b></div><input type="range" id="gl-blur" min="0" max="30" step="1" aria-label="Blur strength">
-        <div class="gl">Transparency <b id="v-tint"></b></div><input type="range" id="gl-tint" min="20" max="90" step="1" aria-label="Glass transparency">
+        <div class="gl">Opacity <b id="v-tint"></b></div><input type="range" id="gl-tint" min="20" max="100" step="1" aria-label="Glass opacity">
         <div class="gl">Edge light <b id="v-edge"></b></div><input type="range" id="gl-edge" min="0" max="200" step="5" aria-label="Edge highlight intensity"></div>
         <div id="sobox" hidden><div class="gl">Softness <b id="v-soft"></b></div><input type="range" id="so-int" min="0" max="200" step="5" aria-label="Surface softness">
         <div class="gl">Roundness <b id="v-rad"></b></div><input type="range" id="so-rad" min="8" max="28" step="1" aria-label="Corner roundness"></div>

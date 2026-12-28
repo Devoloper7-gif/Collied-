@@ -177,7 +177,6 @@ html.noanim *,html.noanim *::before,html.noanim *::after{animation:none!importan
 
 @keyframes fdown{to{transform:translateY(100%) scale(.96);opacity:0}}
 #full{touch-action:none}#full.dragging,#full.closing{will-change:transform}
-#mini{will-change:transform}
 #sheet.closing .sh-box{animation:sdown .23s cubic-bezier(.4,0,.8,.4) forwards}
 #sheet.closing .sh-bg{animation:fadeo .23s forwards}
 @keyframes sdown{to{transform:translateY(100%)}}
@@ -1658,3 +1657,223 @@ html.mode-light .dna-btn{color:var(--ac)}
 #spa[data-m=stereo] .spa-str{opacity:.58}
 #spa .spa-str button:disabled{color:var(--mu);opacity:.85}
 
+/* ============================================================================
+   v2.47: Live Opacity/Blur in ALL Modes, Mini Player Background Picker &
+          Bulletproof Identical Player Top Buttons (#f-close / #f-qtop)
+   ============================================================================ */
+
+/* 1. Make Glass Opacity (--gt) and Blur (--bl) work live in OLED, Dark AND Light */
+html.mode-oled.surf-glass header#top,
+html.surf-glass header#top{
+  background:var(--gl),rgba(10,11,16,calc(var(--gt) + .08))!important;
+}
+html.mode-oled.surf-glass #nav,
+html.surf-glass #nav{
+  background:var(--gl),rgba(10,11,16,calc(var(--gt) + .08))!important;
+}
+html.mode-oled.surf-glass #mini,
+html.mode-oled.surf-glass #mini.open,
+html.surf-glass #mini,
+html.surf-glass #mini.open{
+  background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.01) 65%),rgba(14,16,22,var(--gt))!important;
+  -webkit-backdrop-filter:blur(var(--bl)) saturate(1.6)!important;
+  backdrop-filter:blur(var(--bl)) saturate(1.6)!important;
+}
+html.mode-oled.surf-glass .sh-box{
+  background:linear-gradient(155deg,rgba(255,255,255,.13),rgba(255,255,255,.04) 55%,rgba(255,255,255,.02)),rgba(16,18,24,calc(var(--gt) + .08))!important;
+}
+html.mode-oled.surf-glass .card,
+html.mode-oled.surf-glass .kpi,
+html.mode-oled.surf-glass .tcard,
+html.mode-oled.surf-glass .emp-card{
+  background:var(--gl),rgba(20,21,28,var(--gt))!important;
+}
+
+/* Dark mode: override legacy L791-793 hardcoded --mini-bg/--sheet-bg */
+html.mode-dark.surf-glass header#top{
+  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02)),rgba(14,16,22,calc(var(--gt) + .08))!important;
+}
+html.mode-dark.surf-glass #nav{
+  background:linear-gradient(0deg,rgba(255,255,255,.08),rgba(255,255,255,.02)),rgba(14,16,22,calc(var(--gt) + .08))!important;
+}
+html.mode-dark.surf-glass #mini,
+html.mode-dark.surf-glass #mini.open{
+  background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.01) 65%),rgba(22,26,36,var(--gt))!important;
+  -webkit-backdrop-filter:blur(var(--bl)) saturate(1.6)!important;
+  backdrop-filter:blur(var(--bl)) saturate(1.6)!important;
+}
+html.mode-dark.surf-glass .sh-box{
+  background:linear-gradient(150deg,rgba(255,255,255,.12),rgba(255,255,255,.04) 55%,rgba(255,255,255,.02)),rgba(22,26,36,calc(var(--gt) + .08))!important;
+}
+html.mode-dark.surf-glass .card,
+html.mode-dark.surf-glass .kpi,
+html.mode-dark.surf-glass .tcard,
+html.mode-dark.surf-glass .emp-card{
+  background:var(--gl),rgba(22,26,36,var(--gt))!important;
+}
+
+/* Light mode: replace hardcoded white gradients with live var(--gt) opacity */
+html.mode-light.surf-glass header#top{
+  background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.04)),rgba(244,245,248,calc(var(--gt) + .08))!important;
+}
+html.mode-light.surf-glass #nav{
+  background:linear-gradient(0deg,rgba(255,255,255,.20),rgba(255,255,255,.06)),rgba(255,255,255,calc(var(--gt) + .08))!important;
+}
+html.mode-light.surf-glass #mini,
+html.mode-light.surf-glass #mini.open{
+  background:linear-gradient(145deg,rgba(255,255,255,.28),rgba(255,255,255,.08)),rgba(255,255,255,var(--gt))!important;
+  -webkit-backdrop-filter:blur(var(--bl)) saturate(1.5)!important;
+  backdrop-filter:blur(var(--bl)) saturate(1.5)!important;
+}
+html.mode-light.surf-glass .sh-box{
+  background:linear-gradient(155deg,rgba(255,255,255,.28),rgba(255,255,255,.08)),rgba(252,252,255,calc(var(--gt) + .08))!important;
+}
+html.mode-light.surf-glass .card,
+html.mode-light.surf-glass .kpi,
+html.mode-light.surf-glass .tcard,
+html.mode-light.surf-glass .emp-card{
+  background:linear-gradient(145deg,rgba(255,255,255,.26),rgba(255,255,255,.06)),rgba(255,255,255,var(--gt))!important;
+}
+
+/* Keep noblur / saver fallbacks solid when blur is disabled */
+html.surf-glass.noblur header#top,html.surf-glass.noblur #nav,html.surf-glass.noblur #mini,html.surf-glass.noblur #mini.open,html.surf-glass.noblur .sh-box,
+html.saver header#top,html.saver #nav,html.saver #mini,html.saver #mini.open,html.saver .sh-box{
+  background:var(--s1)!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html.mode-light.surf-glass.noblur header#top,html.mode-light.surf-glass.noblur #nav,html.mode-light.surf-glass.noblur #mini,html.mode-light.surf-glass.noblur #mini.open,html.mode-light.surf-glass.noblur .sh-box,
+html.mode-light.saver header#top,html.mode-light.saver #nav,html.mode-light.saver #mini,html.mode-light.saver #mini.open,html.mode-light.saver .sh-box{
+  background:#ffffff!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+
+/* 2. Direct Mini Player Background Setting: Match | Solid | Frosted | Clear */
+html.mini-solid #mini,
+html.mini-solid #mini.open,
+html.mode-oled.mini-solid #mini,
+html.mode-oled.mini-solid #mini.open,
+html.mode-dark.mini-solid #mini,
+html.mode-dark.mini-solid #mini.open{
+  background:var(--s1)!important;
+  border:1px solid var(--line2)!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  box-shadow:0 12px 30px -12px rgba(0,0,0,.68)!important;
+}
+html.mode-light.mini-solid #mini,
+html.mode-light.mini-solid #mini.open{
+  background:#ffffff!important;
+  border:1px solid var(--line2)!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  box-shadow:0 10px 26px -10px rgba(18,22,34,.18)!important;
+}
+html.surf-soft.mini-solid #mini,
+html.surf-soft.mini-solid #mini.open{
+  background:var(--sb)!important;border:0!important;
+  box-shadow:6px 6px 16px var(--sh-lo),-4px -4px 12px var(--sh-hi)!important;
+}
+html.surf-flat.mini-solid #mini,
+html.surf-flat.mini-solid #mini.open{
+  box-shadow:none!important;
+  border:1px solid var(--flat-line)!important;
+}
+
+html.mini-frosted #mini,
+html.mini-frosted #mini.open,
+html.mode-oled.mini-frosted #mini,
+html.mode-oled.mini-frosted #mini.open{
+  background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.01) 65%),rgba(14,16,22,var(--gt))!important;
+  border:1px solid rgba(255,255,255,.15)!important;
+  -webkit-backdrop-filter:blur(var(--bl)) saturate(1.65)!important;
+  backdrop-filter:blur(var(--bl)) saturate(1.65)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 14px 34px -14px rgba(0,0,0,.62)!important;
+}
+html.mode-dark.mini-frosted #mini,
+html.mode-dark.mini-frosted #mini.open{
+  background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.01) 65%),rgba(22,26,36,var(--gt))!important;
+}
+html.mode-light.mini-frosted #mini,
+html.mode-light.mini-frosted #mini.open{
+  background:linear-gradient(145deg,rgba(255,255,255,.28),rgba(255,255,255,.08)),rgba(255,255,255,var(--gt))!important;
+  border:1px solid rgba(20,23,31,.11)!important;
+  -webkit-backdrop-filter:blur(var(--bl)) saturate(1.55)!important;
+  backdrop-filter:blur(var(--bl)) saturate(1.55)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 12px 28px -12px rgba(18,22,34,.18)!important;
+}
+
+html.mini-clear #mini,
+html.mini-clear #mini.open,
+html.mode-oled.mini-clear #mini,
+html.mode-oled.mini-clear #mini.open,
+html.mode-dark.mini-clear #mini,
+html.mode-dark.mini-clear #mini.open{
+  background:linear-gradient(145deg,rgba(255,255,255,.14),rgba(255,255,255,.03)),rgba(14,16,22,.34)!important;
+  border:1px solid rgba(255,255,255,.22)!important;
+  -webkit-backdrop-filter:blur(var(--bl)) saturate(1.6)!important;
+  backdrop-filter:blur(var(--bl)) saturate(1.6)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.24),0 12px 30px -14px rgba(0,0,0,.5)!important;
+}
+html.mode-light.mini-clear #mini,
+html.mode-light.mini-clear #mini.open{
+  background:linear-gradient(145deg,rgba(255,255,255,.52),rgba(255,255,255,.24)),rgba(255,255,255,.38)!important;
+  border:1px solid rgba(20,23,31,.14)!important;
+  -webkit-backdrop-filter:blur(var(--bl)) saturate(1.5)!important;
+  backdrop-filter:blur(var(--bl)) saturate(1.5)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 10px 24px -12px rgba(18,22,34,.14)!important;
+}
+
+html.saver.mini-frosted #mini,html.saver.mini-frosted #mini.open,html.noblur.mini-frosted #mini,html.noblur.mini-frosted #mini.open,
+html.saver.mini-clear #mini,html.saver.mini-clear #mini.open,html.noblur.mini-clear #mini,html.noblur.mini-clear #mini.open{
+  background:var(--s1)!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html.mode-light.saver.mini-frosted #mini,html.mode-light.saver.mini-frosted #mini.open,html.mode-light.noblur.mini-frosted #mini,html.mode-light.noblur.mini-frosted #mini.open,
+html.mode-light.saver.mini-clear #mini,html.mode-light.saver.mini-clear #mini.open,html.mode-light.noblur.mini-clear #mini,html.mode-light.noblur.mini-clear #mini.open{
+  background:#ffffff!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+
+/* 3. Bulletproof #f-close & #f-qtop parity in every mode, surface, saver & noblur */
+#full .f-top #f-close,
+#full .f-top #f-qtop,
+html.surf-glass #full .f-top #f-close,
+html.surf-glass #full .f-top #f-qtop,
+html.surf-soft #full .f-top #f-close,
+html.surf-soft #full .f-top #f-qtop,
+html.surf-flat #full .f-top #f-close,
+html.surf-flat #full .f-top #f-qtop{
+  width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;
+  padding:0!important;margin:0!important;border-radius:50%!important;
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  opacity:1!important;filter:none!important;
+  background:rgba(255,255,255,.18)!important;
+  color:#fff!important;
+  border:1px solid rgba(255,255,255,.26)!important;
+  -webkit-backdrop-filter:blur(16px) saturate(1.45)!important;
+  backdrop-filter:blur(16px) saturate(1.45)!important;
+  box-shadow:0 4px 14px -6px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.24)!important;
+}
+html.mode-light #full:not(.aod) .f-top #f-close,
+html.mode-light #full:not(.aod) .f-top #f-qtop{
+  background:rgba(255,255,255,.56)!important;
+  color:#14171f!important;
+  border:1px solid rgba(20,23,31,.12)!important;
+  box-shadow:0 4px 14px -6px rgba(18,22,34,.18),inset 0 1px 0 rgba(255,255,255,.78)!important;
+}
+html.saver #full .f-top #f-close,
+html.saver #full .f-top #f-qtop,
+html.noblur #full .f-top #f-close,
+html.noblur #full .f-top #f-qtop{
+  background:rgba(20,22,30,.58)!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html.mode-light.saver #full:not(.aod) .f-top #f-close,
+html.mode-light.saver #full:not(.aod) .f-top #f-qtop,
+html.mode-light.noblur #full:not(.aod) .f-top #f-close,
+html.mode-light.noblur #full:not(.aod) .f-top #f-qtop{
+  background:rgba(255,255,255,.82)!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+#full .f-top #f-close .i,
+#full .f-top #f-qtop .i{
+  width:22px!important;height:22px!important;stroke-width:2.1!important;opacity:1!important;
+}
