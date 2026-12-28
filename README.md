@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/Devoloper7-gif/Collied-/actions/workflows/build.yml"><img src="https://github.com/Devoloper7-gif/Collied-/actions/workflows/build.yml/badge.svg" alt="Build APK" /></a>
-    <img src="https://img.shields.io/badge/version-v2.46.1-c8ff3d?style=flat-square&labelColor=111114" alt="Version v2.46.1" />
+    <img src="https://img.shields.io/badge/version-v2.46.2-c8ff3d?style=flat-square&labelColor=111114" alt="Version v2.46.2" />
     <img src="https://img.shields.io/badge/platform-Android%20%7C%20PWA-7c5cff?style=flat-square&labelColor=111114" alt="Platform Android & PWA" />
     <img src="https://img.shields.io/badge/license-Apache%202.0-f4f4f7?style=flat-square&labelColor=111114" alt="License Apache 2.0" />
     <img src="https://img.shields.io/badge/privacy-100%25%20offline--first-10b981?style=flat-square&labelColor=111114" alt="Offline-First" />
@@ -83,7 +83,7 @@ Collied-/
 ├── .github/workflows/
 │   └── build.yml               # GitHub Actions workflow to build & sign the Android APK
 ├── docs/
-│   ├── CHANGELOG.md            # Full release history (v2.10 – v2.46.1)
+│   ├── CHANGELOG.md            # Full release history (v2.10 – v2.46.2)
 │   └── SETUP.md                # Keystore & GitHub Release APK setup guide
 ├── screenshots/                # README preview screenshots
 ├── tests/dsp/
@@ -153,7 +153,7 @@ No analytics, telemetry, ads, or accounts exist anywhere in Collied.
 
 - **Separate storage:** Browser PWA storage and Android APK storage are independent — use Collied's backup export/import to move playlists, likes, stats, and settings between them.
 - **Permissions (Android 13+):** Allow notifications for the lock-screen media card, and set Battery usage to **Unrestricted** for reliable background playback.
-- **Latest release:** `v2.46.1` fixes Spatial Audio opening behind the System sheet (`z-index: 45`), restores crisp borderless Soft (neumorphic) mode across OLED/Dark/Light, eliminates repeated Stats & Date page re-animations and the tomorrow-date bug, removes boxes from active bottom-dock buttons (`bold` + accent colour), and styles active lyrics in bold accent colour. Read the full history in **[docs/CHANGELOG.md](docs/CHANGELOG.md)**.
+- **Latest release:** `v2.46.2` adds an instant `0.5s` ghost/skeleton boot screen, unifies the full-player `#f-close` and `#f-qtop` buttons as identical transparent frosted drop-down circles across Glass/Soft/Flat, fixes surface inconsistencies across OLED/Dark/Light, and applies Rhythm-inspired modern UI polish. Read the full history in **[docs/CHANGELOG.md](docs/CHANGELOG.md)**.
 
 ---
 

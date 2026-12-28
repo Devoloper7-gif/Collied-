@@ -1244,6 +1244,417 @@ html.surf-soft .sh-box{
 html.surf-soft #mini #m-bar{background:rgba(128,128,140,.22)}
 html.surf-soft .daystrip button.on{border:0!important;box-shadow:3px 3px 9px var(--sh-lo),-2px -2px 6px var(--sh-hi)!important}
 
+/* ============================================================================
+   v2.46.2: Unified Transparent Player Controls, 3-Surface Audit & Rhythm UI
+   ============================================================================ */
 
+/* --- Shared Rhythm-inspired design tokens --- */
+:root{
+  --r-card:20px;
+  --r-row:16px;
+  --r-pill:999px;
+  --flat-line:rgba(255,255,255,.08);
+  --gl-bar:rgba(10,11,16,.78);
+  --gl-nav:rgba(10,11,16,.80);
+  --gl-mini:rgba(18,19,26,.82);
+  --gl-card:rgba(20,21,28,.64);
+  --gl-line:rgba(255,255,255,.11);
+  --gl-spec:inset 0 1px 0 rgba(255,255,255,.14);
+}
+html.mode-dark{
+  --flat-line:rgba(255,255,255,.09);
+  --gl-bar:rgba(14,16,22,.80);
+  --gl-nav:rgba(14,16,22,.82);
+  --gl-mini:rgba(22,26,36,.84);
+  --gl-card:rgba(22,26,36,.68);
+}
+html.mode-light{
+  --flat-line:#dfe3ec;
+  --gl-bar:rgba(244,245,248,.86);
+  --gl-nav:rgba(255,255,255,.88);
+  --gl-mini:rgba(255,255,255,.88);
+  --gl-card:rgba(255,255,255,.78);
+  --gl-line:rgba(20,23,31,.09);
+  --gl-spec:inset 0 1px 0 rgba(255,255,255,.88);
+}
 
+/* --- 1. Full-player top buttons (#f-close & #f-qtop): 100% IDENTICAL transparent frosted circles across Glass, Soft & Flat --- */
+#full .f-top{left:14px;right:14px;top:calc(12px + env(safe-area-inset-top));align-items:center}
+#full .f-top #f-close,
+#full .f-top #f-qtop,
+#full .f-top button:not(.chip),
+html.surf-glass #full .f-top button:not(.chip),
+html.surf-soft #full .f-top button:not(.chip),
+html.surf-flat #full .f-top button:not(.chip){
+  width:44px!important;height:44px!important;
+  min-width:44px!important;min-height:44px!important;
+  padding:0!important;margin:0!important;
+  border-radius:50%!important;
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  background:rgba(255,255,255,.16)!important;
+  color:#fff!important;
+  border:1px solid rgba(255,255,255,.24)!important;
+  -webkit-backdrop-filter:blur(16px) saturate(1.45)!important;
+  backdrop-filter:blur(16px) saturate(1.45)!important;
+  box-shadow:0 4px 14px -6px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.22)!important;
+  font-size:0!important;
+  transition:transform .24s var(--sp-snappy),background .2s ease!important;
+}
+#full .f-top #f-close .i,
+#full .f-top #f-qtop .i{
+  width:22px!important;height:22px!important;stroke-width:2.1!important;
+}
+#full .f-top button:not(.chip):active{
+  transform:scale(.88)!important;
+  background:rgba(255,255,255,.26)!important;
+}
+#full .f-top .chip{
+  width:auto!important;min-width:0!important;height:36px!important;min-height:36px!important;
+  padding:0 14px!important;border-radius:999px!important;
+  background:rgba(255,255,255,.16)!important;
+  border:1px solid rgba(255,255,255,.24)!important;
+  color:#fff!important;
+  -webkit-backdrop-filter:blur(16px) saturate(1.45)!important;
+  backdrop-filter:blur(16px) saturate(1.45)!important;
+  box-shadow:0 4px 14px -6px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.2)!important;
+}
+html.mode-light #full:not(.aod) .f-top #f-close,
+html.mode-light #full:not(.aod) .f-top #f-qtop,
+html.mode-light #full:not(.aod) .f-top button:not(.chip),
+html.mode-light #full:not(.aod) .f-top .chip{
+  background:rgba(255,255,255,.52)!important;
+  color:#14171f!important;
+  border:1px solid rgba(20,23,31,.12)!important;
+  box-shadow:0 4px 14px -6px rgba(18,22,34,.18),inset 0 1px 0 rgba(255,255,255,.72)!important;
+}
+html.mode-light #full:not(.aod) .f-top button:not(.chip):active{
+  background:rgba(255,255,255,.70)!important;
+}
+html.saver #full .f-top #f-close,
+html.saver #full .f-top #f-qtop,
+html.saver #full .f-top button:not(.chip),
+html.saver #full .f-top .chip,
+html.noblur #full .f-top button:not(.chip){
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  background:rgba(16,18,24,.58)!important;
+}
+html.mode-light.saver #full:not(.aod) .f-top button:not(.chip),
+html.mode-light.noblur #full:not(.aod) .f-top button:not(.chip){
+  background:rgba(255,255,255,.82)!important;
+}
+/* Give paused album art comfortable breathing room under the top floating circles */
+#full .f-art{transform-origin:50% 60%}
+#full.paused .f-art{transform:scale(.90) translate3d(0,8px,0);border-radius:28px!important}
+#full.paused .f-art.swap-next{animation-name:artSlideNextPaused2}
+#full.paused .f-art.swap-prev{animation-name:artSlidePrevPaused2}
+@keyframes artSlideNextPaused2{from{opacity:0;transform:translate3d(34px,8px,0) scale(.87)}to{opacity:1;transform:scale(.90) translate3d(0,8px,0)}}
+@keyframes artSlidePrevPaused2{from{opacity:0;transform:translate3d(-34px,8px,0) scale(.87)}to{opacity:1;transform:scale(.90) translate3d(0,8px,0)}}
+
+/* --- 2. Rhythm-inspired core layout polish (shared) --- */
+header#top{padding:calc(12px + env(safe-area-inset-top)) 16px 10px}
+header#top h1{font-size:26px;font-weight:800;letter-spacing:-.6px}
+main{padding:calc(68px + env(safe-area-inset-top)) 14px calc(var(--nav) + 108px + env(safe-area-inset-bottom))}
+.chips{gap:6px;padding-right:12px;-webkit-mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 14px),transparent 100%);mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 14px),transparent 100%)}
+.chips button{padding:7px 13px;font-size:13.5px;min-height:36px}
+#libbar{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin-bottom:12px}
+#libbar #q{height:44px;padding:0 18px;border-radius:999px;font-size:14.5px;line-height:44px}
+#libbar #sortbtn{height:44px;margin:0;padding:0 15px;border-radius:999px;flex:none;font-size:13.5px;white-space:nowrap}
+#libbar #sortbtn .i{width:17px;height:17px}
+#list .row{padding:8px 10px 8px 8px;margin-bottom:6px;border-radius:var(--r-row);gap:12px}
+#list .row .art{width:48px;height:48px;border-radius:12px}
+#list .row.cur .art{box-shadow:0 0 0 2px color-mix(in srgb,var(--ac) 65%,transparent)}
+#list .row .rt b{font-size:14.5px;font-weight:600;letter-spacing:-.1px}
+#list .row .rt span{font-size:12.5px;margin-top:1px}
+#list .alb{border-radius:18px}
+#list .alb .art{border-radius:13px!important}
+.card,.kpi,.tcard{border-radius:var(--r-card)}
+.emp-card{border-radius:26px}
+.snav{padding:4px;gap:2px}
+.snav-pill{box-shadow:0 4px 12px -6px color-mix(in srgb,var(--ac) 48%,transparent)}
+.ac-sw.on{border-color:transparent;transform:scale(1.06);box-shadow:0 0 0 2.5px var(--s1),0 0 0 4.5px var(--c)}
+html.mode-light .ac-sw.on{box-shadow:0 0 0 2.5px #fff,0 0 0 4.5px var(--c)}
+.dna-head{gap:8px}
+.dna-btn{flex-shrink:0;white-space:nowrap;padding:7px 12px;font-size:12px}
+.dna-pills span{border-radius:14px}
+
+/* Floating Rhythm-style mini-player capsule with crisp inset progress line */
+#mini{left:12px;right:12px;height:64px;border-radius:24px!important;overflow:hidden}
+#mini.open{height:156px;border-radius:28px!important}
+#mini .m-head,#mini.open .m-head{height:64px;padding:0 10px 0 9px;gap:10px}
+#m-art,#mini.open #m-art{width:46px;height:46px;border-radius:14px!important}
+.m-grab{top:5px;width:32px;height:3px;margin-left:-16px;opacity:.34}
+.m-eq{height:14px;gap:2.5px;margin-right:2px}
+.m-eq i{width:2.5px;height:14px;border-radius:99px}
+#mini #m-bar{left:22px;right:22px;bottom:4px;height:2.5px;border-radius:999px;background:rgba(255,255,255,.14)}
+html.mode-light #mini #m-bar{background:rgba(20,23,31,.12)}
+#m-fill{border-radius:999px;box-shadow:none!important}
+
+/* Rhythm / Material 3 Expressive bottom nav with clean borderless centered pill */
+#nav .nav-pill{
+  top:10px;bottom:calc(10px + env(safe-area-inset-bottom));
+  border:0!important;border-radius:999px;
+}
+#nav button{font-size:14px;font-weight:700;letter-spacing:-.1px}
+#nav button:not(.on){font-weight:600}
+
+/* Keep v2.46.1 no-box active dock buttons & bold accent lyrics */
+.f-ext{border-radius:28px;padding:6px 8px}
+.f-ext button{border-radius:20px;min-height:52px}
+.f-ext button.on{font-weight:800!important}
+
+/* --- 3. Surface Style 1: FROSTED GLASS (luminous, zero chart bleed, unified across OLED/Dark/Light) --- */
+html.surf-glass header#top{
+  background:var(--gl-bar);
+  border-bottom:1px solid var(--gl-line);
+  box-shadow:var(--gl-spec);
+}
+html.surf-glass #nav{
+  background:var(--gl-nav);
+  border-top:1px solid var(--gl-line);
+  box-shadow:var(--gl-spec);
+}
+html.surf-glass #nav .nav-pill{
+  background:color-mix(in srgb,var(--ac) 16%,rgba(255,255,255,.04));
+}
+html.mode-light.surf-glass #nav .nav-pill{
+  background:color-mix(in srgb,var(--ac) 18%,rgba(255,255,255,.4));
+}
+html.surf-glass #mini{
+  background:var(--gl),rgba(16,18,26,var(--gt));
+  border:1px solid var(--gl-line);
+  box-shadow:var(--gl-spec),0 14px 34px -14px rgba(0,0,0,.62);
+}
+html.mode-light.surf-glass #mini{
+  background:linear-gradient(145deg,rgba(255,255,255,.88),rgba(255,255,255,.72));
+  border:1px solid var(--gl-line);
+  box-shadow:var(--gl-spec),0 12px 28px -12px rgba(18,22,34,.18);
+}
+html.surf-glass .card,html.surf-glass .kpi,html.surf-glass .tcard,html.surf-glass .emp-card{
+  background:var(--gl),var(--gl-card);
+  border:1px solid var(--gl-line);
+  box-shadow:var(--gl-spec),0 8px 22px -14px rgba(0,0,0,.48);
+}
+html.mode-light.surf-glass .card,html.mode-light.surf-glass .kpi,html.mode-light.surf-glass .tcard,html.mode-light.surf-glass .emp-card{
+  background:linear-gradient(145deg,rgba(255,255,255,.90),rgba(255,255,255,.74));
+  border:1px solid var(--gl-line);
+  box-shadow:var(--gl-spec),0 6px 18px -10px rgba(18,22,34,.10);
+}
+html.surf-glass #list .row,html.surf-glass .alb{
+  background:rgba(255,255,255,.045);
+  border:1px solid rgba(255,255,255,.08);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+}
+html.surf-glass #list .row.cur,html.surf-glass #list .row:active{
+  background:color-mix(in srgb,var(--ac) 11%,rgba(255,255,255,.04));
+  border-color:color-mix(in srgb,var(--ac) 26%,transparent);
+}
+html.mode-light.surf-glass #list .row,html.mode-light.surf-glass .alb{
+  background:rgba(255,255,255,.74);
+  border:1px solid rgba(20,23,31,.07);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 3px 10px -8px rgba(18,22,34,.12);
+}
+html.mode-light.surf-glass #list .row.cur,html.mode-light.surf-glass #list .row:active{
+  background:color-mix(in srgb,var(--ac) 11%,rgba(255,255,255,.86));
+  border-color:color-mix(in srgb,var(--ac) 30%,transparent);
+}
+html.surf-glass .dna-pills span,html.surf-glass .tn-sync,html.surf-glass .spabtn,html.surf-glass .fxb,html.surf-glass .snav,html.surf-glass .daystrip button:not(.on),html.surf-glass .rx-card,html.surf-glass .mn-s{
+  background:rgba(255,255,255,.055);
+  border:1px solid var(--gl-line);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10);
+}
+html.mode-light.surf-glass .dna-pills span,html.mode-light.surf-glass .tn-sync,html.mode-light.surf-glass .spabtn,html.mode-light.surf-glass .fxb,html.mode-light.surf-glass .snav,html.mode-light.surf-glass .daystrip button:not(.on),html.mode-light.surf-glass .rx-card,html.mode-light.surf-glass .mn-s{
+  background:rgba(255,255,255,.68);
+  border:1px solid var(--gl-line);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85);
+}
+html.surf-glass .ac-top .ac-chip:not(.on){
+  background:rgba(255,255,255,.06);border:1px solid var(--gl-line);
+}
+html.mode-light.surf-glass .ac-top .ac-chip:not(.on){
+  background:rgba(20,23,31,.05);border:1px solid var(--gl-line);
+}
+html.surf-glass .sh-box{
+  background:linear-gradient(155deg,rgba(255,255,255,.13),rgba(255,255,255,.04) 55%,rgba(255,255,255,.02)),rgba(16,18,24,calc(var(--gt) + .08));
+  border-color:var(--gl-line);
+  box-shadow:var(--gl-spec),0 -12px 40px rgba(0,0,0,.48);
+}
+html.mode-light.surf-glass .sh-box{
+  background:linear-gradient(155deg,rgba(255,255,255,.92),rgba(248,249,252,.84));
+  border-color:var(--gl-line);
+  box-shadow:var(--gl-spec),0 -10px 34px rgba(18,22,34,.14);
+}
+html.surf-glass .f-ext{
+  background:rgba(255,255,255,.10);
+  border:1px solid rgba(255,255,255,.18);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 10px 28px -14px rgba(0,0,0,.55);
+}
+html.mode-light.surf-glass .f-ext{
+  background:rgba(255,255,255,.68);
+  border:1px solid rgba(20,23,31,.11);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 10px 26px -14px rgba(18,22,34,.16);
+}
+html.surf-glass.noblur header#top,html.surf-glass.noblur #nav,html.surf-glass.noblur #mini,html.surf-glass.noblur .sh-box,html.saver header#top,html.saver #nav,html.saver #mini,html.saver .sh-box{
+  background:var(--s1)!important;
+}
+html.mode-light.surf-glass.noblur header#top,html.mode-light.surf-glass.noblur #nav,html.mode-light.surf-glass.noblur #mini,html.mode-light.surf-glass.noblur .sh-box,html.mode-light.saver header#top,html.mode-light.saver #nav,html.mode-light.saver #mini,html.mode-light.saver .sh-box{
+  background:#fff!important;
+}
+
+/* --- 4. Surface Style 2: SOFT (pure borderless neumorphism across every card, control & light mode) --- */
+html.surf-soft .snav,
+html.surf-soft .tn-sync,
+html.surf-soft .spabtn,
+html.surf-soft .fxb,
+html.surf-soft .rx-card,
+html.surf-soft .mn-s,
+html.surf-soft .ac-top .ac-chip:not(.on),
+html.surf-soft .tn-chips button:not(.on),
+html.surf-soft .tn-step,
+html.surf-soft .qrow.drag{
+  background:var(--sb)!important;
+  border:0!important;
+  box-shadow:4px 4px 10px var(--sh-lo),-3px -3px 8px var(--sh-hi)!important;
+}
+html.surf-soft .snav{
+  box-shadow:inset 3px 3px 7px var(--sh-lo),inset -2px -2px 6px var(--sh-hi)!important;
+}
+html.surf-soft .snav-pill{
+  box-shadow:2px 2px 7px var(--sh-lo)!important;
+}
+html.surf-soft #list .row.cur{
+  background:color-mix(in srgb,var(--ac) 7%,var(--sb))!important;
+  border:0!important;
+  box-shadow:inset 3px 3px 8px var(--sh-lo),inset -2px -2px 6px var(--sh-hi)!important;
+}
+html.surf-soft #list .row.cur .art{box-shadow:none}
+html.surf-soft #mini.open{
+  background:var(--sb)!important;border:0!important;
+  box-shadow:7px 7px 18px var(--sh-lo),-5px -5px 14px var(--sh-hi)!important;
+}
+html.surf-soft .sl2,html.surf-soft .ik,html.surf-soft #rmx input[type=text],html.surf-soft .slcustom input{
+  background:var(--sb)!important;border:0!important;
+  box-shadow:inset 3px 3px 8px var(--sh-lo),inset -2px -2px 6px var(--sh-hi)!important;
+}
+html.surf-soft .bar input::placeholder{color:var(--mu)}
+html.surf-soft .chips button.on{box-shadow:none!important}
+html.surf-soft .chips .pill-ind{box-shadow:3px 3px 9px var(--sh-lo),-2px -2px 5px var(--sh-hi)!important}
+html.surf-soft .slist .sw,html.surf-soft .slist .btn.lk{border-bottom-color:var(--line)}
+html.surf-soft .ac-sw.on{box-shadow:0 0 0 2.5px var(--sb),0 0 0 4.5px var(--c)}
+html.surf-soft .btn.pri,html.surf-soft .pre button.on,html.surf-soft .ac-top .ac-chip.on{
+  border:0!important;
+  box-shadow:3px 3px 9px var(--sh-lo),-2px -2px 6px var(--sh-hi)!important;
+}
+html.mode-light.surf-soft .f-ext{
+  background:var(--sb)!important;border:0!important;
+  box-shadow:5px 5px 14px var(--sh-lo),-4px -4px 10px var(--sh-hi)!important;
+}
+
+/* --- 5. Surface Style 3: FLAT (modern Rhythm Material-Flat: zero shadows, crisp hairlines, rounded tonal surfaces) --- */
+html.surf-flat header#top{
+  background:var(--bg)!important;
+  border-bottom:1px solid var(--flat-line)!important;
+  box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html.surf-flat #nav{
+  background:var(--bg)!important;
+  border-top:1px solid var(--flat-line)!important;
+  box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html.surf-flat #nav .nav-pill{
+  background:color-mix(in srgb,var(--ac) 16%,transparent)!important;
+  border:0!important;box-shadow:none!important;
+}
+html.surf-flat #mini,html.surf-flat #mini.open{
+  background:var(--s1)!important;
+  border:1px solid var(--flat-line)!important;
+  box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html.surf-flat .card,html.surf-flat .kpi,html.surf-flat .tcard,html.surf-flat .emp-card,html.surf-flat .dna-pills span,html.surf-flat .tn-sync,html.surf-flat .spabtn,html.surf-flat .fxb,html.surf-flat .snav,html.surf-flat .rx-card,html.surf-flat .mn-s,html.surf-flat .sh-box,html.surf-flat #toast{
+  background:var(--s1)!important;
+  border:1px solid var(--flat-line)!important;
+  box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html.surf-flat .sh-box{border-bottom-color:transparent!important}
+html.surf-flat .snav-pill{box-shadow:none!important}
+html.surf-flat .btn:not(.pri),html.surf-flat .rb,html.surf-flat .chip,html.surf-flat .pre button:not(.on),html.surf-flat .chips button:not(.on),html.surf-flat .daystrip button:not(.on),html.surf-flat .ac-top .ac-chip:not(.on),html.surf-flat .tn-chips button:not(.on),html.surf-flat .tn-step{
+  background:var(--s1)!important;
+  border:1px solid var(--flat-line)!important;
+  box-shadow:none!important;
+}
+html.surf-flat .btn.pri,html.surf-flat .pre button.on,html.surf-flat .chips button.on,html.surf-flat .chips .pill-ind,html.surf-flat .daystrip button.on,html.surf-flat .ac-top .ac-chip.on,html.surf-flat .f-ctl .big{
+  box-shadow:none!important;
+}
+html.surf-flat .bar input,html.surf-flat .sh-box input[type=text],html.surf-flat .sh-box input:not([type]),html.surf-flat .slcustom input,html.surf-flat #rmx input[type=text],html.surf-flat .sl2,html.surf-flat .ik{
+  background:var(--s1)!important;
+  border:1px solid var(--flat-line)!important;
+  box-shadow:none!important;
+}
+html.surf-flat #list .row{
+  background:transparent!important;
+  border:0!important;
+  border-bottom:1px solid var(--flat-line)!important;
+  border-radius:0!important;
+  margin-bottom:0!important;
+  padding:10px 6px!important;
+  box-shadow:none!important;
+}
+html.surf-flat #list .row:last-child{border-bottom-color:transparent!important}
+html.surf-flat #list .row.cur,html.surf-flat #list .row:active{
+  background:color-mix(in srgb,var(--ac) 12%,var(--s1))!important;
+  border-radius:14px!important;
+  border-bottom-color:transparent!important;
+  box-shadow:none!important;
+}
+html.surf-flat .alb{
+  background:var(--s1)!important;
+  border:1px solid var(--flat-line)!important;
+  border-radius:18px!important;
+  padding:8px 8px 10px!important;
+  box-shadow:none!important;
+}
+html.surf-flat .alb:active{background:var(--s2)!important}
+html.surf-flat .f-ext{
+  background:var(--s1)!important;
+  border:1px solid var(--flat-line)!important;
+  box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html.mode-light.surf-flat #nav,html.mode-light.surf-flat header#top,html.mode-light.surf-flat #mini,html.mode-light.surf-flat .sh-box{
+  background:#ffffff!important;
+}
+html.mode-light.surf-flat #list .row.cur,html.mode-light.surf-flat #list .row:active{
+  background:color-mix(in srgb,var(--ac) 10%,#fff)!important;
+}
+html.mode-light.surf-flat .f-ext{
+  background:#ffffff!important;
+  border:1px solid #dfe3ec!important;
+}
+html.mode-light.surf-flat #toast{
+  background:#14171f!important;border-color:#14171f!important;color:#f8f9fb!important;
+}
+html.mode-light.surf-flat .slist .btn.lk{border-left:0!important;border-right:0!important;border-top:0!important;background:none!important}
+html.surf-flat .slist .btn.lk{border-left:0!important;border-right:0!important;border-top:0!important;background:none!important}
+html.surf-flat .f-ext button:not(.on),html.surf-soft .f-ext button:not(.on),html.surf-glass .f-ext button:not(.on){
+  background:none!important;border:0!important;box-shadow:none!important;
+}
+/* Ensure transparent frosted #f-close & #f-qtop are not overridden by any later rules */
+html.surf-flat #full .f-top .chip,html.surf-soft #full .f-top .chip,html.surf-glass #full .f-top .chip{
+  border-color:rgba(255,255,255,.24)!important;
+}
+html.mode-light #full:not(.aod) .f-top .chip{
+  border-color:rgba(20,23,31,.12)!important;
+}
+/* Ensure crisp spacing for Settings bottom group over mini+nav */
+#tab-set .sgroup{padding-bottom:12px}
+/* Ensure crisp active pill text in Light mode inside Soft/Flat/Glass */
+html.mode-light #nav button.on{color:var(--ac)}
+html.mode-light .slist .btn.lk.pri{color:var(--ac)}
+html.mode-light .dna-btn{color:var(--ac)}
+/* Keep Spatial Audio Low/Mid/High labels clearly legible when Stereo is active */
+#spa[data-m=stereo] .spa-str{opacity:.58}
+#spa .spa-str button:disabled{color:var(--mu);opacity:.85}
 

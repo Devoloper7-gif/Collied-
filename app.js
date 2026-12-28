@@ -4,7 +4,7 @@
   window.addEventListener('unhandledrejection', e => put('promise: ' + ((e.reason && (e.reason.stack || e.reason.message)) || e.reason))); })();
 'use strict';
 window.LOC = window.LOC || (() => undefined);   // i18n.js adds the real one
-const VERSION = 'v2.46.1';
+const VERSION = 'v2.46.2';
 const $ = (s, r) => (r || document).querySelector(s);
 const IC = n => '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 const esc = t => String(t == null ? '' : t);
@@ -1873,6 +1873,20 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
     }
   } catch (e) { toast('Storage unavailable'); }
   $('#autosw').checked = !!prefs.auto; useTune(queue[qi]); applySpeed(); renderList(); info();
+  {
+    const sk = document.getElementById('boot-skel');
+    if (sk){
+      const t0 = typeof window.__bootT0 === 'number' ? window.__bootT0 : performance.now();
+      const reduce = !!(document.documentElement.classList.contains('noanim') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches));
+      const wait = reduce ? 60 : Math.max(0, 500 - (performance.now() - t0));
+      setTimeout(() => {
+        if (!sk.classList.contains('out')){
+          sk.classList.add('out');
+          setTimeout(() => { if (sk.parentNode) sk.remove(); }, reduce ? 140 : 300);
+        }
+      }, wait);
+    }
+  }
   if (prefs.auto) setTimeout(() => autoFill(false), 2500);
   window.addEventListener('online', () => { if (prefs.auto) autoFill(false); });
   const isApp = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());

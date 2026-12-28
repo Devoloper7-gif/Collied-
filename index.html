@@ -3,16 +3,75 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Collied</title>
 <meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"><meta name="theme-color" content="#000000"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
-<style>html,body{background:var(--bg,#000)}</style>
+<style>
+html,body{background:#000}
+html.mode-dark,html.mode-dark body{background:#0e1015}
+html.mode-light,html.mode-light body{background:#f4f5f8}
+#boot-skel{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;background:#000;padding:calc(16px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom));overflow:hidden;opacity:1;transition:opacity .26s ease,transform .26s cubic-bezier(.22,1,.36,1);pointer-events:auto;--sk-card:#111216;--sk-bar:rgba(255,255,255,.07);--sk-line:rgba(255,255,255,.06);--sk-sh:rgba(255,255,255,.09);--sk-nav:rgba(10,10,14,.94)}
+html.mode-dark #boot-skel{background:#0e1015;--sk-card:#171a23;--sk-bar:rgba(255,255,255,.08);--sk-line:rgba(255,255,255,.06);--sk-sh:rgba(255,255,255,.09);--sk-nav:rgba(16,19,26,.94)}
+html.mode-light #boot-skel{background:#f4f5f8;--sk-card:#fff;--sk-bar:rgba(20,23,31,.07);--sk-line:rgba(20,23,31,.07);--sk-sh:rgba(255,255,255,.72);--sk-nav:rgba(255,255,255,.94)}
+html.surf-soft #boot-skel{--sk-card:#14151a;--sk-line:transparent}
+html.mode-dark.surf-soft #boot-skel{--sk-card:#181c25}
+html.mode-light.surf-soft #boot-skel{--sk-card:#eceff5}
+#boot-skel.out{opacity:0;transform:scale(1.015);pointer-events:none}
+#boot-skel i{display:block;position:relative;overflow:hidden;background:var(--sk-bar);border-radius:999px}
+#boot-skel i::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 24%,var(--sk-sh) 50%,transparent 76%);transform:translate3d(-100%,0,0);animation:bsShim 1.05s cubic-bezier(.4,0,.2,1) infinite}
+@keyframes bsShim{to{transform:translate3d(100%,0,0)}}
+html.noanim #boot-skel i::after,html.calm #boot-skel i::after{animation:none;opacity:0}
+@media (prefers-reduced-motion:reduce){#boot-skel i::after{animation:none;opacity:0}#boot-skel{transition:opacity .12s ease}}
+.bs-top{display:flex;align-items:center;justify-content:space-between;height:44px;margin-bottom:14px;padding:0 2px}
+.bs-h1{width:118px;height:28px;border-radius:10px!important}
+.bs-ico{width:34px;height:34px;border-radius:50%!important}
+.bs-chips{display:flex;gap:8px;margin-bottom:12px;overflow:hidden}
+.bs-chips i{height:34px;width:74px;flex:none}
+.bs-chips i:nth-child(2){width:98px}.bs-chips i:nth-child(3){width:82px}.bs-chips i:nth-child(4){width:70px}
+.bs-bar{display:flex;gap:8px;margin-bottom:14px}
+.bs-search{flex:1;height:44px}
+.bs-sort{width:84px;height:44px;flex:none}
+.bs-rows{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}
+.bs-row{display:flex;align-items:center;gap:12px;padding:8px 12px 8px 8px;border-radius:16px;background:var(--sk-card);border:1px solid var(--sk-line)}
+html.surf-soft #boot-skel .bs-row{border:0;box-shadow:4px 4px 10px rgba(0,0,0,.62),-3px -3px 8px rgba(255,255,255,.04)}
+html.mode-light.surf-soft #boot-skel .bs-row{box-shadow:4px 4px 10px rgba(18,22,34,.11),-3px -3px 8px rgba(255,255,255,.92)}
+html.surf-flat #boot-skel .bs-row{background:transparent;border:0;border-bottom:1px solid var(--sk-line);border-radius:0;padding:10px 4px}
+.bs-row>div{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
+.bs-art{width:50px;height:50px;border-radius:12px!important;flex:none}
+.bs-t{height:14px;width:68%}.bs-s{height:11px;width:44%}.bs-r{width:34px;height:12px;flex:none}
+.bs-t.w2{width:56%}.bs-t.w3{width:78%}.bs-s.w2{width:38%}.bs-s.w3{width:52%}
+.bs-mini{display:flex;align-items:center;gap:10px;height:62px;padding:0 10px;border-radius:22px;background:var(--sk-card);border:1px solid var(--sk-line);margin:0 0 calc(68px + env(safe-area-inset-bottom))}
+html.surf-soft #boot-skel .bs-mini{border:0;box-shadow:5px 5px 14px rgba(0,0,0,.65),-4px -4px 10px rgba(255,255,255,.04)}
+html.mode-light.surf-soft #boot-skel .bs-mini{box-shadow:5px 5px 14px rgba(18,22,34,.12),-4px -4px 10px rgba(255,255,255,.92)}
+.bs-mini>div{flex:1;display:flex;flex-direction:column;gap:7px}
+.bs-mart{width:44px;height:44px;border-radius:13px!important;flex:none}
+.bs-mbtn{width:42px;height:42px;border-radius:50%!important;flex:none}
+.bs-nav{position:fixed;left:0;right:0;bottom:0;height:calc(62px + env(safe-area-inset-bottom));padding:10px 36px calc(10px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-around;gap:24px;background:var(--sk-nav);border-top:1px solid var(--sk-line)}
+.bs-npill{width:110px;height:38px}.bs-ntab{width:76px;height:18px}
+@media (min-width:768px){#boot-skel{padding-left:max(20px,calc(50% - 360px));padding-right:max(20px,calc(50% - 360px))}.bs-mini{max-width:680px;width:100%;align-self:center}}
+</style>
 <script>try{var m=localStorage.getItem('collied_mode')||'oled';var r=document.documentElement;r.classList.remove('mode-oled','mode-dark','mode-light');r.classList.add('mode-'+m);var tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=m==='light'?'#f4f5f8':m==='dark'?'#0e1015':'#000000';}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
-<script>try{var a=localStorage.getItem('collied_anim');if(a==='off')document.documentElement.classList.add('noanim');if(a==='calm')document.documentElement.classList.add('calm');if(localStorage.getItem('collied_saver')==='on')document.documentElement.classList.add('saver')}catch(e){}</script>
+<script>window.__bootT0=performance.now();try{var a=localStorage.getItem('collied_anim');if(a==='off')document.documentElement.classList.add('noanim');if(a==='calm')document.documentElement.classList.add('calm');if(localStorage.getItem('collied_saver')==='on')document.documentElement.classList.add('saver')}catch(e){}</script>
 <script>window.__ap=function(){try{var r=document.documentElement,sf=localStorage.getItem('collied_surf')||'glass',c={};try{c=JSON.parse(localStorage.getItem('collied_ap')||'{}')||{}}catch(e){}
 r.classList.remove('surf-glass','surf-soft','surf-flat');r.classList.add('surf-'+sf);
 var d=function(v,x){return v==null?x:v};var bl=d(c.blur,18);
 r.style.setProperty('--bl',bl+'px');r.style.setProperty('--gt',d(c.tint,72)/100);r.style.setProperty('--ed',d(c.edge,100)/100);r.style.setProperty('--so',d(c.soft,100)/100);r.style.setProperty('--rad',d(c.rad,16)+'px');
 r.classList.toggle('noblur',bl===0)}catch(e){}};window.__ap();</script>
 </head><body>
+<div id="boot-skel" aria-hidden="true">
+  <div class="bs-top"><i class="bs-h1"></i><i class="bs-ico"></i></div>
+  <div class="bs-chips"><i></i><i></i><i></i><i></i></div>
+  <div class="bs-bar"><i class="bs-search"></i><i class="bs-sort"></i></div>
+  <div class="bs-rows">
+    <div class="bs-row"><i class="bs-art"></i><div><i class="bs-t"></i><i class="bs-s"></i></div><i class="bs-r"></i></div>
+    <div class="bs-row"><i class="bs-art"></i><div><i class="bs-t w2"></i><i class="bs-s w3"></i></div><i class="bs-r"></i></div>
+    <div class="bs-row"><i class="bs-art"></i><div><i class="bs-t w3"></i><i class="bs-s"></i></div><i class="bs-r"></i></div>
+    <div class="bs-row"><i class="bs-art"></i><div><i class="bs-t"></i><i class="bs-s w2"></i></div><i class="bs-r"></i></div>
+    <div class="bs-row"><i class="bs-art"></i><div><i class="bs-t w2"></i><i class="bs-s w3"></i></div><i class="bs-r"></i></div>
+    <div class="bs-row"><i class="bs-art"></i><div><i class="bs-t w3"></i><i class="bs-s w2"></i></div><i class="bs-r"></i></div>
+  </div>
+  <div class="bs-mini"><i class="bs-mart"></i><div><i class="bs-t w2"></i><i class="bs-s w3"></i></div><i class="bs-mbtn"></i></div>
+  <div class="bs-nav"><i class="bs-npill"></i><i class="bs-ntab"></i></div>
+</div>
+<script>setTimeout(function(){var s=document.getElementById('boot-skel');if(s&&!s.classList.contains('out')){s.classList.add('out');setTimeout(function(){if(s.parentNode)s.remove();},320);}},1600);</script>
 <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
 <symbol id="i-grip" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14" fill="none"/></symbol>
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></symbol>

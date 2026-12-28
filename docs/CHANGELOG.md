@@ -2,6 +2,17 @@
 
 All notable changes to **Collied** are documented here, ordered newest first.
 
+## v2.46.2 — Ghost Loader, Unified Transparent Controls & Rhythm UI Polish
+
+- **0.5s Ghost / Skeleton Loading Screen:** Added an instant zero-flash inline `#boot-skel` shimmer overlay (header, chips, search bar, 6 song rows, mini-player capsule, and bottom nav) that stays visible until the inner Library loads (~`0.5s` minimum, `1.6s` failsafe) before fading out smoothly. Adapts to **OLED Black**, **Dark**, **Light**, and **Glass / Soft / Flat**, and respects `Calm`, `Off`, and `prefers-reduced-motion`.
+- **Unified transparent top player buttons (`#f-close` & `#f-qtop`):** Fixed the CSS ID specificity conflict (`#f-close` vs `.f-top button`) and removed the opaque Soft override so **both** buttons render as **100% identical** frosted translucent drop-down circles (`44×44px`, `backdrop-filter: blur(16px)`, matching border/shadow/icon sizing) across **Glass**, **Soft**, and **Flat** (OLED, Dark, and Light) with clean `saver`/`noblur` fallbacks.
+- **Full 3-Surface Audit & Rhythm-Inspired Modernization:**
+  - **Frosted Glass:** Balanced translucent chrome density (`#nav`, `header#top`, `#mini`, `.sh-box`) to stop chart bleed behind bottom nav, refined specular inner edges, and unified glass styling across `.emp-card`, `.dna-pills`, `.snav`, `.tn-sync`, `.spabtn`, `.fxb`, and `.daystrip`.
+  - **Soft (Neumorphic):** Extended borderless plush elevation and recessed inputs/pills to `.snav`, `.tn-sync`, `.spabtn`, `.fxb`, `.ac-chip`, `.tn-chips`, `.tn-step`, `.qrow.drag`, and Light Soft contrast.
+  - **Flat (Material-Flat):** Replaced jagged `0px` corners with Rhythm-style rounded tonal active row pills (`14px`), rounded album cards (`18px`), zero drop shadows, crisp hairline dividers, and a flat tonal `.f-ext` dock across OLED, Dark, and Light.
+  - **Shared Layout Polish:** Aligned `#q` + `#sortbtn` horizontally (`44px`), prevented `#chips` clipping (`Remix` fully visible on `390px`), inset `#m-bar` cleanly inside a `24px` `#mini` capsule, centered `#nav .nav-pill` without touching the divider line, toned down `.snav-pill`/`.ac-sw.on` halos, kept `Export Recap PNG` compact, improved disabled `Low/Mid/High` Spatial Audio legibility, and gave paused full-player artwork extra top breathing room. Preserves v2.46.1 no-box bold active dock buttons, bold accent lyrics, and `#spa` `z-index: 45`.
+- **Cache:** Bumped `sw.js` cache to `collied-v2462`.
+
 ## v2.46.1 — Spatial Audio, Soft Mode, Stats/Day & Player Hotfixes
 
 - **Spatial Audio access fix:** Raised `#spa` `z-index` from `38` → `45` so Spatial Audio opens **above** the System sheet (`40`) while keeping `#toast` (`60`) on top. Verified live click-through (`Stereo` ↔ `Spatial` ↔ `Low/Mid/High`).
