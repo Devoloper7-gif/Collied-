@@ -2,6 +2,16 @@
 
 All notable changes to **Collied** are documented here, ordered newest first.
 
+## v2.51 — Stable 2027 (Final Long-Term Stability Release)
+
+- **Fixed Playlist Creation (`asyncPrompt` race):** Fixed the `setTimeout(280)` vs `sheet()` `220ms`/`0ms` `onDismiss` race that discarded the typed name on **New playlist**, **Add to playlist → New playlist**, **Save queue as playlist**, **Rename playlist**, and **Change GitHub repo** across **Full**, **Calm**, and **Off** animation modes. Added `Enter`-to-save, immediate focus/select, double-tap guards, and blank-name validation.
+- **Fixed Stacked Sheet & Android Back-Button Handling:** Added generation tracking (`sh._gen`) and cleared `sh._active` immediately inside `closeNow()` so opening a second sheet during a close animation always registers with Android Back. Guarded `bg.onclick` and `opt()` against double-taps, and removed redundant double timeouts in Playlist & Lyrics Editor menus.
+- **Playlist, Favourite & Storage Resilience:** Added `ensureSid()` so tracks without a stored `sid` never collide in playlists or favourites, collision-free playlist IDs, `cleanPls()` deep validation for both boot IndexedDB loading and `#bkpfile` restore, and defensive guards in `importBackup()`, `info()`, and `renderList()`.
+- **Real-World Audio & Playback Fixes:** Fixed Sleep Timer (`sleepOff`/`sleepSet`) and browser volume slider to respect `targetVol()` (**Loudness balance**), armed native **Auto Crossfade** fade-in on `STATE_READY` / `onIsPlayingChanged(true)` (never expiring while buffering), and added `pointerup`/`pointercancel`/`blur` seekbar safeguards.
+- **OOM-Proof Chunked Exports & Android Hardening:** Added native chunked streaming (`saveBegin` / `saveChunk` / `saveEnd` in 1.5 MB slices) in `MediaControlPlugin.java` and `exportFile()` so large Remix WAV exports never OOM mid-range phones, plus `saveFile` size guard, `fetchDoc` null-URI guard, `npPut` rename copy-fallback, and `MainActivity.grabOpen()` clearing `EXTRA_STREAM` so rotating the phone never re-imports a shared song.
+- **Updater, Library & Editor Cleanup:** Added `CapacitorHttp` fallback in `checkUpdates()`, reboot-safe peak-hour alert re-arming (`collied_upd_alert_at`), full cleanup in `dropTrack()` / `#clearlib` (closing `#full`, revoking `curUrl`, clearing `hist`/`plan`/`ab`/`last`), `probe()` decoder release, `meta.js` guards for malformed FLAC/ID3/Ogg/MP4 tags, and Lyrics Editor `spread`/input/duplicate-open guards.
+- **Version & Cache:** Updated About page to **Collied v2.51 · Stable 2027** and bumped `sw.js` cache to `collied-v251`.
+
 ## v2.50 — Crossfade, Loudness Balance, Mic-Free Stability, Smart Playlists, Backup/Remix/Updater Fixes & Notifications
 
 - **Fixed Backup Export & Recap PNG Export (Android WebView):** Added native `saveFile` (`MediaStore.Downloads/Collied` on Android 10+, app downloads dir fallback on Android 9, optional `ACTION_SEND` share sheet) and unified `exportFile()` helper — fixing **Export merged backup**, **Back up Collied data**, **Recap PNG**, and **Remix WAV export** (plus Copy JSON fallback on unsupported browsers).

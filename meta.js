@@ -11,8 +11,8 @@ function nul(b, from, enc){ const w = (enc === 1 || enc === 2); for (let i = fro
 function flacPic(d){
   if (d.length < 32) return null;
   let q = 4; const ml = u32(d, q); q += 4;
-  if (ml > d.length - q || q + ml + 4 > d.length) return null;
-  const mime = String.fromCharCode(...d.subarray(q, q + ml)); q += ml;
+  if (ml > 256 || ml > d.length - q || q + ml + 4 > d.length) return null;
+  const mime = new TextDecoder('ascii').decode(d.subarray(q, q + ml)); q += ml;
   const dl = u32(d, q);
   if (dl > d.length - q - 4) return null;
   q += 4 + dl + 16;
@@ -37,7 +37,7 @@ function vorbisComments(d, o){
     else if (key === 'ARTIST') o.artist = v;
     else if (key === 'ALBUM') o.album = v;
     else if ((key === 'LYRICS' || key === 'UNSYNCEDLYRICS' || key === 'SYNCEDLYRICS') && v && (!o.lyrics || key === 'SYNCEDLYRICS')) o.lyrics = v;
-    else if (key === 'METADATA_BLOCK_PICTURE' && !o.pic && v.length > 100){
+    else if (key === 'METADATA_BLOCK_PICTURE' && !o.pic && v.length > 100 && v.length < 8000000){
       try { const bin = atob(v.replace(/\s+/g, '')), u = new Uint8Array(bin.length); for (let j = 0; j < bin.length; j++) u[j] = bin.charCodeAt(j); const p = flacPic(u); if (p) o.pic = p; } catch (e) {}
     }
   }
@@ -63,8 +63,8 @@ function id3(b){
     }
     else if ((id === 'APIC' || id === 'PIC') && !o.pic){
       let q = 1, mime = 'image/jpeg';
-      if (id === 'PIC'){ if (f.length < 5) continue; mime = 'image/' + String.fromCharCode(...f.subarray(1, 4)).toLowerCase(); q = 4; }
-      else { const e = nul(f, 1, 0); mime = String.fromCharCode(...f.subarray(1, e)) || 'image/jpeg'; q = e + 1; }
+      if (id === 'PIC'){ if (f.length < 5) continue; mime = 'image/' + String.fromCharCode(f[1], f[2], f[3]).toLowerCase(); q = 4; }
+      else { const e = nul(f, 1, 0); if (e > 256) continue; mime = new TextDecoder('ascii').decode(f.subarray(1, e)) || 'image/jpeg'; q = e + 1; }
       q += 1; if (q >= f.length) continue;
       const e2 = nul(f, q, enc); q = e2 + ((enc === 1 || enc === 2) ? 2 : 1);
       if (f.length - q > 100) o.pic = new Blob([f.subarray(q)], { type: mime.indexOf('/') > 0 ? mime : 'image/jpeg' });
@@ -94,7 +94,7 @@ function ogg(b){
     let body = 0, ended = false;
     for (let i = 0; i < nseg; i++){ const v = b[p + 27 + i]; body += v; if (pages >= 1 && v < 255) ended = true; }
     const data = b.subarray(segEnd, Math.min(b.length, segEnd + body));
-    if (pages >= 1){ parts.push(data); got += data.length; if (ended) break; }
+    if (pages >= 1){ parts.push(data); got += data.length; if (got > 12 * 1024 * 1024) return o; if (ended) break; }
     p = segEnd + body; pages++;
   }
   if (!got) return o;
@@ -112,7 +112,7 @@ function mp4(b){
     let p = s;
     while (p + 8 <= e){
       let sz = u32(b, p); const t = String.fromCharCode(b[p + 4], b[p + 5], b[p + 6], b[p + 7]); let hd = 8;
-      if (sz === 1){ if (p + 16 > e) break; sz = u32(b, p + 12); hd = 16; } else if (sz === 0) sz = e - p;
+      if (sz === 1){ if (p + 16 > e || u32(b, p + 8) > 0) break; sz = u32(b, p + 12); hd = 16; } else if (sz === 0) sz = e - p;
       if (sz < hd) break;
       if (sz > e - p) sz = e - p;
       const bs = p + hd, be = p + sz;

@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/Devoloper7-gif/Collied-/actions/workflows/build.yml"><img src="https://github.com/Devoloper7-gif/Collied-/actions/workflows/build.yml/badge.svg" alt="Build APK" /></a>
-    <img src="https://img.shields.io/badge/version-v2.50-c8ff3d?style=flat-square&labelColor=111114" alt="Version v2.50" />
+    <img src="https://img.shields.io/badge/version-v2.51%20(Stable%202027)-c8ff3d?style=flat-square&labelColor=111114" alt="Version v2.51 Stable 2027" />
     <img src="https://img.shields.io/badge/platform-Android%20%7C%20PWA-7c5cff?style=flat-square&labelColor=111114" alt="Platform Android & PWA" />
     <img src="https://img.shields.io/badge/license-Apache%202.0-f4f4f7?style=flat-square&labelColor=111114" alt="License Apache 2.0" />
     <img src="https://img.shields.io/badge/privacy-100%25%20offline--first-10b981?style=flat-square&labelColor=111114" alt="Offline-First" />

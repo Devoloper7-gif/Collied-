@@ -337,7 +337,12 @@ jobs:
                       if (Boolean.TRUE.equals(call.getBoolean("last", false))) {
                           File fin = new File(dir, nm);
                           if (fin.exists()) fin.delete();
-                          part.renameTo(fin);
+                          if (!part.renameTo(fin)) {
+                              try (java.io.InputStream ri = new java.io.FileInputStream(part); java.io.OutputStream ro = new java.io.FileOutputStream(fin)) {
+                                  byte[] buf = new byte[65536]; int k; while ((k = ri.read(buf)) > 0) ro.write(buf, 0, k);
+                              }
+                              part.delete();
+                          }
                           fin.setLastModified(System.currentTimeMillis());
                           prune(dir, nm);
                       }
@@ -569,6 +574,7 @@ jobs:
                       try {
                           byte[] data;
                           if (b64 != null && !b64.isEmpty()) {
+                              if (b64.length() > 28000000) { call.reject("file too large"); return; }
                               data = Base64.decode(b64, Base64.DEFAULT);
                           } else if (text != null) {
                               data = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
@@ -633,6 +639,138 @@ jobs:
                           call.reject("saveFile: " + e.getMessage());
                       }
                   }, "collied-save").start();
+              }
+
+              /** v2.51: Chunked streaming save into Downloads/Collied (prevents OOM on large WAV/backup exports). */
+              private static final class PendingSave {
+                  final String name, mime, displayPath;
+                  final Uri uri;
+                  final File file;
+                  final java.io.OutputStream os;
+                  long bytes = 0;
+                  PendingSave(String name, String mime, String displayPath, Uri uri, File file, java.io.OutputStream os) {
+                      this.name = name; this.mime = mime; this.displayPath = displayPath; this.uri = uri; this.file = file; this.os = os;
+                  }
+              }
+              private static final java.util.concurrent.ConcurrentHashMap<String, PendingSave> PENDING_SAVES = new java.util.concurrent.ConcurrentHashMap<>();
+
+              private static String safeExportName(String rawName) {
+                  String safeName = (rawName == null ? "collied_export.bin" : rawName).replaceAll("[\\\\/:*?\"<>|\\r\\n]+", "_").trim();
+                  return safeName.isEmpty() ? "collied_export.bin" : safeName;
+              }
+
+              @PluginMethod
+              public void saveBegin(final PluginCall call) {
+                  final String name = safeExportName(call.getString("name", "collied_export.bin"));
+                  final String mime = call.getString("mime", "application/octet-stream");
+                  final Context ctx = getContext();
+                  new Thread(() -> {
+                      try {
+                          if (PENDING_SAVES.size() >= 4) {
+                              for (String old : new java.util.ArrayList<>(PENDING_SAVES.keySet())) {
+                                  PendingSave ps0 = PENDING_SAVES.remove(old);
+                                  if (ps0 != null) {
+                                      try { ps0.os.close(); } catch (Throwable ignored) { }
+                                      if (Build.VERSION.SDK_INT >= 29 && ps0.uri != null) {
+                                          try { ctx.getContentResolver().delete(ps0.uri, null, null); } catch (Throwable ignored) { }
+                                      } else if (ps0.file != null) {
+                                          ps0.file.delete();
+                                      }
+                                  }
+                              }
+                          }
+                          Uri savedUri = null; File outF = null; java.io.OutputStream os;
+                          String displayPath = "Downloads/Collied/" + name;
+                          if (Build.VERSION.SDK_INT >= 29) {
+                              android.content.ContentValues cv = new android.content.ContentValues();
+                              cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+                              cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime == null ? "application/octet-stream" : mime);
+                              cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/Collied");
+                              cv.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+                              android.content.ContentResolver cr = ctx.getContentResolver();
+                              savedUri = cr.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                              if (savedUri == null) throw new java.io.IOException("MediaStore insert failed");
+                              os = cr.openOutputStream(savedUri);
+                              if (os == null) throw new java.io.IOException("Stream null");
+                          } else {
+                              File dir = new File(ctx.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS), "Collied");
+                              if (!dir.exists()) dir.mkdirs();
+                              outF = new File(dir, name);
+                              os = new java.io.FileOutputStream(outF);
+                              displayPath = outF.getAbsolutePath();
+                          }
+                          String token = java.util.UUID.randomUUID().toString();
+                          PENDING_SAVES.put(token, new PendingSave(name, mime == null ? "*/*" : mime, displayPath, savedUri, outF, os));
+                          JSObject o = new JSObject(); o.put("ok", true); o.put("token", token); o.put("path", displayPath); call.resolve(o);
+                      } catch (Throwable e) { call.reject("saveBegin: " + e.getMessage()); }
+                  }, "collied-save-begin").start();
+              }
+
+              @PluginMethod
+              public void saveChunk(final PluginCall call) {
+                  final String token = call.getString("token", "");
+                  final String b64 = call.getString("b64", "");
+                  final PendingSave ps = token == null ? null : PENDING_SAVES.get(token);
+                  if (ps == null) { call.reject("invalid token"); return; }
+                  new Thread(() -> {
+                      try {
+                          if (b64 == null || b64.isEmpty()) { JSObject o = new JSObject(); o.put("ok", true); o.put("bytes", ps.bytes); call.resolve(o); return; }
+                          byte[] data = Base64.decode(b64, Base64.DEFAULT);
+                          synchronized (ps) { ps.os.write(data); ps.bytes += data.length; }
+                          JSObject o = new JSObject(); o.put("ok", true); o.put("bytes", ps.bytes); call.resolve(o);
+                      } catch (Throwable e) { call.reject("saveChunk: " + e.getMessage()); }
+                  }, "collied-save-chunk").start();
+              }
+
+              @PluginMethod
+              public void saveEnd(final PluginCall call) {
+                  final String token = call.getString("token", "");
+                  final boolean abort = Boolean.TRUE.equals(call.getBoolean("abort", false));
+                  final boolean share = Boolean.TRUE.equals(call.getBoolean("share", false));
+                  final PendingSave ps = token == null ? null : PENDING_SAVES.remove(token);
+                  if (ps == null) { JSObject o = new JSObject(); o.put("ok", abort); call.resolve(o); return; }
+                  final Context ctx = getContext();
+                  new Thread(() -> {
+                      try {
+                          synchronized (ps) {
+                              if (!abort) ps.os.flush();
+                              ps.os.close();
+                          }
+                          if (abort) {
+                              if (Build.VERSION.SDK_INT >= 29 && ps.uri != null) {
+                                  try { ctx.getContentResolver().delete(ps.uri, null, null); } catch (Throwable ignored) { }
+                              } else if (ps.file != null) {
+                                  ps.file.delete();
+                              }
+                              JSObject o = new JSObject(); o.put("ok", false); o.put("aborted", true); call.resolve(o);
+                              return;
+                          }
+                          if (Build.VERSION.SDK_INT >= 29 && ps.uri != null) {
+                              android.content.ContentValues cv = new android.content.ContentValues();
+                              cv.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+                              ctx.getContentResolver().update(ps.uri, cv, null, null);
+                          }
+                          if (share && ps.uri != null) {
+                              final Uri fUri = ps.uri; final String fMime = ps.mime; final String fName = ps.name;
+                              try {
+                                  getActivity().runOnUiThread(() -> {
+                                      try {
+                                          Intent si = new Intent(Intent.ACTION_SEND);
+                                          si.setType(fMime); si.putExtra(Intent.EXTRA_STREAM, fUri);
+                                          si.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                          Intent ch = Intent.createChooser(si, "Share " + fName);
+                                          ch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                          ctx.startActivity(ch);
+                                      } catch (Exception ignored) { }
+                                  });
+                              } catch (Exception ignored) { }
+                          }
+                          JSObject o = new JSObject();
+                          o.put("ok", true); o.put("name", ps.name); o.put("path", ps.displayPath); o.put("bytes", ps.bytes);
+                          if (ps.uri != null) o.put("uri", ps.uri.toString());
+                          call.resolve(o);
+                      } catch (Throwable e) { call.reject("saveEnd: " + e.getMessage()); }
+                  }, "collied-save-end").start();
               }
 
               /** v2.50: Immediate milestone / alert notification */
@@ -959,6 +1097,7 @@ jobs:
                       try {
                           String ext = "";
                           if (nm != null && nm.lastIndexOf('.') >= 0) ext = nm.substring(nm.lastIndexOf('.')).replaceAll("[^A-Za-z0-9.]", "");
+                          if (us == null || us.isEmpty()) { call.reject("missing uri"); return; }
                           File dst = new File(importDir(getContext()), "f" + System.nanoTime() + ext);
                           java.io.InputStream in = getContext().getContentResolver().openInputStream(android.net.Uri.parse(us));
                           if (in == null) { call.reject("open"); return; }
@@ -1426,7 +1565,7 @@ jobs:
               private float userVol = 1f, normGain = 1f, cfFade = 1f;
               private int crossfadeSec = 0;
               private long cfFadeInAt = 0L;
-              private boolean cfAdvancing = false;
+              private boolean cfAdvancing = false, cfWantFadeIn = false;
               String id = "";
               boolean pwr = false;
               /** true = the user (app button, notification, control panel, headset, sleep timer) paused it, so it must stay paused */
@@ -1500,8 +1639,8 @@ jobs:
                   MediaService.art = MediaControlPlugin.decode(it.art); MediaService.durMs = 0; MediaService.posMs = it.start;
                   cachedPos = it.start; cachedDur = 0;
                   cfAdvancing = false;
-                  if (crossfadeSec > 0 && !back) { cfFade = 0f; cfFadeInAt = System.currentTimeMillis(); }
-                  else { cfFade = 1f; cfFadeInAt = 0L; }
+                  if (crossfadeSec > 0 && !back) { cfFade = 0f; cfFadeInAt = 0L; cfWantFadeIn = true; }
+                  else { cfFade = 1f; cfFadeInAt = 0L; cfWantFadeIn = false; }
                   applyVol();
                   x.setMediaItem(MediaItem.fromUri(u));
                   x.setPlaybackParameters(new PlaybackParameters((float) it.speed, (float) it.pitch));
@@ -1562,7 +1701,7 @@ jobs:
                               applyVol();
                               fadingNow = k < 1f;
                               if (k >= 1f) cfFadeInAt = 0L;
-                          } else if (d > crossfadeSec * 2000L && !cfAdvancing) {
+                          } else if (!cfWantFadeIn && d > crossfadeSec * 2000L && !cfAdvancing) {
                               long rem = d - pos;
                               if (rem > 0 && rem <= halfMs) {
                                   float k = Math.min(1f, Math.max(0f, (halfMs - rem) / (float) Math.max(250L, halfMs)));
@@ -1784,6 +1923,7 @@ jobs:
                   x.addListener(new Player.Listener() {
                       @Override public void onPlaybackStateChanged(int s) {
                           if (s == Player.STATE_READY) {
+                              if (cfWantFadeIn && p != null && p.getPlayWhenReady()) { cfWantFadeIn = false; cfFadeInAt = System.currentTimeMillis(); startTick(); }
                               JSObject o = new JSObject(); o.put("ev", "ready"); o.put("dur", (double) dur());
                               if (bassStr > 0) applyBass();
                               MediaService.durMs = dur();
@@ -1809,7 +1949,7 @@ jobs:
                           lastPause = reason;
                           if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS && !userPaused) { h.removeCallbacks(resumeJob); h.postDelayed(resumeJob, 1200); }
                       }
-                      @Override public void onIsPlayingChanged(boolean isPlaying) { if (isPlaying) startTick(); else stopTick(); pushState(); }   // every play, pause and focus change refreshes the media session
+                      @Override public void onIsPlayingChanged(boolean isPlaying) { if (isPlaying) { if (cfWantFadeIn) { cfWantFadeIn = false; cfFadeInAt = System.currentTimeMillis(); } startTick(); } else stopTick(); pushState(); }   // every play, pause and focus change refreshes the media session
                       @Override public void onPlayerError(PlaybackException e) {
                           pwr = false;
                           stopTick();
@@ -1854,7 +1994,7 @@ jobs:
                   run(new Runnable() { @Override public void run() {
                       ExoPlayer x = player();
                       id = songId; pwr = false; cachedPos = 0; cachedDur = 0;
-                      cfAdvancing = false; cfFade = 1f; cfFadeInAt = 0L; applyVol();
+                      cfAdvancing = false; cfWantFadeIn = false; cfFade = 1f; cfFadeInAt = 0L; applyVol();
                       up.clear(); prevItem = null; curItem = null;   // the page chose this song: old neighbours are stale until it sends fresh ones
                       x.setPlayWhenReady(false);
                       x.setMediaItem(MediaItem.fromUri(u));
@@ -1889,7 +2029,7 @@ jobs:
 
               void toggle() { run(new Runnable() { @Override public void run() { if (p == null) return; if (p.getPlayWhenReady()) pause(); else play(); } }); }
 
-              void seek(final long ms) { run(new Runnable() { @Override public void run() { if (p != null) { long pos = Math.max(0, ms); p.seekTo(pos); cachedPos = pos; MediaService.posMs = pos; cfAdvancing = false; cfFade = 1f; cfFadeInAt = 0L; applyVol(); } } }); }
+              void seek(final long ms) { run(new Runnable() { @Override public void run() { if (p != null) { long pos = Math.max(0, ms); p.seekTo(pos); cachedPos = pos; MediaService.posMs = pos; cfAdvancing = false; cfWantFadeIn = false; cfFade = 1f; cfFadeInAt = 0L; applyVol(); } } }); }
 
               void rate(final float speed, final float pitch) { run(new Runnable() { @Override public void run() { if (p != null) p.setPlaybackParameters(new PlaybackParameters(speed, pitch)); } }); }
 
@@ -2225,7 +2365,7 @@ jobs:
                       if (android.content.Intent.ACTION_VIEW.equals(a)) u = i.getData();
                       else if (android.content.Intent.ACTION_SEND.equals(a)) u = (android.net.Uri) i.getParcelableExtra(android.content.Intent.EXTRA_STREAM);
                       if (u == null) return;
-                      i.setAction(null); i.setData(null);   // once only, also after turning the phone
+                      i.setAction(null); i.setData(null); i.removeExtra(android.content.Intent.EXTRA_STREAM);   // once only, also after turning the phone
                       MediaControlPlugin.openUri(this, u);
                   } catch (Exception ignored) { }
               }
